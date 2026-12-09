@@ -19,6 +19,8 @@ class RoleSeeder extends Seeder
         'fleet.view' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff],
         'fleet.manage' => [StaffRole::Owner, StaffRole::Manager],          // fleet, extras, zones; counter staff view only
         'drivers.view' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff],   // queue + license photos; who decides is rule 22
+        'agreements.view' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff], // list, detail, sign at the counter
+        'agreements.void' => [StaffRole::Owner, StaffRole::Manager],                          // Figma A08b: "Manager or Owner only"
     ];
 
     public function run(): void

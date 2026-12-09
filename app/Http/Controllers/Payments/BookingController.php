@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Payments;
 
+use App\Domain\Agreements\AgreementIssuer;
+use App\Domain\Agreements\AgreementSigning;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Settings\BusinessIdentity;
@@ -34,7 +36,7 @@ class BookingController
         }
 
         return $reservation !== null
-            ? redirect()->to(self::confirmationUrl($reservation))
+            ? redirect()->to(self::afterPaymentUrl($reservation))
             : redirect()->route('book')->with('payment', $payment->needs_refund
                 ? 'Your payment went through, but the car was taken after your hold ended. We will refund you in full and call you.'
                 : 'We could not confirm your payment. Your card has not been charged twice. Try again or call us.');
@@ -43,6 +45,21 @@ class BookingController
     public static function confirmationUrl(Reservation $reservation): string
     {
         return URL::signedRoute('booking.confirmed', $reservation->number);
+    }
+
+    public static function agreementUrl(Reservation $reservation): string
+    {
+        return URL::signedRoute('booking.agreement', $reservation->number);
+    }
+
+    /** Step 7 (sign online) when rule 25 or an airport pickup asks for it and it is not signed yet; otherwise step 8. */
+    public static function afterPaymentUrl(Reservation $reservation): string
+    {
+        $agreement = AgreementIssuer::current($reservation);
+
+        return $agreement !== null && ! $agreement->isSigned() && app(AgreementSigning::class)->signsOnline($reservation)
+            ? self::agreementUrl($reservation)
+            : self::confirmationUrl($reservation);
     }
 
     public function confirmed(string $number, BusinessIdentity $business): View
@@ -54,6 +71,9 @@ class BookingController
             'payment' => $reservation->payments->firstWhere('purpose', 'booking'),
             'business' => $business,
             'calendarUrl' => URL::signedRoute('booking.calendar', $number),
+            'agreement' => AgreementIssuer::current($reservation),
+            'signsOnline' => app(AgreementSigning::class)->signsOnline($reservation),
+            'agreementUrl' => self::agreementUrl($reservation),
         ]);
     }
 

@@ -435,7 +435,7 @@ class BookingFlow extends Component
         $reservation = app(PaymentRecorder::class)->succeeded($intent);
 
         if ($reservation !== null) {
-            $this->redirect(BookingController::confirmationUrl($reservation));
+            $this->redirect(BookingController::afterPaymentUrl($reservation));
 
             return;
         }

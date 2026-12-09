@@ -1,7 +1,9 @@
 <?php
 
+use App\Domain\Agreements\AgreementIssuer;
 use App\Domain\Delivery\Place;
 use App\Domain\Reservations\HoldManager;
+use App\Domain\Reservations\ReservationStatus;
 use App\Domain\Reservations\TripRequest;
 use App\Domain\Settings\Policy;
 use App\Domain\Settings\RuleField;
@@ -9,13 +11,17 @@ use App\Domain\Settings\SettingType;
 use App\Enums\StaffRole;
 use App\Models\Addon;
 use App\Models\AddonUnit;
+use App\Models\Agreement;
+use App\Models\Customer;
 use App\Models\Location;
+use App\Models\Reservation;
 use App\Models\ReservationHold;
 use App\Models\Setting;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleClass;
 use App\Support\LocalTime;
+use Carbon\CarbonImmutable;
 use Database\Seeders\FleetCatalogSeeder;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SettingsSeeder;
@@ -174,3 +180,16 @@ Testable::macro('photo', function (string $property, string $name = 'license.jpg
     /** @var Testable $this */
     return uploadPhoto($this, $property, $name, $bytes);
 });
+
+/** A confirmed booking (no payment) with its agreement waiting to sign. Needs the fleet catalogue seeded. */
+function reservationWithAgreement(string $number, string $name, string $pickupUtc = '2027-06-11 15:00'): Agreement
+{
+    $customer = Customer::create(['name' => $name, 'email' => str($name)->slug().'@example.com']);
+    $reservation = Reservation::create([
+        'number' => $number, 'status' => ReservationStatus::Confirmed, 'source' => 'web', 'customer_id' => $customer->id,
+        'vehicle_class_id' => VehicleClass::firstWhere('slug', 'ford-mustang')->id, 'pickup_at' => $pickupUtc, 'return_at' => CarbonImmutable::parse($pickupUtc)->addDays(3),
+        'days' => 3, 'subtotal_cents' => 30000, 'tax_cents' => 2250, 'total_cents' => 32250, 'quote' => [],
+    ]);
+
+    return app(AgreementIssuer::class)->issue($reservation);
+}

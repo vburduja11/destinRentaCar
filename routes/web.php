@@ -6,6 +6,7 @@ use App\Http\Controllers\Payments\StripeWebhookController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InfoPagesController;
 use App\Livewire\Booking\BookingFlow;
+use App\Livewire\Booking\SignAgreement;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -15,6 +16,7 @@ Route::get('/book', BookingFlow::class)->name('book');
 Route::get('/book/return', [BookingController::class, 'return'])->name('book.return');
 Route::middleware('signed')->group(function () {
     Route::get('/booking/{number}/confirmed', [BookingController::class, 'confirmed'])->name('booking.confirmed');
+    Route::get('/booking/{number}/agreement', SignAgreement::class)->name('booking.agreement');
     Route::get('/booking/{number}/calendar.ics', [BookingController::class, 'calendar'])->name('booking.calendar');
 });
 
