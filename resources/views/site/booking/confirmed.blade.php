@@ -9,36 +9,12 @@
     $where = $pickupPlace->name ?? trim(($reservation->pickup_address ? $reservation->pickup_address.', ' : '').'ZIP '.$reservation->pickup_zip);
     $returnWhere = $reservation->returnLocation->name ?? trim(($reservation->return_address ? $reservation->return_address.', ' : '').'ZIP '.$reservation->return_zip);
     $cardLabel = $payment?->card()?->label();
-    $labels = ['Trip', 'Vehicle', 'Extras', 'Drivers', 'Review', 'Payment', 'Agreement', 'Done'];
     $card = 'flex flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-sm';
     $icon = 'flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-gulf-deep';
 @endphp
 <x-site-layout :title="'Booking '.$reservation->number.' confirmed · '.$business->name()">
 <div class="min-h-dvh bg-bg">
-    <header class="border-b border-border bg-surface">
-        <div class="mx-auto flex h-[68px] max-w-[1440px] items-center gap-6 px-4 lg:px-[60px]">
-            <a href="{{ route('home') }}" aria-label="{{ $business->name() }} home"><x-site::logo size="sm" /></a>
-            <ol class="hidden flex-1 items-center justify-center gap-2 lg:flex" aria-label="Booking steps">
-                @foreach ($labels as $i => $name)
-                    @php $n = $i + 1; $later = $name === 'Agreement'; @endphp
-                    @if ($n > 1)<li aria-hidden="true" class="h-px w-5 {{ $later ? 'bg-border' : 'bg-gulf' }}"></li>@endif
-                    <li class="flex items-center gap-1.5 text-label-s font-medium {{ $n === 8 ? 'text-ink' : 'text-ink-secondary' }}" @if ($n === 8) aria-current="step" @endif>
-                        @if ($n === 8)
-                            <span class="flex size-6 items-center justify-center rounded-full bg-ink text-caption text-white">8</span>
-                        @elseif ($later)
-                            <span class="flex size-6 items-center justify-center rounded-full bg-subtle text-caption">7</span>
-                        @else
-                            <span class="flex size-6 items-center justify-center rounded-full bg-gulf text-ink"><x-site-check class="size-3.5" aria-hidden="true" /></span>
-                        @endif
-                        <span>{{ $name }}</span>@if ($later)<span class="sr-only">: signed before pickup</span>@endif
-                    </li>
-                @endforeach
-            </ol>
-            @if ($business->phone())
-                <a href="tel:{{ $business->phoneE164() }}" class="drc-press ml-auto flex h-9 items-center gap-2 rounded-full bg-subtle px-3.5 text-label-s font-medium text-ink"><x-site-phone class="size-4" aria-hidden="true" /><span class="max-sm:sr-only">{{ $business->phone() }}</span></a>
-            @endif
-        </div>
-    </header>
+    @include('site.booking.parts.stepper', ['current' => 8, 'signed' => $agreement?->isSigned() ?? false])
 
     <main id="main" class="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 pb-20 pt-6 lg:pt-10">
         <section class="drc-step-in flex flex-col items-center gap-4 rounded-[28px] bg-surface px-6 py-10 text-center shadow-md" aria-labelledby="done-title">
@@ -48,6 +24,9 @@
                 <p class="text-body-m font-medium text-ink-secondary">Booking <span class="text-ink">{{ $reservation->number }}</span></p>
                 <span class="flex items-center gap-1.5 rounded-full bg-success-bg px-3 py-1 text-caption font-medium text-success"><x-site-check class="size-3.5" aria-hidden="true" />Confirmed</span>
                 <span class="flex items-center gap-1.5 rounded-full bg-info-bg px-3 py-1 text-caption font-medium text-info"><x-site-info class="size-3.5" aria-hidden="true" />License check pending</span>
+                @if ($agreement?->isSigned())
+                    <span class="flex items-center gap-1.5 rounded-full bg-success-bg px-3 py-1 text-caption font-medium text-success"><x-site-check class="size-3.5" aria-hidden="true" />Agreement signed</span>
+                @endif
             </div>
             <p class="max-w-[560px] text-body-m text-ink-secondary">Keep your booking number. With the email you booked with ({{ $reservation->customer?->email }}), it opens your booking any time.</p>
             <div class="mt-2 flex flex-wrap items-center justify-center gap-3">
@@ -83,6 +62,19 @@
                 </ul>
             </section>
         </div>
+
+        @if ($agreement && ! $agreement->isSigned())
+            <section class="flex flex-col gap-3 rounded-[28px] bg-brand-soft p-6 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="done-agreement">
+                <div class="flex gap-3">
+                    <x-site-sign class="mt-0.5 size-5 shrink-0 text-gulf-deep" aria-hidden="true" />
+                    <div>
+                        <h2 id="done-agreement" class="text-label-m font-semibold text-ink">{{ $signsOnline ? 'Sign your rental agreement before pickup' : 'You’ll sign the agreement at pickup' }}</h2>
+                        <p class="text-body-s text-ink-secondary">Agreement {{ $agreement->number }}. {{ $signsOnline ? 'It takes about a minute. The agreement is finalized at pickup, when we add mileage and fuel.' : 'We go through it with you on the counter iPad, with the mileage and fuel.' }}</p>
+                    </div>
+                </div>
+                @if ($signsOnline)<x-site::button :href="$agreementUrl" class="shrink-0">Sign now</x-site::button>@endif
+            </section>
+        @endif
 
         <section class="{{ $card }}" aria-labelledby="done-pickup">
             <h2 id="done-pickup" class="text-h4 font-semibold text-ink">Pickup instructions</h2>

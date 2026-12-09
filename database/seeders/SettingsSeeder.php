@@ -40,5 +40,7 @@ class SettingsSeeder extends Seeder
                 $setting->disableLogging()->save();
             }
         }
+
+        (new AgreementTemplateSeeder)->run();
     }
 }

@@ -106,6 +106,12 @@ class Reservation extends Model
         return $this->belongsToMany(Driver::class, 'reservation_drivers')->withPivot('role')->withTimestamps()->orderByPivot('id');
     }
 
+    /** @return HasMany<Agreement, $this> */
+    public function agreements(): HasMany
+    {
+        return $this->hasMany(Agreement::class)->orderByDesc('version');
+    }
+
     /** @return HasMany<ReservationAddon, $this> */
     public function addons(): HasMany
     {

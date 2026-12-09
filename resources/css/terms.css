@@ -1,0 +1,12 @@
+/* Rental terms rendered from Markdown (agreements). Body stays at 14px or more: the Florida notice must be at least 10-point. */
+@layer components {
+    .drc-terms { line-height: 1.6; }
+    .drc-terms h2 { margin: 1.25rem 0 0.5rem; font-size: 1rem; font-weight: 600; color: var(--color-ink); }
+    .drc-terms h2:first-child { margin-top: 0; }
+    .drc-terms p { margin: 0.5rem 0; }
+    .drc-terms ul { margin: 0.5rem 0; padding-left: 1.25rem; list-style: disc; }
+    .drc-terms ol { margin: 0.5rem 0; padding-left: 1.5rem; list-style: decimal; }
+    .drc-terms li { margin: 0.25rem 0; }
+    .drc-terms strong { font-weight: 600; }
+    .drc-terms blockquote { margin: 0.75rem 0; border-left: 3px solid var(--color-gulf-deep); background: var(--color-surface); padding: 0.75rem 1rem; border-radius: 0.75rem; font-size: 15px; }
+}

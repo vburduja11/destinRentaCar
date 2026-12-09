@@ -5,6 +5,7 @@ import registerMotion from './site/motion';
 import registerSearch from './site/search';
 import registerBooking from './site/booking';
 import registerPayment from './site/payment';
+import signaturePad from './signature-pad';
 
 // Website pages use Livewire's bundled Alpine (booking steps are Livewire), so there is one Alpine.
 // Filament admin pages load their own scripts and never this file.
@@ -13,4 +14,5 @@ registerMotion(Alpine);
 registerSearch(Alpine);
 registerBooking(Alpine, Livewire);
 registerPayment(Alpine);
+Alpine.data('signaturePad', signaturePad);
 Livewire.start();
