@@ -1,0 +1,29 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "build": "vite build",
+        "dev": "vite"
+    },
+    "devDependencies": {
+        "@axe-core/playwright": "^4.14.1",
+        "@playwright/test": "^1.65.2",
+        "@tailwindcss/vite": "^4.3.5",
+        "concurrently": "^10.0.3",
+        "ffmpeg-static": "^5.3.0",
+        "geist": "^1.9.2",
+        "laravel-vite-plugin": "^3.1",
+        "playwright": "^1.65.2",
+        "tailwindcss": "^4.3.5",
+        "vite": "^8.0.0"
+    },
+    "optionalDependencies": {
+        "@laravel/multiplex": "^0.4.1"
+    },
+    "dependencies": {
+        "@alpinejs/intersect": "^3.17.6",
+        "alpinejs": "^3.17.6",
+        "signature_pad": "^5.1.9"
+    }
+}

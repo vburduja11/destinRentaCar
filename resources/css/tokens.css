@@ -1,0 +1,148 @@
+/*
+ * Shared design tokens for the website and the Filament admin theme.
+ * Copied from the Figma variables (D1 brand, D7 motion). Change Figma first.
+ */
+
+/* Geist, self-hosted (SIL Open Font License, resources/fonts/geist/LICENSE.TXT). */
+@font-face {
+    font-family: 'Geist';
+    src: url('../fonts/geist/Geist-Variable.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+/*
+ * Design tokens copied from the Figma file "Brand & Design System" (D1) and
+ * "Motion & Prototypes › Principles and tokens" (D7). Change them there first.
+ */
+@theme {
+    --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+
+    /* Brand */
+    --color-bg: #f6fbfa;              /* ec/mist-50, page background */
+    --color-surface: #ffffff;         /* ec/mist-0 */
+    --color-subtle: #edf5f3;
+    --color-brand-soft: #ecfaf6;
+    --color-ink: #0f1a1c;             /* ec/ink-900, primary text */
+    --color-ink-secondary: #44555a;
+    --color-ink-muted: #55666a;
+    --color-gulf: #00d1a8;            /* ec/gulf-400 */
+    --color-gulf-500: #00a88a;
+    --color-gulf-deep: #007a66;       /* ec/gulf-600, brand text + borders */
+    --color-gulf-800: #0f2a2c;
+    --color-deepest: #071416;
+    --color-seaglass: #5fdcc0;        /* ec/seaglass-300 */
+    --color-on-deep-soft: #cff3e9;
+    --color-gold: #f2b33d;            /* ec/gold-400 */
+    --color-red: #d93a2b;             /* ec/red-600 */
+    --color-border: #dde8e6;
+    --color-border-strong: #c7d6d3;
+
+    /* Status */
+    --color-success: #1e6b34;
+    --color-success-bg: #e6f4ea;
+    --color-warning: #8a4b00;
+    --color-warning-bg: #fff3dc;
+    --color-error: #b42318;
+    --color-error-bg: #fdecea;
+    --color-info: #1d5b8f;
+    --color-info-bg: #e7f0f8;
+    /* Policy violet: only for "Needs client approval" style labels */
+    --color-policy: #5b21b6;
+    --color-policy-bg: #f1ebff;
+    --color-policy-solid: #6d28d9;
+
+    /* Type scale (DRC/*). Figma letter-spacing % → em. */
+    --text-display-l: 64px;
+    --text-display-l--line-height: 64px;
+    --text-display-l--letter-spacing: -0.04em;
+    --text-h1: 40px;
+    --text-h1--line-height: 46px;
+    --text-h1--letter-spacing: -0.03em;
+    --text-h2: 32px;
+    --text-h2--line-height: 38px;
+    --text-h2--letter-spacing: -0.025em;
+    --text-h3: 24px;
+    --text-h3--line-height: 32px;
+    --text-h3--letter-spacing: -0.01em;
+    --text-h4: 19px;
+    --text-h4--line-height: 26px;
+    --text-h4--letter-spacing: -0.005em;
+    --text-price-m: 22px;
+    --text-price-m--line-height: 28px;
+    --text-price-m--letter-spacing: -0.01em;
+    --text-body-l: 18px;
+    --text-body-l--line-height: 28px;
+    --text-admin-body: 17px;          /* DRC/Admin/Body */
+    --text-admin-body--line-height: 26px;
+    --text-body-m: 16px;
+    --text-body-m--line-height: 24px;
+    --text-body-s: 14px;
+    --text-body-s--line-height: 20px;
+    --text-label-m: 15px;
+    --text-label-m--line-height: 20px;
+    --text-label-s: 13px;
+    --text-label-s--line-height: 18px;
+    --text-caption: 12px;
+    --text-caption--line-height: 16px;
+    --text-eyebrow: 12px;
+    --text-eyebrow--line-height: 16px;
+    --text-eyebrow--letter-spacing: 0.12em;
+    --text-button-l: 18px;
+    --text-button-l--line-height: 24px;
+    --text-button-m: 16px;
+    --text-button-m--line-height: 20px;
+
+    /* Elevation (DRC/Shadow/*) */
+    --shadow-sm: 0 1px 2px #041c150f, 0 2px 8px #041c150f;
+    --shadow-md: 0 2px 4px #041c150f, 0 12px 28px -4px #041c151a;
+    --shadow-lift: 0 4px 8px #041c1514, 0 24px 48px -8px #041c1529;
+
+    /* Motion easings (D7) */
+    --ease-tide-out: cubic-bezier(0.22, 1, 0.36, 1);  /* default for entrances */
+    --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);    /* hover, color, layout */
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* carousels, accordion */
+    --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);    /* checks, pins, dots */
+}
+
+/* Motion durations (D7). Use duration-fast, duration-quick, … */
+:root {
+    --duration-instant: 0ms;   /* focus ring, toggles */
+    --duration-fast: 100ms;    /* button press */
+    --duration-quick: 180ms;   /* color, hover, exits */
+    --duration-base: 250ms;    /* cards, toasts, popovers */
+    --duration-smooth: 300ms;  /* sheets, steps, accordion */
+    --duration-slow: 500ms;    /* reveals, count-ups */
+    --duration-tide: 800ms;    /* lines drawing, progress */
+    --duration-hero: 1000ms;   /* hero settle */
+    --stagger-cards: 80ms;
+    --stagger-steps: 120ms;
+    --stagger-hero: 150ms;
+}
+
+@utility duration-instant { transition-duration: var(--duration-instant); }
+@utility duration-fast { transition-duration: var(--duration-fast); }
+@utility duration-quick { transition-duration: var(--duration-quick); }
+@utility duration-base { transition-duration: var(--duration-base); }
+@utility duration-smooth { transition-duration: var(--duration-smooth); }
+@utility duration-slow { transition-duration: var(--duration-slow); }
+@utility duration-tide { transition-duration: var(--duration-tide); }
+@utility duration-hero { transition-duration: var(--duration-hero); }
+
+/*
+ * Reduced motion (D7 principle 4): every move becomes a 150 ms fade;
+ * loops and count-ups are off.
+ */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        scroll-behavior: auto !important;
+        transition-property: opacity !important;
+        transition-duration: 150ms !important;
+        transition-timing-function: linear !important;
+    }
+}
