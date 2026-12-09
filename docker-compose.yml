@@ -1,0 +1,39 @@
+name: destin-rent-a-car
+
+# Services only: the Laravel app runs on your machine (php artisan serve).
+# MySQL is published on host port 3308 because 3306/3307 are already used
+# by other projects on this Mac. Override with FORWARD_DB_PORT in .env.
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: drc-mysql
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-storage-engine=InnoDB
+      - --default-time-zone=+00:00
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${DB_DATABASE:-destin}
+      MYSQL_USER: ${DB_USERNAME:-destin}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-secret}
+    ports:
+      - "127.0.0.1:${FORWARD_DB_PORT:-3308}:3306"
+    volumes:
+      - drc-mysql-data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: drc-mailpit
+    ports:
+      - "127.0.0.1:${FORWARD_MAILPIT_PORT:-1025}:1025"
+      - "127.0.0.1:${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025"
+
+volumes:
+  drc-mysql-data:

@@ -1,0 +1,176 @@
+<?php
+
+use App\Domain\Delivery\Place;
+use App\Domain\Reservations\HoldManager;
+use App\Domain\Reservations\TripRequest;
+use App\Domain\Settings\Policy;
+use App\Domain\Settings\RuleField;
+use App\Domain\Settings\SettingType;
+use App\Enums\StaffRole;
+use App\Models\Addon;
+use App\Models\AddonUnit;
+use App\Models\Location;
+use App\Models\ReservationHold;
+use App\Models\Setting;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleClass;
+use App\Support\LocalTime;
+use Database\Seeders\FleetCatalogSeeder;
+use Database\Seeders\RoleSeeder;
+use Database\Seeders\SettingsSeeder;
+use Illuminate\Foundation\Testing\DatabaseTruncation;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Testing\File;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Livewire\Features\SupportFileUploads\FileUploadConfiguration;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\Features\SupportTesting\Testable;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/*
+| Feature and Browser tests run against the MySQL `testing` database
+| (see phpunit.xml). Never SQLite.
+*/
+pest()->extend(TestCase::class)
+    ->use(RefreshDatabase::class)
+    ->in('Feature', 'Browser');
+
+pest()->extend(TestCase::class)
+    ->in('Unit');
+
+/* Real parallel processes need committed rows, so these tests truncate instead of rolling back. */
+pest()->extend(TestCase::class)
+    ->use(DatabaseTruncation::class)
+    ->in('Concurrency');
+
+/** A staff user with the given role. Seeds roles if needed. */
+function staff(StaffRole $role, array $attributes = []): User
+{
+    if (! Role::where('name', $role->value)->exists()) {
+        (new RoleSeeder)->run();
+    }
+
+    return User::factory()->create($attributes)->assignRole($role->value);
+}
+
+function owner(array $attributes = []): User
+{
+    return staff(StaffRole::Owner, $attributes + ['name' => 'Jordan A. Reyes']);
+}
+
+function manager(array $attributes = []): User
+{
+    return staff(StaffRole::Manager, $attributes + ['name' => 'Sam R. Ortiz']);
+}
+
+function counterStaff(array $attributes = []): User
+{
+    return staff(StaffRole::CounterStaff, $attributes + ['name' => 'Casey Lin']);
+}
+
+function seedSettings(): void
+{
+    (new SettingsSeeder)->run();
+}
+
+/** A valid example value for any rule field (test helper, never shown to people). */
+function sampleValueFor(RuleField $field): mixed
+{
+    return match ($field->type) {
+        SettingType::Money => 1000,
+        SettingType::Integer, SettingType::Duration => $field->min ?? 1,
+        SettingType::Percent => 500,
+        SettingType::Boolean => false,
+        SettingType::Choice => array_key_first($field->options),
+        SettingType::MultiChoice => [array_key_first($field->options)],
+        SettingType::Text => 'Example text for tests.',
+    };
+}
+
+/** Sets one rule value for a test (the stored value only; the status is left alone). */
+function setPolicy(string $key, mixed $value): void
+{
+    Setting::where('key', $key)->firstOrFail()->update(['value' => $value]);
+    app(Policy::class)->flush();
+}
+
+/** Phase 6 test world: settings, fleet, one Mustang, a priced cooler with stock, Stripe webhook secret. */
+function paymentsWorld(object $test): void
+{
+    Storage::fake('licenses');
+    seedSettings();
+    $test->seed(FleetCatalogSeeder::class);
+    $test->travelTo(LocalTime::toUtc('2027-06-01 12:00'));
+    setPolicy('money.sales_tax_bps', 750);
+    setPolicy('booking.addon_pricing', 'per_day');
+    config(['services.stripe.webhook_secret' => 'whsec_test_secret', 'services.stripe.key' => 'pk_test_fake']);
+    $test->mustang = VehicleClass::firstWhere('slug', 'ford-mustang');
+    Vehicle::factory()->for($test->mustang, 'vehicleClass')->create();
+    $test->cooler = Addon::firstWhere('slug', 'cooler');
+    $test->cooler->update(['price_cents' => 1000]);
+    AddonUnit::factory()->for($test->cooler)->count(2)->create();
+}
+
+/** @param array<int, int> $addons */
+function holdFor(object $test, string $pickup = '2027-06-11 10:00', string $return = '2027-06-14 10:00', array $addons = []): ReservationHold
+{
+    $office = Place::location(Location::firstWhere('code', 'office'));
+
+    return app(HoldManager::class)->place(
+        TripRequest::fromLocal($test->mustang, $pickup, $return, $office, $office, $addons),
+        'session-test',
+    );
+}
+
+/** A Stripe-Signature header for a payload, the way Stripe signs webhooks. */
+function stripeSignature(string $payload, string $secret = 'whsec_test_secret'): string
+{
+    $t = time();
+
+    return 't='.$t.',v1='.hash_hmac('sha256', $t.'.'.$payload, $secret);
+}
+
+/** Real JPEG or PNG bytes for upload tests. */
+function photoBytes(string $name = 'license.jpg', int $width = 900, int $height = 600): string
+{
+    $image = imagecreatetruecolor($width, $height);
+    imagefill($image, 0, 0, (int) imagecolorallocate($image, 30, 120, 110));
+    ob_start();
+    str_ends_with($name, '.png') ? imagepng($image) : imagejpeg($image);
+    $bytes = (string) ob_get_clean();
+    imagedestroy($image);
+
+    return $bytes;
+}
+
+/**
+ * Hands a component a finished Livewire upload, as the browser's upload request would. Livewire's own upload() test
+ * helper copies files with storeAs, which reaches the component as an empty file here, so this writes the bytes
+ * into the temporary upload disk itself and finishes the upload with a signed path.
+ */
+function uploadPhoto(Testable $component, string $property, string $name = 'license.jpg', ?string $bytes = null): Testable
+{
+    $config = FileUploadConfiguration::class;
+    $file = Str::random(40).'.bin';
+    $bytes ??= photoBytes($name);
+    // Tests travel in time; Livewire would sweep "day-old" temporary uploads, including this one.
+    config(['livewire.temporary_file_upload.cleanup' => false]);
+    if (config('filesystems.disks.'.$config::disk()) === null) {
+        Storage::fake($config::disk());       // once per test: faking again would wipe earlier photos
+        config(['filesystems.disks.'.$config::disk() => ['driver' => 'local', 'root' => storage_path('framework/testing/disks/'.$config::disk())]]);
+    }
+    $disk = Storage::disk($config::disk());
+    $disk->put($config::path($file), $bytes);
+    $disk->put($config::path($file.'.json'), (string) json_encode(['name' => $name, 'type' => 'application/octet-stream', 'size' => strlen($bytes), 'hash' => $file]));
+
+    return $component->call('_finishUpload', $property, [TemporaryUploadedFile::signPath($file)], false);
+}
+
+// ->photo('licensePhoto', 'license.jpg') on a Livewire test: see uploadPhoto().
+Testable::macro('photo', function (string $property, string $name = 'license.jpg', ?string $bytes = null) {
+    /** @var Testable $this */
+    return uploadPhoto($this, $property, $name, $bytes);
+});

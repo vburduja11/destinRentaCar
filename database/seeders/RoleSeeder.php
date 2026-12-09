@@ -1,0 +1,43 @@
+<?php
+
+namespace Database\Seeders;
+
+use App\Enums\StaffRole;
+use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+/** Staff roles and permissions (Notion I4 role table). */
+class RoleSeeder extends Seeder
+{
+    /** @var array<string, list<StaffRole>> */
+    public const PERMISSIONS = [
+        'settings.view' => [StaffRole::Owner, StaffRole::Manager],
+        'settings.edit' => [StaffRole::Owner, StaffRole::Manager],   // Manager: "edit, not approve"
+        'settings.approve' => [StaffRole::Owner],
+        'fleet.view' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff],
+        'fleet.manage' => [StaffRole::Owner, StaffRole::Manager],          // fleet, extras, zones; counter staff view only
+        'drivers.view' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff],   // queue + license photos; who decides is rule 22
+    ];
+
+    public function run(): void
+    {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        foreach (StaffRole::names() as $name) {
+            Role::findOrCreate($name, 'web');
+        }
+
+        foreach (self::PERMISSIONS as $permission => $roles) {
+            Permission::findOrCreate($permission, 'web');
+        }
+
+        foreach (StaffRole::cases() as $role) {
+            $granted = array_keys(array_filter(self::PERMISSIONS, fn (array $roles) => in_array($role, $roles, true)));
+            Role::findByName($role->value, 'web')->syncPermissions($granted);
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+}

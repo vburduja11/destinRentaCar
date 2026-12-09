@@ -1,0 +1,51 @@
+<?php
+
+namespace App\Providers;
+
+use App\Domain\Payments\FakePaymentGateway;
+use App\Domain\Payments\PaymentGateway;
+use App\Domain\Payments\StripePaymentGateway;
+use BladeUI\Icons\Factory as IconFactory;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\ServiceProvider;
+use RuntimeException;
+use Stripe\StripeClient;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        // Stripe when a secret key is set; the in-memory fake in tests and keyless local work.
+        // Production never falls back to the fake. Live keys only at launch (Phase 14).
+        $this->app->singleton(PaymentGateway::class, function ($app) {
+            $secret = (string) config('services.stripe.secret');
+            if ($secret === '' || $app->runningUnitTests()) {
+                if ($app->environment('production')) {
+                    throw new RuntimeException('STRIPE_SECRET is not set.');
+                }
+
+                return new FakePaymentGateway;
+            }
+
+            return new StripePaymentGateway(
+                new StripeClient(['api_key' => $secret, 'stripe_version' => config('services.stripe.api_version')]),
+                config('services.stripe.key'),
+                (string) config('services.stripe.webhook_secret'),
+                config('services.stripe.payment_method_configuration') ?: null,
+            );
+        });
+
+        // Admin icons exported from Figma (Admin sidebar 375:891): drc-dashboard, drc-settings, ...
+        $this->callAfterResolving(IconFactory::class, function (IconFactory $icons): void {
+            $icons->add('drc', ['path' => resource_path('svg/admin'), 'prefix' => 'drc']);
+            // Website icons exported from Figma (Website — Homepage, Booking flow): site-phone, site-calendar, ...
+            $icons->add('site', ['path' => resource_path('svg/site'), 'prefix' => 'site']);
+        });
+    }
+
+    public function boot(): void
+    {
+        // Website building blocks from Figma: <x-site::logo>, <x-site::button>, <x-site::car-card>, ...
+        Blade::anonymousComponentPath(resource_path('views/site/partials'), 'site');
+    }
+}

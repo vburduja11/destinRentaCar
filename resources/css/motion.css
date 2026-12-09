@@ -1,0 +1,225 @@
+/*
+ * D7 motion for the website: Figma "Motion & Prototypes" (456:925 homepage, 456:1153 booking,
+ * 469:858 signature moments) and the approved playground artifact 2wAWH5gkmojQC77eSYNHDK.
+ * Reduced motion is handled globally in tokens.css: moves become 150 ms fades, loops stop,
+ * and every keyframe animation lands on its end state (car parked, check drawn, needle at level).
+ */
+
+@keyframes drc-up { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@keyframes drc-down { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: none; } }
+@keyframes drc-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes drc-settle { from { transform: scale(1.08); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes drc-roll-in {
+    0% { transform: translateX(14%); }
+    80% { transform: translateX(-0.6%); }
+    90% { transform: translateX(0.2%) rotate(-0.15deg); }
+    100% { transform: none; }
+}
+@keyframes drc-grow-x { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes drc-grow-y { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes drc-pop { 0% { transform: scale(0.6); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes drc-pop-soft { 0% { transform: scale(0.9); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes drc-spin { to { transform: rotate(360deg); } }
+@keyframes drc-blink { 0%, 40%, 100% { opacity: 0; } 20%, 60% { opacity: 1; } }
+@keyframes drc-draw { to { stroke-dashoffset: 0; } }
+@keyframes drc-shimmer { to { background-position: -200% 0; } }
+@keyframes drc-wave { to { transform: translateX(-50%); } }
+@keyframes drc-ride { from { transform: translateX(-100%); } to { transform: none; } }
+@keyframes drc-glow { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
+@keyframes drc-halo { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes drc-scan { 0% { transform: translateY(0); } 100% { transform: translateY(var(--scan-distance, 96px)); } }
+@keyframes drc-sweep { from { transform: translateX(-110%); } to { transform: translateX(110%); } }
+@keyframes drc-fall {
+    0% { transform: translate(0, -20px) rotate(0); }
+    100% { transform: translate(var(--dx), 110vh) rotate(var(--r)); opacity: 0.2; }
+}
+@keyframes drc-cross { from { transform: translateX(-140%); } to { transform: translateX(140vw); } }
+@keyframes drc-wobble {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-1.5deg) translateY(-1px); }
+    75% { transform: rotate(1.5deg); }
+}
+@keyframes drc-puff { 0% { transform: translate(0, 0) scale(0.4); opacity: 0.9; } 100% { transform: translate(-30px, -16px) scale(1.4); opacity: 0; } }
+
+/* Homepage entrance (Figma 456:925 rows 1-4, signature "Car drives in and parks"). */
+.drc-hero-photo { animation: drc-settle 1000ms var(--ease-tide-out) both; transform-origin: 70% 60%; }
+.drc-hero-car { animation: drc-roll-in 1400ms var(--ease-tide-out) both; }
+.drc-hero-lamp { opacity: 0; animation: drc-blink 900ms linear 1400ms both; }
+.drc-hero-nav { animation: drc-down 300ms var(--ease-tide-out) 100ms both; }
+.drc-hero-item { animation: drc-up 500ms var(--ease-tide-out) both; animation-delay: calc(200ms + var(--i, 0) * 120ms); }
+.drc-callout { animation: drc-up 500ms var(--ease-tide-out) 1500ms both; }
+.drc-callout-line { transform-origin: bottom left; animation: drc-grow-y 500ms var(--ease-pop) 1500ms both; }
+.drc-callout-dot { animation: drc-pop-soft 500ms var(--ease-pop) 1400ms both; }
+.drc-callout-halo { animation: drc-halo 1800ms var(--ease-standard) 1900ms infinite; transform-origin: center; }
+
+/* Section headings and cards: fade up 16 px when 20% visible, once; cards stagger 80 ms. */
+.drc-reveal { opacity: 0; transform: translateY(16px); }
+.drc-reveal.is-in {
+    opacity: 1;
+    transform: none;
+    transition: opacity 500ms var(--ease-tide-out), transform 500ms var(--ease-tide-out);
+    transition-delay: calc(var(--i, 0) * var(--stagger-cards));
+}
+
+/* Vehicle card: lift 4 px, deeper shadow, Gulf border, photo 104%, wheels spin while hovered. */
+.drc-car-card {
+    transition: transform 250ms var(--ease-standard), box-shadow 250ms var(--ease-standard), border-color 250ms var(--ease-standard);
+}
+.drc-car-card .drc-car-photo { transition: transform 250ms var(--ease-standard); }
+.drc-car-card:hover,
+.drc-car-card:focus-within { transform: translateY(-4px); box-shadow: var(--shadow-lift); border-color: var(--color-gulf); }
+.drc-car-card:hover .drc-car-photo,
+.drc-car-card:focus-within .drc-car-photo { transform: scale(1.04); }
+.drc-wheel { transform-box: fill-box; transform-origin: center; }
+.drc-car-card:hover .drc-wheel,
+.drc-car-card:focus-within .drc-wheel { animation: drc-spin 600ms linear infinite; }
+
+/* Buttons: colour 180 ms, press scales to 0.98 in 100 ms, focus ring instant. */
+.drc-press { transition: background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), border-color 180ms var(--ease-standard), transform 100ms var(--ease-standard); }
+.drc-press:active { transform: scale(0.98); }
+
+/* FAQ: answer opens with grid rows 0fr → 1fr, chevron turns 180°. */
+.drc-accordion { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 300ms var(--ease-in-out); }
+.drc-accordion > * { overflow: hidden; }
+.drc-accordion.is-open { grid-template-rows: 1fr; }
+.drc-chevron { transition: transform 300ms var(--ease-in-out); }
+.is-open .drc-chevron, [aria-expanded='true'] .drc-chevron { transform: rotate(180deg); }
+
+/* How it works: small car drives the line, road draws behind, discs pop at 0.49 / 0.9 / 1.31 s. */
+.drc-road { transform: scaleX(0); transform-origin: left; }
+.drc-road-car { transform: translateX(-100%); }
+.drc-step-disc { opacity: 0; transform: scale(0.9); }
+.is-in .drc-road { animation: drc-grow-x 1800ms var(--ease-in-out) forwards; }
+.is-in .drc-road-car { animation: drc-ride 1800ms var(--ease-in-out) forwards; }
+.is-in .drc-road-car .drc-wheel { animation: drc-spin 300ms linear 6; }
+.is-in .drc-step-disc { animation: drc-pop-soft 300ms var(--ease-pop) forwards; animation-delay: var(--d); }
+
+/* Fleet carousel: slide 400 ms in-out, active dot stretches 8 → 20 px. No autoplay. */
+.drc-carousel-track { transition: transform 400ms var(--ease-in-out); }
+.drc-dot { transition: width 400ms var(--ease-in-out), background-color 180ms var(--ease-standard); }
+
+/* Contact launcher: panel grows from the button, options fade up 40 ms apart. */
+.drc-launch-enter { transition: opacity 250ms var(--ease-pop), transform 250ms var(--ease-pop); }
+.drc-launch-from { opacity: 0; transform: scale(0.96); }
+.drc-launch-to { opacity: 1; transform: scale(1); }
+.drc-launch-option { animation: drc-up 250ms var(--ease-pop) both; animation-delay: calc(var(--i, 0) * 40ms); }
+
+/* Mobile floating nav hides on scroll down, returns on scroll up. */
+.drc-hide-nav { transition: transform 200ms var(--ease-standard); }
+.drc-hide-nav.is-hidden { transform: translateY(calc(100% + 24px)); }
+
+/* Bottom sheets: slide up 300 ms tide-out, backdrop fades to 40%. */
+.drc-sheet-enter { transition: transform 300ms var(--ease-tide-out); }
+.drc-sheet-from { transform: translateY(100%); }
+.drc-sheet-to { transform: translateY(0); }
+.drc-scrim-enter { transition: opacity 300ms var(--ease-tide-out); }
+
+/* Final call to action: slow Gulf glow, 6 s loop. */
+.drc-glow { animation: drc-glow 6s var(--ease-in-out) infinite; }
+
+/* Booking (456:1153): step change, summary lines, selected check, errors. */
+.drc-step-out { transition: opacity 180ms var(--ease-tide-out), transform 180ms var(--ease-tide-out); }
+.drc-step-in { animation: drc-step-in 300ms var(--ease-tide-out) both; }
+.drc-step-in[data-dir='back'] { animation-name: drc-step-in-back; }
+@keyframes drc-step-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+@keyframes drc-step-in-back { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+.drc-line-in { animation: drc-line-in 250ms var(--ease-standard) both; }
+@keyframes drc-line-in { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 4rem; } }
+.drc-check-pop { animation: drc-pop 250ms var(--ease-pop) both; }
+.drc-error { animation: drc-fade 180ms var(--ease-standard) both; }
+.drc-selectable { transition: border-color 250ms var(--ease-standard), box-shadow 250ms var(--ease-standard); }
+
+/* Odometer total: each digit rolls to its new value, 600 ms tide-out. */
+.drc-odo { display: inline-flex; font-variant-numeric: tabular-nums; }
+.drc-odo-digit { display: inline-block; height: 1lh; overflow: hidden; }
+.drc-odo-digit > span { display: block; transition: transform 600ms var(--ease-tide-out); }
+.drc-odo-digit > span > b { display: block; height: 1lh; font-weight: inherit; }
+
+/* Beach gear comes alive (extras step): canopy opens, chair unfolds, cooler lid pops, ice jumps. */
+.drc-canopy { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleX(0.15); transition: transform 350ms var(--ease-pop); }
+.drc-chair-back { transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(60deg); transition: transform 350ms var(--ease-pop); }
+.drc-lid { transform-box: fill-box; transform-origin: 0 100%; transition: transform 300ms var(--ease-pop); }
+.drc-ice { opacity: 0; transition: transform 450ms var(--ease-pop), opacity 200ms; }
+[aria-pressed='true'] .drc-canopy, .is-selected .drc-canopy { transform: scaleX(1); }
+[aria-pressed='true'] .drc-chair-back, .is-selected .drc-chair-back { transform: rotate(0); }
+[aria-pressed='true'] .drc-lid, .is-selected .drc-lid { transform: rotate(-28deg); }
+[aria-pressed='true'] .drc-ice, .is-selected .drc-ice { opacity: 1; transform: translateY(-14px); }
+[aria-pressed='true'] .drc-ice-2, .is-selected .drc-ice-2 { transform: translate(8px, -20px); }
+
+/* License scan: Gulf light sweeps 3 times while converting to WebP, then the chip pops. */
+.drc-scan-beam { opacity: 0; }
+.is-scanning .drc-scan-beam { opacity: 1; animation: drc-scan 700ms var(--ease-in-out) 3 alternate both; }
+.drc-scan-chip { animation: drc-pop 250ms var(--ease-pop) both; }
+.drc-shimmer-text {
+    background: linear-gradient(90deg, currentColor 0 40%, var(--color-gulf) 50%, currentColor 60% 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: drc-shimmer 1.2s linear infinite;
+}
+
+/* Wave loader: two Gulf waves roll in place of a spinner. */
+.drc-wave-a { animation: drc-wave 1.8s linear infinite; }
+.drc-wave-b { animation: drc-wave 2.6s linear infinite; opacity: 0.5; }
+
+/* 404 stuck in the sand. */
+.drc-stuck { transform-origin: 50% 90%; animation: drc-wobble 500ms linear infinite; }
+.drc-stuck .drc-wheel { animation: drc-spin 300ms linear infinite; }
+.drc-puff { animation: drc-puff 900ms ease-out infinite; }
+
+/* Delivery coast map: pins drop 600 ms pop, routes draw from the office 1.2 s tide-out, the Gulf swells,
+   a car drives the ECP route (SMIL). Pointing at a place thickens its route and dims the others. */
+@keyframes drc-pin-drop { 0% { opacity: 0; transform: translateY(-14px); } 70% { opacity: 1; transform: translateY(2px); } 100% { opacity: 1; transform: none; } }
+@keyframes drc-swell { to { transform: translateX(-160px); } }
+.drc-map-route { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-width 250ms var(--ease-standard), opacity 250ms var(--ease-standard), filter 250ms var(--ease-standard); }
+.is-in .drc-map-route { animation: drc-draw 1200ms var(--ease-tide-out) var(--d, 0s) forwards; }
+.drc-map-route.is-active { stroke-width: 5; filter: drop-shadow(0 0 6px rgb(0 209 168 / 0.7)); }
+.drc-map-route.is-dim { opacity: 0.25; }
+.drc-map-pin { opacity: 0; }
+.is-in .drc-map-pin { animation: drc-pin-drop 600ms var(--ease-pop) var(--d, 0s) both; }
+.drc-map-pin > circle:not(.drc-map-halo) { transition: r 250ms var(--ease-pop); }
+.drc-map-pin.is-active > circle:not(.drc-map-halo) { r: 10; }
+/* Tap-to-drive (Delivery map): every place is a button; the car leaves a glowing trail from the office. */
+.drc-map-hit { cursor: pointer; outline: none; }
+.drc-map-hit .drc-map-town text, .drc-map-hit > text { transition: fill-opacity 200ms var(--ease-standard); }
+.drc-map-hit:hover .drc-map-town text, .drc-map-hit:hover > text, .drc-map-hit.is-target .drc-map-town text, .drc-map-hit.is-target > text { fill-opacity: 1; }
+.drc-map-hit:hover .drc-map-hitbox { fill-opacity: 0.08; }
+.drc-map-hit:focus-visible .drc-map-hitbox { fill-opacity: 0.1; stroke: #ffffff; stroke-width: 2; }
+.drc-map-trail { stroke-dasharray: 0 1; filter: drop-shadow(0 0 6px rgb(0 209 168 / 0.75)); pointer-events: none; }
+.drc-map-car { pointer-events: none; }
+.drc-map-car-ping { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.drc-map-car.is-arrived .drc-map-car-ping { animation: drc-car-ping 900ms var(--ease-tide-out) 2; }
+@keyframes drc-car-ping { from { opacity: 0.7; transform: scale(1); } to { opacity: 0; transform: scale(3); } }
+.drc-map-spot { opacity: 0; transform-box: fill-box; transition: opacity 300ms var(--ease-standard); pointer-events: none; }
+.drc-map-spot.is-on { opacity: 1; }
+.drc-map-halo { transform-box: fill-box; transform-origin: center; animation: drc-halo 2400ms var(--ease-standard) infinite; }
+.drc-swell { animation: drc-swell 9s linear infinite; animation-delay: calc(var(--s, 0) * -2.2s); }
+
+/* How it works page: the sticky road fills and its car drives to the step in view (600 ms tide-out);
+   dashed orbit turns slowly; step points fade up 80 ms apart. */
+.drc-trip-fill { width: calc(var(--p, 0) * 100%); transition: width 600ms var(--ease-tide-out); }
+.drc-trip-car { left: calc(var(--p, 0) * (100% - 48px)); transition: left 600ms var(--ease-tide-out); }
+.drc-orbit { animation: drc-spin 48s linear infinite; }
+.drc-point { opacity: 0; }
+.is-in .drc-point { animation: drc-up 400ms var(--ease-tide-out) both; animation-delay: calc(200ms + var(--i, 0) * var(--stagger-cards)); }
+
+/* FAQ page: search box glows while typing, topic pill slides. */
+.drc-topic { transition: background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), box-shadow 180ms var(--ease-standard); }
+
+@media (prefers-reduced-motion: reduce) {
+    .drc-reveal { opacity: 1; transform: none; }
+    .drc-road, .drc-road-car, .drc-step-disc { transform: none; opacity: 1; }
+    .drc-hero-lamp, .drc-callout-halo, .drc-shimmer-text { animation: none; }
+    .drc-shimmer-text { color: inherit; background: none; }
+    .drc-glow { animation: none; opacity: 1; }
+    .drc-hide-nav.is-hidden { transform: none; }
+    .drc-map-route, .is-in .drc-map-route { animation: none; stroke-dashoffset: 0; }
+    .drc-map-pin, .is-in .drc-map-pin { animation: none; opacity: 1; }
+    .drc-map-car.is-arrived .drc-map-car-ping { animation: none; }
+    .drc-map-halo, .drc-swell { animation: none; }
+    .drc-map-car { display: none; }
+    .drc-trip-fill, .drc-trip-car { transition: none; }
+    .drc-orbit { animation: none; }
+    .drc-point, .is-in .drc-point { animation: none; opacity: 1; }
+}

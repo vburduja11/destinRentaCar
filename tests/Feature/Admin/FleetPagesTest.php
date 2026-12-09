@@ -1,0 +1,116 @@
+<?php
+
+use App\Domain\Fleet\VehicleStatus;
+use App\Filament\Resources\Vehicles\Pages\CreateVehicle;
+use App\Filament\Resources\Vehicles\Pages\ListVehicles;
+use App\Filament\Resources\Vehicles\Pages\ViewVehicle;
+use App\Models\Vehicle;
+use App\Models\VehicleClass;
+use Database\Seeders\FleetCatalogSeeder;
+use Livewire\Livewire;
+
+/* Figma A09 Fleet and A09b Vehicle detail. */
+
+beforeEach(function () {
+    seedSettings();
+    $this->seed(FleetCatalogSeeder::class);
+    $this->mustang = VehicleClass::firstWhere('slug', 'ford-mustang');
+    $this->expedition = VehicleClass::firstWhere('slug', 'ford-expedition-max');
+});
+
+it('shows the fleet as cards with the summary line and the Figma chips', function () {
+    Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['unit_number' => 'Unit 3']);
+    Vehicle::factory()->for($this->expedition, 'vehicleClass')->create(['unit_number' => 'Unit 7', 'status' => VehicleStatus::Rented]);
+
+    $this->actingAs(manager())->get('/admin/vehicles')->assertOk()
+        ->assertSeeInOrder(['Fleet', '2 cars · 1 out now · 1 ready · 0 in maintenance'])
+        ->assertSeeInOrder(['All classes', 'SUVs', 'Minivans', 'Sport cars', 'Sedans', 'Passenger vans', 'Golf cars'])
+        ->assertSeeInOrder(['Any status', 'Ready', 'Out', 'Maintenance'])
+        ->assertSee('Unit 3')->assertSee('Ford Mustang or Similar')
+        ->assertSee('images/makes/ford.svg', false)
+        ->assertSee('Vehicle classes')->assertSee('Add car');
+});
+
+it('filters cards by class chip and status chip', function () {
+    $this->actingAs(manager());
+    Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['unit_number' => 'Unit 3']);
+    Vehicle::factory()->for($this->expedition, 'vehicleClass')->create(['unit_number' => 'Unit 7', 'status' => VehicleStatus::Rented]);
+
+    Livewire::test(ListVehicles::class)
+        ->call('filterCategory', 'suv')->assertSee('Unit 7')->assertDontSee('Unit 3')
+        ->call('filterCategory', null)->call('filterStatus', 'available')->assertSee('Unit 3')->assertDontSee('Unit 7');
+});
+
+it('lets counter staff look but not add or change cars', function () {
+    $car = Vehicle::factory()->for($this->mustang, 'vehicleClass')->create();
+    $this->actingAs(counterStaff());
+
+    $this->get('/admin/vehicles')->assertOk()->assertDontSee('Add car');
+    $this->get("/admin/vehicles/{$car->id}")->assertOk()->assertDontSee('Add cost');
+    $this->get('/admin/vehicles/create')->assertForbidden();
+    $this->get("/admin/vehicles/{$car->id}/edit")->assertForbidden();
+});
+
+it('adds a car through the Filament form', function () {
+    $this->actingAs(manager());
+
+    Livewire::test(CreateVehicle::class)
+        ->fillForm(['vehicle_class_id' => $this->mustang->id, 'unit_number' => 'Unit 30', 'plate' => 'SAMPLE30', 'status' => 'available', 'odometer' => 100])
+        ->call('create')->assertHasNoFormErrors();
+
+    expect(Vehicle::firstWhere('unit_number', 'Unit 30')->vehicleClass->is($this->mustang))->toBeTrue();
+});
+
+it('refuses a unit number that is already used', function () {
+    Vehicle::factory()->create(['unit_number' => 'Unit 30']);
+    $this->actingAs(manager());
+
+    Livewire::test(CreateVehicle::class)
+        ->fillForm(['vehicle_class_id' => $this->mustang->id, 'unit_number' => 'Unit 30', 'status' => 'available'])
+        ->call('create')->assertHasFormErrors(['unit_number' => 'unique']);
+});
+
+it('shows the vehicle detail like Figma A09b', function () {
+    $car = Vehicle::factory()->for($this->mustang, 'vehicleClass')->create([
+        'unit_number' => 'Unit 3', 'plate' => 'SAMPLE3', 'odometer' => 12480, 'fuel_type' => 'Gas', 'seats' => 4,
+    ]);
+    $car->costs()->create(['type' => 'service', 'amount_cents' => 8900, 'incurred_on' => now()]);
+
+    $this->actingAs(manager())->get("/admin/vehicles/{$car->id}")->assertOk()
+        ->assertSee('Unit 3 · Ford Mustang or Similar')
+        ->assertSee('Sport cars · 4 seats · Gas · Plate FL SAMPLE3 · 12,480 miles')
+        ->assertSeeInOrder(['Money from this car', 'Earned', '$0', 'Costs', '$89', 'Net', '−$89', 'Days rented', 'Utilisation'])
+        ->assertSeeInOrder(['Bookings', 'Costs', 'Blocks', 'Photos', 'Inspections', 'Damage history'])
+        ->assertSee('Block dates')->assertSee('Add cost')->assertSee('Edit car');
+});
+
+it('adds a cost in dollars and stores cents with the staff member', function () {
+    $car = Vehicle::factory()->create();
+    $this->actingAs($user = manager());
+
+    Livewire::test(ViewVehicle::class, ['record' => $car->id])
+        ->callAction('addCost', ['type' => 'tires', 'amount' => '412.50', 'incurred_on' => '2027-06-01', 'vendor' => 'Sample Tire Co'])
+        ->assertHasNoActionErrors();
+
+    expect($car->costs()->first()->only(['amount_cents', 'created_by']))->toBe(['amount_cents' => 41250, 'created_by' => $user->id]);
+});
+
+it('blocks dates in Central Time and stores UTC', function () {
+    $car = Vehicle::factory()->create();
+    $this->actingAs(manager());
+
+    Livewire::test(ViewVehicle::class, ['record' => $car->id])
+        ->callAction('blockDates', ['starts_at' => '2027-06-12 09:00', 'ends_at' => '2027-06-12 17:00', 'reason' => 'Oil change'])
+        ->assertHasNoActionErrors();
+
+    expect($car->blocks()->first()->starts_at->format('Y-m-d H:i'))->toBe('2027-06-12 14:00');
+});
+
+it('refuses a block that ends before it starts', function () {
+    $car = Vehicle::factory()->create();
+    $this->actingAs(manager());
+
+    Livewire::test(ViewVehicle::class, ['record' => $car->id])
+        ->callAction('blockDates', ['starts_at' => '2027-06-12 09:00', 'ends_at' => '2027-06-11 17:00', 'reason' => 'Oil change'])
+        ->assertHasActionErrors(['ends_at']);
+});
