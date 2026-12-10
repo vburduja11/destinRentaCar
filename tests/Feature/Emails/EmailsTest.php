@@ -13,6 +13,7 @@ use App\Domain\Settings\BusinessIdentity;
 use App\Mail\BookingEmail;
 use App\Models\Driver;
 use App\Models\EmailLog;
+use App\Models\Reservation;
 use App\Support\LocalTime;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Collection;
@@ -142,4 +143,17 @@ it('sends the pickup reminder the day before and the agreement email within thre
     $this->artisan('emails:reminders')->assertSuccessful();
     expect(emailsSent(EmailKind::PickupReminder))->toHaveCount(1)
         ->and(emailsSent(EmailKind::PickupReminder)->first()->message->heading)->toBe('See you tomorrow at 10:00 AM');
+});
+
+it('shows the website logo at the top of every HTML email, embedded so it shows without remote images', function () {
+    managedBooking($this);
+    $html = EmailLog::where('kind', 'c01')->first()->html;
+    expect($html)->toContain('alt="Destin Rent A Car"')->toContain('src="data:image/png;base64,');
+
+    Mail::swap(new MailManager(app()));
+    config(['mail.default' => 'array']);
+    app(Emails::class)->send(EmailKind::PaymentReceipt, Reservation::first());
+    $sent = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
+    expect($sent->getHtmlBody())->toContain('src="cid:')
+        ->and(collect($sent->getAttachments())->map(fn ($a) => $a->getContentType())->all())->toContain('image/png');
 });
