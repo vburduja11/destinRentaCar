@@ -46,11 +46,21 @@
                         @forelse ($this->cars() as $car)
                             <button type="button" wire:click="$set('vehicleId', {{ $car->id }})" aria-pressed="{{ $vehicleId === $car->id ? 'true' : 'false' }}" @disabled($isReturn && $vehicleId !== $car->id)
                                 class="{{ $choice }} h-14 min-w-36 flex-col !items-start {{ $vehicleId === $car->id ? $on : $off }} disabled:opacity-50">
-                                <span class="text-ink">{{ $car->vehicleClass->name }}</span>
+                                <span class="text-ink">{{ $car->vehicleClass->name }}@if ($car->vehicle_class_id !== $inspection->reservation->vehicle_class_id) <span class="text-caption font-medium text-gulf-deep">· similar, price as booked</span>@endif</span>
                                 <span class="text-caption text-ink-secondary">{{ $car->plateLine() }}{{ $car->odometer ? ' · '.number_format($car->odometer).' mi' : '' }}</span>
                             </button>
                         @empty
-                            <p class="text-admin-body text-ink-secondary">No {{ $inspection->reservation->vehicleClass->displayName() }} is ready. Mark one as Ready in Fleet.</p>
+                            <div class="flex flex-col gap-1 text-admin-body text-ink-secondary">
+                                <p class="font-medium text-ink">No {{ $inspection->reservation->vehicleClass->name }} is ready yet, and no similar one is free.</p>
+                                @foreach ($this->carsCleaning() as $dirty)
+                                    <p class="flex flex-wrap items-center gap-3">{{ $dirty->plateLine() }} is being cleaned.
+                                        <x-filament::button size="sm" icon="heroicon-o-check-circle" wire:click="markReady({{ $dirty->id }})" wire:loading.attr="disabled">Mark ready</x-filament::button></p>
+                                @endforeach
+                                @foreach ($this->carsOut() as $out)
+                                    <p>{{ $out->vehicle->plateLine() }} is still out on <a href="{{ \App\Filament\Pages\ReservationWorkspace::getUrl(['number' => $out->number]) }}" class="font-semibold text-gulf-deep hover:underline">#{{ $out->number }}</a>, due back {{ \App\Support\LocalTime::format($out->return_at, 'M j, g:i A') }}{{ $out->return_at->isPast() ? ' (late)' : '' }}.</p>
+                                @endforeach
+                                <p>Check it in when it is back, or mark a car Ready in Fleet.</p>
+                            </div>
                         @endforelse
                     </div>
                     {!! $err('vehicleId') !!}
@@ -103,7 +113,7 @@
                 <div x-show="wrong" x-cloak class="flex flex-col gap-4">
                     <p class="text-label-m text-ink-secondary">Tap only what needs fixing. Everything else stays OK.</p>
                     <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                        @foreach (InspectionChecklist::CHECKS as $key => $label)
+                        @foreach (InspectionChecklist::checks() as $key => $label)
                             @php $issue = ($checks[$key] ?? 'ok') === 'issue'; @endphp
                             <button type="button" wire:click="$set('checks.{{ $key }}', '{{ $issue ? 'ok' : 'issue' }}')" aria-pressed="{{ $issue ? 'true' : 'false' }}"
                                 class="{{ $choice }} h-14 !justify-start gap-2 text-left {{ $issue ? 'border-error bg-error-bg text-ink' : $off }}">
@@ -196,7 +206,7 @@
                     <h2 id="s4" class="text-h4 font-semibold text-ink">Condition</h2>
                     <p class="text-label-s text-ink-secondary">Everything is Good unless you change it. A cost only on Fair or Poor.</p>
                 </div>
-                @foreach (array_merge(InspectionChecklist::AREAS, ['_clean' => 'Cleanliness inside']) as $key => $label)
+                @foreach (array_merge(InspectionChecklist::areas(), ['_clean' => 'Cleanliness inside']) as $key => $label)
                     @php $rating = $key === '_clean' ? $cleanliness : ($areas[$key]['rating'] ?? 'good'); $model = $key === '_clean' ? 'cleanliness' : "areas.{$key}.rating"; @endphp
                     <div wire:key="area-{{ $key }}" class="grid items-center gap-3 border-border py-2 md:grid-cols-[minmax(0,1fr)_auto_200px] [&:not(:last-child)]:border-b">
                         <span class="text-admin-body font-medium text-ink" id="area-{{ $key }}">{{ $label }}</span>
@@ -237,26 +247,43 @@
                     </dl>
                     @include('filament.inspections.diagram', ['vehicle' => $inspection->vehicle, 'damages' => $inspection->damages, 'small' => true, 'highlightNew' => $isReturn])
                 </section>
-                <section class="drc-card flex flex-col gap-3 p-4" x-data="signaturePad('signature')" aria-labelledby="sig">
-                    <h2 id="sig" class="text-label-m font-medium text-ink">Renter · {{ $inspection->reservation->customer?->name }}</h2>
-                    <p class="text-label-s text-ink-secondary">“I agree the car’s condition is as shown.” Staff: {{ auth()->user()?->name }}</p>
-                    <div class="relative rounded-[14px] border-[1.5px] border-dashed {{ $errors->has('signature') ? 'border-error' : 'border-border-strong' }} bg-subtle">
-                        <canvas x-ref="canvas" wire:ignore width="600" height="200" class="block h-auto w-full touch-none text-ink" role="img" aria-label="Signature pad for the renter"></canvas>
-                        <p x-show="empty" class="pointer-events-none absolute inset-0 flex items-center justify-center text-admin-body text-ink-secondary">Sign here with a finger</p>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-caption" :class="empty ? 'text-ink-secondary' : 'text-success'" x-text="empty ? 'Waiting' : 'Signed'"></span>
-                        <button type="button" x-on:click="clear()" class="text-label-s font-medium text-gulf-deep hover:underline">Clear</button>
-                    </div>
-                    {!! $err('signature') !!}
-                    @if ($isReturn)
-                        <label class="flex items-start gap-3 rounded-[14px] bg-subtle px-3 py-2.5 text-label-s text-ink">
-                            <input type="checkbox" wire:model.live="renterAbsent" class="mt-0.5 size-5 rounded border-border-strong text-ink accent-ink focus:ring-gold">
-                            <span>Renter not present (self-service drop-off)<span class="block text-ink-secondary">The return is recorded without a signature.</span></span>
-                        </label>
-                    @endif
-                    <x-filament::button size="xl" wire:click="finish" icon="drc-arrow-right" icon-position="after" class="w-full">Finish inspection</x-filament::button>
-                </section>
+                @php
+                    $onlineSig = app(\App\Domain\Inspections\Inspections::class)->onlineAgreementSignature($inspection);
+                    $signedAt = $onlineSig ? (new \App\Domain\Documents\DocumentFacts($inspection->reservation))->agreement()?->renter_signed_at : null;
+                @endphp
+                @if ($onlineSig)
+                    <section class="drc-card flex flex-col gap-3 p-4" aria-labelledby="sig">
+                        <h2 id="sig" class="text-label-m font-medium text-ink">Renter · {{ $inspection->reservation->customer?->name }}</h2>
+                        <p class="text-label-s text-ink-secondary">“We hereby acknowledge the vehicle condition as outlined on this form.” Staff: {{ auth()->user()?->name }}</p>
+                        <div class="flex items-start gap-3 rounded-[14px] bg-success-bg px-3.5 py-3 text-label-s text-ink">
+                            <x-filament::icon icon="heroicon-o-check-badge" class="mt-0.5 size-5 shrink-0 text-success" />
+                            <span>Signed online with the rental agreement{{ $signedAt ? ' · '.\App\Support\LocalTime::format($signedAt, 'M j, g:i A') : '' }}<span class="block text-ink-secondary">The renter’s signature is added to this report automatically. No need to sign again.</span></span>
+                        </div>
+                        {!! $err('signature') !!}
+                        <x-filament::button size="xl" wire:click="finish" icon="drc-arrow-right" icon-position="after" class="w-full">Finish inspection</x-filament::button>
+                    </section>
+                @else
+                    <section class="drc-card flex flex-col gap-3 p-4" x-data="signaturePad('signature')" aria-labelledby="sig">
+                        <h2 id="sig" class="text-label-m font-medium text-ink">Renter · {{ $inspection->reservation->customer?->name }}</h2>
+                        <p class="text-label-s text-ink-secondary">“We hereby acknowledge the vehicle condition as outlined on this form.” Staff: {{ auth()->user()?->name }}</p>
+                        <div class="relative rounded-[14px] border-[1.5px] border-dashed {{ $errors->has('signature') ? 'border-error' : 'border-border-strong' }} bg-subtle">
+                            <canvas x-ref="canvas" wire:ignore width="600" height="200" class="block h-auto w-full touch-none text-ink" role="img" aria-label="Signature pad for the renter"></canvas>
+                            <p x-show="empty" class="pointer-events-none absolute inset-0 flex items-center justify-center text-admin-body text-ink-secondary">Sign here with a finger</p>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-caption" :class="empty ? 'text-ink-secondary' : 'text-success'" x-text="empty ? 'Waiting' : 'Signed'"></span>
+                            <button type="button" x-on:click="clear()" class="text-label-s font-medium text-gulf-deep hover:underline">Clear</button>
+                        </div>
+                        {!! $err('signature') !!}
+                        @if ($isReturn)
+                            <label class="flex items-start gap-3 rounded-[14px] bg-subtle px-3 py-2.5 text-label-s text-ink">
+                                <input type="checkbox" wire:model.live="renterAbsent" class="mt-0.5 size-5 rounded border-border-strong text-ink accent-ink focus:ring-gold">
+                                <span>Renter not present (self-service drop-off)<span class="block text-ink-secondary">The return is recorded without a signature.</span></span>
+                            </label>
+                        @endif
+                        <x-filament::button size="xl" wire:click="finish" icon="drc-arrow-right" icon-position="after" class="w-full">Finish inspection</x-filament::button>
+                    </section>
+                @endif
             </div>
             @break
     @endswitch

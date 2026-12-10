@@ -1,17 +1,26 @@
 <?php
 
+use App\Domain\Site\Seo\LandingPages;
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
+use App\Http\Controllers\BookPhoneController;
 use App\Http\Controllers\CustomerExportController;
 use App\Http\Controllers\Documents\EmailPreviewController;
 use App\Http\Controllers\Documents\RenterDocumentController;
 use App\Http\Controllers\Documents\StaffDocumentController;
+use App\Http\Controllers\LlmsController;
 use App\Http\Controllers\Manage\OpenBookingController;
+use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\NewsletterCsvController;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
 use App\Http\Controllers\ReportCsvController;
+use App\Http\Controllers\SeoController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InfoPagesController;
+use App\Http\Controllers\Site\LandingPagesController;
+use App\Http\Controllers\Site\LegalPagesController;
+use App\Http\Controllers\Site\ShareCardController;
 use App\Http\Middleware\EnsureManageAccess;
 use App\Livewire\Booking\BookingFlow;
 use App\Livewire\Booking\SignAgreement;
@@ -20,16 +29,22 @@ use App\Livewire\Manage\AddLicense;
 use App\Livewire\Manage\CancelBooking;
 use App\Livewire\Manage\ChangeDates;
 use App\Livewire\Manage\Dashboard;
+use App\Livewire\Manage\DepositCard;
 use App\Livewire\Manage\FindBooking;
 use App\Livewire\Manage\PayBalance;
 use App\Livewire\Manage\ReplacePhoto;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
+Route::get('/llms.txt', [LlmsController::class, 'summary'])->name('llms');
+Route::get('/llms-full.txt', [LlmsController::class, 'full'])->name('llms.full');
 
 // Booking flow (Figma "Website — Booking flow"): steps 1–4 in one Livewire component.
 Route::get('/book', BookingFlow::class)->name('book');
 Route::get('/book/return', [BookingController::class, 'return'])->name('book.return');
+Route::get('/book/phone/{token}', BookPhoneController::class)->middleware('signed')->whereUuid('token')->name('book.phone');
 Route::middleware('signed')->group(function () {
     Route::get('/booking/{number}/confirmed', [BookingController::class, 'confirmed'])->name('booking.confirmed');
     Route::get('/booking/{number}/agreement', SignAgreement::class)->name('booking.agreement');
@@ -47,6 +62,30 @@ Route::get('/admin/emails/{log}', EmailPreviewController::class)->middleware('au
 Route::get('/admin/reports/bookings.csv', ReportCsvController::class)->middleware('auth')->name('admin.reports.csv');
 Route::get('/admin/customers/{customer}/export', CustomerExportController::class)->middleware('auth')->name('admin.customers.export');
 
+// Search landing pages: car types and places (SEO part 3), from the fleet and the settings.
+Route::get('/cars', [LandingPagesController::class, 'cars'])->name('cars.index');
+Route::get('/cars/{slug}', [LandingPagesController::class, 'car'])->where('slug', '[a-z0-9-]+')->name('cars.show');
+Route::get('/locations', [LandingPagesController::class, 'places'])->name('locations.index');
+Route::get('/locations/{slug}', [LandingPagesController::class, 'place'])->where('slug', '[a-z0-9-]+')->name('locations.show');
+
+// Share card sources for scripts/share-images.mjs (never in production).
+if (! app()->isProduction()) {
+    Route::get('/_share', [ShareCardController::class, 'index']);
+    Route::get('/_share/{key}', [ShareCardController::class, 'show'])->where('key', '[a-z0-9-]+');
+}
+
+// Old destinrentacar.com addresses (/en, /en/category/14, /en/single-car/…) move here for good.
+Route::get('/en/{path?}', fn (LandingPages $pages, ?string $path = null) => redirect($pages->oldPath('en/'.($path ?? '')), 301))
+    ->where('path', '.*')->name('old-site');
+
+// Footer newsletter (Figma "Newsletter signup"): double opt-in; the email links are signed.
+Route::post('/newsletter', [NewsletterController::class, 'subscribe'])->middleware('throttle:6,1')->name('newsletter.subscribe');
+Route::middleware('signed')->group(function () {
+    Route::get('/newsletter/confirm/{token}', [NewsletterController::class, 'confirm'])->name('newsletter.confirm');
+    Route::get('/newsletter/unsubscribe/{token}', [NewsletterController::class, 'unsubscribe'])->name('newsletter.unsubscribe');
+});
+Route::get('/admin/newsletter.csv', NewsletterCsvController::class)->middleware('auth')->name('admin.newsletter.csv');
+
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');
 Route::get('/how-it-works', [InfoPagesController::class, 'howItWorks'])->name('how-it-works');
@@ -63,8 +102,9 @@ Route::middleware(EnsureManageAccess::class)->prefix('/my-booking/{number}')->gr
     Route::get('/license', AddLicense::class)->name('manage.license');
     Route::get('/cancel', CancelBooking::class)->name('manage.cancel');
     Route::get('/pay', PayBalance::class)->name('manage.pay');
+    Route::get('/deposit-card', DepositCard::class)->name('manage.deposit-card');
     Route::get('/documents/{kind}', RenterDocumentController::class)->name('manage.document');
 });
-Route::get('/legal/{page}', fn (string $page) => view('site.legal', ['page' => $page]))
+Route::get('/legal/{page}', [LegalPagesController::class, 'show'])
     ->whereIn('page', ['terms', 'privacy', 'cancellation'])
     ->name('legal');

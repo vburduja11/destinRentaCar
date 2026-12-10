@@ -77,3 +77,41 @@ it('verifies webhook signatures the way Stripe signs them', function () {
 
     expect(WebhookEvent::verify($payload, stripeSignature($payload, 'whsec_x'), 'whsec_x')->objectId)->toBe('pi_x');
 })->group('stripe');
+
+it('lists the payment intents and refunds of a time window for the nightly reconcile', function () {
+    $run = bin2hex(random_bytes(6));
+    $intent = $this->gateway->createPaymentIntent(1700, "test:{$run}:reconcile", ['purpose' => 'booking']);
+    $this->client->paymentIntents->confirm($intent->id, ['payment_method' => 'pm_card_visa', 'return_url' => 'https://example.com/return']);
+    $refund = $this->gateway->refund($intent->id, 700, "test:{$run}:reconcile:refund");
+    $from = now()->subMinutes(5)->toDateTimeImmutable();
+    $to = now()->addMinute()->toDateTimeImmutable();
+
+    $listed = collect($this->gateway->listPaymentIntents($from, $to))->keyBy('id');
+    expect($listed->has($intent->id))->toBeTrue()
+        ->and($listed[$intent->id]->status)->toBe('succeeded')
+        ->and($listed[$intent->id]->amountReceivedCents)->toBe(1700)
+        ->and(collect($this->gateway->listRefunds($from, $to))->pluck('id'))->toContain($refund->id);
+})->group('stripe');
+
+it('saves a card-only deposit card with a SetupIntent and reads the card summary back', function () {
+    $run = bin2hex(random_bytes(6));
+    $customer = $this->gateway->createCustomer('Jordan A. Reyes', 'jordan.reyes@example.com', null, "test:{$run}:customer");
+    $setup = $this->gateway->createSetupIntent($customer, "test:{$run}:deposit-card", ['booking' => 'DRC-TEST', 'purpose' => 'deposit_card', 'environment' => 'testing']);
+    $again = $this->gateway->createSetupIntent($customer, "test:{$run}:deposit-card", ['booking' => 'DRC-TEST', 'purpose' => 'deposit_card', 'environment' => 'testing']);
+
+    $raw = $this->client->setupIntents->retrieve($setup->id);
+    expect($setup->id)->toStartWith('seti_')->toBe($again->id)
+        ->and($setup->clientSecret)->toStartWith($setup->id.'_secret_')
+        ->and($raw->usage)->toBe('off_session')
+        ->and(array_values(array_diff($raw->payment_method_types, ['link'])))->toBe(['card']);
+
+    // Test tooling only: play the renter's browser with Stripe's test Mastercard.
+    $this->client->setupIntents->confirm($setup->id, ['payment_method' => 'pm_card_mastercard', 'return_url' => 'https://example.com/return']);
+    $saved = $this->gateway->retrieveSetupIntent($setup->id);
+
+    expect($saved->succeeded())->toBeTrue()
+        ->and($saved->paymentMethodId)->toStartWith('pm_')
+        ->and($saved->card?->brand)->toBe('mastercard')
+        ->and($saved->card?->last4)->toBe('4444')
+        ->and($saved->customerId)->toBe($customer);
+})->group('stripe');

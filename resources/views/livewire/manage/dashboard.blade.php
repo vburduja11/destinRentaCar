@@ -43,6 +43,8 @@
         $canChange ? ['user', 'Add a driver', $perDay, route('manage.add', $r->number), true] : null,
         $drivers->isEmpty() && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true) ? ['upload', 'Send your license', 'License and insurance card, checked by our team', route('manage.license', $r->number), 'todo'] : null,
         $needsPhoto ? ['upload', 'Upload license photo', \Illuminate\Support\Str::before($needsPhoto->name, ' ').'’s photo needs replacing', route('manage.photo', [$r->number, $needsPhoto->public_id]), 'todo'] : null,
+        ($deposit === null || in_array($deposit->status, [DepositStatus::Scheduled, DepositStatus::Failed, DepositStatus::Expired], true)) && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true)
+            ? ['receipt', 'Use another card for the deposit', $r->deposit_card_last4 ? 'Deposit hold goes on '.ucfirst((string) $r->deposit_card_brand).' ending '.$r->deposit_card_last4 : 'The refundable hold placed at pickup', route('manage.deposit-card', $r->number), true] : null,
         $agreementUrl ? ['sign', 'Sign agreement online', 'Or sign at pickup', $agreementUrl, true] : null,
         $cancel->blocked === null ? ['close', 'Cancel booking', null, route('manage.cancel', $r->number), false] : null,
     ]));
@@ -64,6 +66,10 @@
             @endif
         @endif
     </header>
+
+    @if (in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::PendingPayment], true) && $r->pickup_at->isFuture())
+        <x-site::beach-countdown :pickup="$r->pickup_at" />
+    @endif
 
     @if (session('manage.notice'))
         <div class="drc-step-in flex gap-3 rounded-2xl bg-success-bg px-4 py-3.5" role="status">

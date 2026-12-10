@@ -50,6 +50,9 @@
                             {{ $car->nextEventLine() ?? 'No bookings yet' }}
                         </span>
                     </a>
+                    @if ($car->status === \App\Domain\Fleet\VehicleStatus::Cleaning)
+                        <x-filament::button class="mt-2 w-full" icon="heroicon-o-check-circle" wire:click="markReady({{ $car->id }})" wire:loading.attr="disabled">Mark ready</x-filament::button>
+                    @endif
                 </li>
             @endforeach
         </ul>

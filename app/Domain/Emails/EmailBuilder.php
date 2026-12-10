@@ -10,6 +10,7 @@ use App\Domain\Drivers\DriverStatus;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Manage\PayLinks;
 use App\Domain\Settings\BusinessIdentity;
+use App\Domain\Site\Seo\SiteFacts;
 use App\Filament\Pages\DriverApproval;
 use App\Filament\Pages\PaymentsDeposits;
 use App\Filament\Pages\ReservationWorkspace;
@@ -99,8 +100,17 @@ final class EmailBuilder
                 intro: 'We made this booking for you by phone. Pay in full to confirm it.',
                 rows: [['Booking', $no], ['Car', $car], ['Trip', $trip], ['Total', (string) Money::format((int) ($ctx['amount'] ?? 0))]],
                 buttonLabel: 'Pay '.Money::format((int) ($ctx['amount'] ?? 0)).' securely', buttonUrl: (string) ($ctx['url'] ?? $manage),
-                note: 'Secure payment by Stripe; we never see your card number. Link expires in '.PayLinks::HOURS.' hours.',
+                note: 'Secure payment by Stripe; we never see your card number. Link expires in '.PayLinks::hours().' hours.',
                 pill: 'Awaiting payment', tone: 'warn',
+            ),
+            EmailKind::DepositCardLink => new EmailMessage(
+                subject: 'Card for the deposit · booking '.$no,
+                eyebrow: 'Deposit card', heading: 'Choose the card for your deposit',
+                intro: 'You can put the refundable deposit hold on a different card from the one you paid with. Nothing is charged now.',
+                rows: [['Booking', $no], ['Car', $car], ['Trip', $trip]],
+                buttonLabel: 'Add the deposit card', buttonUrl: (string) ($ctx['url'] ?? $manage),
+                note: 'Secure card entry by Stripe; we never see your card number. Link expires in '.PayLinks::hours().' hours.',
+                pill: 'Action needed', tone: 'info',
             ),
             EmailKind::GoodToGo, EmailKind::AirportDropOff, EmailKind::StaffReadyToDeliver => app(AirportEmails::class)->build($kind, $r, $f, $ctx),
             EmailKind::StaffNewBooking => new EmailMessage(
@@ -112,9 +122,9 @@ final class EmailBuilder
                 buttonLabel: 'Open booking', buttonUrl: $admin, pill: 'New', tone: 'brand',
             ),
             EmailKind::StaffLicenseToReview => new EmailMessage(
-                subject: 'License to review: '.($this->driver($ctx)->name ?? '').' ('.$no.')',
+                subject: (isset($ctx['overdue']) ? 'Waiting over '.$ctx['overdue'].' hours · ' : '').'License to review: '.($this->driver($ctx)->name ?? '').' ('.$no.')',
                 eyebrow: 'License to review', heading: 'Review '.($this->driver($ctx)->name ?? 'a driver'),
-                intro: "Driver's license and insurance card uploaded. Pickup ".$r->pickup_at->diffForHumans(['parts' => 1]).'.',
+                intro: (isset($ctx['overdue']) ? 'Still waiting: we aim to check within '.$ctx['overdue'].' hours (rule 23). ' : '')."Driver's license and insurance card uploaded. Pickup ".$r->pickup_at->diffForHumans(['parts' => 1]).'.',
                 rows: [['Booking', $no], ['Driver', ($this->driver($ctx)->name ?? '').($this->driver($ctx) !== null && $this->driver($ctx)->email !== $r->customer?->email ? ' (additional)' : '')],
                     ['Pick up', LocalTime::format($r->pickup_at, 'D, M j · g:i A')]],
                 buttonLabel: 'Review license', buttonUrl: DriverApproval::getUrl($this->driver($ctx) ? ['driver' => $this->driver($ctx)->id] : []),
@@ -212,7 +222,20 @@ final class EmailBuilder
                 ['Hold released', (string) Money::format(max(0, (int) $d?->amount_cents - $kept))], ['Kept for charges', (string) Money::format($kept)]],
             buttonLabel: 'View release notice', buttonUrl: $manage, note: 'When the hold drops off depends on your bank.', pill: 'Complete', tone: 'ok',
             documents: $d !== null ? [['kind' => DocumentKind::DepositRelease, 'source' => $d]] : [],
+            // Review request (SEO part 5): only once the owner adds the Google review link in Business details.
+            secondaryLabel: $this->reviewUrl() ? 'Leave us a Google review' : null,
+            secondaryUrl: $this->reviewUrl(),
         );
+    }
+
+    private function reviewUrl(): ?string
+    {
+        $url = app(SiteFacts::class)->text('business.google_review_url');
+        if ($url === null || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+
+        return $url.(str_contains($url, '?') ? '&' : '?').'utm_source=email&utm_medium=email&utm_campaign=trip_complete';
     }
 
     private function charges(Reservation $r, DocumentFacts $f, string $manage): EmailMessage

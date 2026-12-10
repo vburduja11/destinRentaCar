@@ -325,6 +325,11 @@ final class Deposits
     /** @return array{0: string, 1: string} the Stripe customer and the card saved at booking */
     private function savedCard(Reservation $reservation): array
     {
+        // A card saved just for the deposit (QA BUG-06) comes first.
+        $customerId = $reservation->customer?->stripe_customer_id;
+        if ($reservation->deposit_payment_method_id !== null && $customerId !== null) {
+            return [$customerId, $reservation->deposit_payment_method_id];
+        }
         $card = SavedCard::require($reservation);
 
         return [$card->customerId, $card->paymentMethodId];

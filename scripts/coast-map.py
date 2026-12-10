@@ -84,7 +84,7 @@ mode=sys.argv[1]
 GULF='var(--color-gulf)' if mode=='blade' else '#00D1A8'
 out=[]
 A=lambda s:out.append(s)
-A(f'<svg viewBox="0 0 {W} {H}" fill="none" '+("{{ $attributes->merge(['role' => 'group', 'aria-labelledby' => 'drc-map-title']) }}" if mode=='blade' else f'width="{W}" height="{H}" xmlns="http://www.w3.org/2000/svg"')+'>')
+A((f'<svg viewBox="{{{{ $view ?? \'0 0 {W} {H}\' }}}}" fill="none" ' if mode=='blade' else f'<svg viewBox="0 0 {W} {H}" fill="none" ')+("{{ $attributes->merge(['role' => 'group', 'aria-labelledby' => 'drc-map-title']) }}" if mode=='blade' else f'width="{W}" height="{H}" xmlns="http://www.w3.org/2000/svg"')+'>')
 if mode=='blade': A('<title id="drc-map-title">Map of the Emerald Coast from Fort Walton Beach to Panama City, with our Miramar Beach office and the places we meet you</title>')
 A('<defs><linearGradient id="drc-gulf-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2a2c"/><stop offset="1" stop-color="#081c1e"/></linearGradient>'
   '<pattern id="drc-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity=".05"/></pattern></defs>')
@@ -157,5 +157,5 @@ if mode=='blade':
        "  Pins and routes follow rule 15 places ($codes). Alpine `active` highlights one route; `target` is where the car went.\n"
        "  Every town, airport, water label and US 98 is a button: the car drives there from our Miramar Beach office (Alpine `coastDrive`).\n"
        "  Motion: pins drop, routes draw from the office, the car drives on click, the Gulf swells. Reduced motion: the car jumps there.\n--}}\n"
-       "@props(['codes' => []])\n")+s
+       "@props(['codes' => [], 'view' => null]) {{-- view: an optional viewBox that zooms in on part of the coast --}}\n")+s
 print(s)

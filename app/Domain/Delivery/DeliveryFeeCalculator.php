@@ -51,7 +51,7 @@ class DeliveryFeeCalculator
             ->orderBy('min_miles')->first();
 
         return $zone ?? throw ValidationException::withMessages([
-            'place' => sprintf('We don\'t deliver to %s yet. It is %d miles from our office.', $zip, (int) round($miles)),
+            'place' => sprintf('Call for a quote: %s is %d miles from our office, outside our set delivery areas.', $zip, (int) round($miles)),
         ]);
     }
 

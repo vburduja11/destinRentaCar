@@ -8,7 +8,7 @@
     ];
 @endphp
 <div class="drc-hero-item px-4 pb-2 pt-3" style="--i:1">
-    <form method="GET" action="{{ route('book') }}" x-data="searchForm(@js($initial))" @place-chosen.window="choose($event.detail.code, $event.detail.which)" @place-elsewhere.window="elsewhere = $event.detail" class="flex flex-col gap-3 rounded-[28px] bg-surface p-4 shadow-md" aria-label="Find a car">
+    <form method="GET" action="{{ route('book') }}" data-track-submit="search" x-data="searchForm(@js($initial))" @place-chosen.window="choose($event.detail.code, $event.detail.which)" @place-elsewhere.window="elsewhere = $event.detail" class="flex flex-col gap-3 rounded-[28px] bg-surface p-4 shadow-md" aria-label="Find a car">
         <button type="button" @click="$dispatch('open-sheet', { name: 'place', which: 'place', current: place })" class="flex items-center gap-3 rounded-2xl bg-subtle px-3 py-2.5 text-left transition-colors duration-quick ease-standard active:bg-border" aria-haspopup="dialog">
             <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface"><x-site-map-pin class="size-[18px] text-gulf-deep" aria-hidden="true" /></span>
             <span class="flex min-w-0 flex-1 flex-col gap-0.5 font-medium">

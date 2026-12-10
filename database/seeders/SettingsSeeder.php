@@ -31,7 +31,7 @@ class SettingsSeeder extends Seeder
                 $setting->value = $field->default;
                 $setting->status = match (true) {
                     $field->default === null && ! $field->awaitingOwner => SettingStatus::NotConfigured,
-                    $rule !== null => SettingStatus::NeedsClientApproval,
+                    $rule !== null || $field->awaitingOwner => SettingStatus::NeedsClientApproval,
                     default => SettingStatus::Approved,
                 };
             }

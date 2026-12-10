@@ -21,6 +21,10 @@
 
 {{ $m->buttonLabel }}: {{ $m->buttonUrl }}
 @endif
+@if ($m->secondaryLabel && $m->secondaryUrl)
+Enjoyed the trip? {{ $m->secondaryLabel }}: {{ $m->secondaryUrl }}
+
+@endif
 @if ($m->note)
 
 {{ $m->note }}

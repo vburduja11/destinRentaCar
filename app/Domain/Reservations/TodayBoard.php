@@ -5,6 +5,7 @@ namespace App\Domain\Reservations;
 use App\Domain\Agreements\AgreementStatus;
 use App\Domain\Deposits\DepositStatus;
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\InspectionStatus;
 use App\Domain\Manage\ChangeStatus;
 use App\Domain\Payments\PaymentStatus;
@@ -51,6 +52,19 @@ final class TodayBoard
 
         return Reservation::query()->with(['customer', 'vehicleClass', 'vehicle', 'returnLocation'])
             ->where('status', ReservationStatus::CheckedOut)->where('return_at', '<', $to)->orderBy('return_at')->get();
+    }
+
+    /**
+     * "Day done" (D7 signature moment): at least one return was checked in today and no car due back today
+     * (or late) is still out.
+     */
+    public function dayDone(): bool
+    {
+        [$from, $to] = $this->day();
+        $checkedIn = Inspection::query()->where('kind', InspectionKind::Return)->where('status', InspectionStatus::Completed)
+            ->whereBetween('completed_at', [$from, $to])->exists();
+
+        return $checkedIn && $this->returns()->isEmpty();
     }
 
     public function outNow(): int

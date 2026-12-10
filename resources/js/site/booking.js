@@ -50,32 +50,43 @@ export default function registerBooking(Alpine, Livewire) {
             const fromItems = [...(dt?.items ?? [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
             this.take(dt?.files?.length ? dt.files : fromItems);
         },
-        take(files) {
+        async take(files) {
             this.over = false;
-            const f = files?.[0];
+            let f = files?.[0];
             if (!f) { this.error = 'That did not come through as a photo. Try browse instead.'; return; }
+            this.error = '';
+            // iPhone HEIC: turn it into a JPEG here (heic2any, loaded only when needed); the server takes JPEG.
             if (/\.(heic|heif)$/i.test(f.name) || /^image\/hei[cf]/.test(f.type)) {
-                this.error = 'This is an iPhone HEIC file. Upload it straight from your iPhone, or save it as JPEG first.';
-                return;
+                this.scanning = true;
+                try {
+                    const { default: heic2any } = await import('heic2any');
+                    const out = await heic2any({ blob: f, toType: 'image/jpeg', quality: 0.9 });
+                    f = new File([Array.isArray(out) ? out[0] : out], f.name.replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' });
+                } catch {
+                    this.scanning = false;
+                    this.error = 'We could not read this iPhone photo. Save it as JPEG, or take a screenshot of it, and try again.';
+                    return;
+                }
             }
             const looksLikePhoto = /^image\/(jpeg|png|webp|gif|bmp|avif)$/.test(f.type) || (f.type === '' && /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name));
-            if (!looksLikePhoto) { this.error = 'Use a photo (JPEG, PNG, WebP, GIF, BMP or AVIF).'; return; }
-            if (f.size > 15 * 1024 * 1024) { this.error = 'That photo is over 15 MB. Try a smaller one.'; return; }
-            this.error = '';
+            if (!looksLikePhoto) { this.scanning = false; this.error = 'Use a photo (JPEG, PNG, WebP, GIF, BMP, AVIF or iPhone HEIC).'; return; }
+            if (f.size > 15 * 1024 * 1024) { this.scanning = false; this.error = 'That photo is over 15 MB. Try a smaller one.'; return; }
             this.scanning = true;
             this.progress = 0;
             const started = performance.now();
-            const done = (ok, message) => {
+            const name = f.name;
+            const done = (ok) => {
                 // Let the sweep finish one pass so the check never flashes.
                 const wait = reduced() ? 0 : Math.max(0, 700 - (performance.now() - started));
                 setTimeout(() => {
                     this.scanning = false;
-                    if (ok) { this.file = f.name; } else { this.error = message; }
+                    // A refusal comes back from the server with its reason, shown under the tile.
+                    this.file = ok ? name : null;
                 }, wait);
             };
             this.$wire.upload(model, f,
                 () => done(true),
-                () => done(false, 'That upload did not go through. Try again.'),
+                () => done(false),
                 (e) => { this.progress = e.detail.progress; });
         },
     }));

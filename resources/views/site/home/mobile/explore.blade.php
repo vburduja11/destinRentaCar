@@ -3,7 +3,7 @@
     @include('site.home.mobile.section-header', ['title' => 'Explore the coast', 'id' => 'm-explore-title'])
     <div class="px-4" x-reveal>
         <div class="relative h-[324px] overflow-hidden rounded-[28px]">
-            <img src="{{ asset('images/site/hero-mustang.webp') }}" alt="A white Mustang parked by the Gulf" loading="lazy" class="absolute inset-0 size-full object-cover object-[60%_50%]">
+            <img src="{{ asset('images/site/hero-mustang.webp') }}" srcset="{{ asset('images/site/hero-mustang-768.webp') }} 768w, {{ asset('images/site/hero-mustang.webp') }} 1536w" sizes="100vw" width="1536" height="864" decoding="async" alt="A white Mustang parked by the Gulf" loading="lazy" class="absolute inset-0 size-full object-cover object-[60%_50%]">
             <div class="absolute inset-0 bg-gradient-to-b from-ink/10 via-ink/55 via-35% to-ink/95" aria-hidden="true"></div>
             <div class="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-5">
                 <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf">Explore</p>

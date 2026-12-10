@@ -49,4 +49,18 @@ enum VehicleCategory: string
     {
         return collect(self::cases())->mapWithKeys(fn (self $c) => [$c->value => $c->label()])->all();
     }
+
+    /**
+     * What may stand in for what (owner, Dec 10 "a similar car"): any car for a car; a golf car, a boat or a
+     * cargo van only for its own kind.
+     */
+    public function kind(): string
+    {
+        return match ($this) {
+            self::GolfCar => 'golf_car',
+            self::PontoonBoat => 'boat',
+            self::CargoVan => 'cargo_van',
+            default => 'car',
+        };
+    }
 }

@@ -9,7 +9,7 @@
         {{-- Hero photo (final · beach Mustang) with its three page-colour fades --}}
         <div class="pointer-events-none absolute left-[420px] top-[150px] h-[596px] w-[1060px] overflow-hidden" aria-hidden="true">
             <div class="drc-hero-car absolute inset-0">
-                <img src="{{ asset('images/site/hero-mustang.webp') }}" alt="" fetchpriority="high" class="drc-hero-photo absolute inset-0 size-full object-cover">
+                <x-site::photo path="images/site/hero-mustang.webp" small="images/site/hero-mustang-768.webp" small-width="768" sizes="100vw" width="1536" height="864" alt="A white Ford Mustang rental car by the Gulf in Destin, Florida" fetchpriority="high" class="drc-hero-photo absolute inset-0 size-full object-cover" />
                 <span class="drc-hero-lamp absolute left-[29%] top-[49%] size-24 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,#fff7c8,#ffe27a99_45%,transparent)] mix-blend-screen"></span>
                 <span class="drc-hero-lamp absolute left-[63%] top-[50%] size-28 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,#fff7c8,#ffe27a99_45%,transparent)] mix-blend-screen"></span>
             </div>

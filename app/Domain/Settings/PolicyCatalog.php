@@ -2,6 +2,7 @@
 
 namespace App\Domain\Settings;
 
+use App\Domain\Inspections\InspectionChecklist;
 use App\Domain\Settings\SettingGroup as G;
 use App\Domain\Settings\SettingType as T;
 use InvalidArgumentException;
@@ -67,7 +68,21 @@ final class PolicyCatalog
             array_push($fields, ...$rule->fields);
         }
 
-        return [...$fields, ...self::businessFields(), ...self::systemFields()];
+        return [...$fields, ...self::businessFields(), ...self::systemFields(), ...self::operationsFields()];
+    }
+
+    /** @return list<RuleField> Settings › Operations (QA item 14): pay link timing and the inspection checklist. */
+    public static function operationsFields(): array
+    {
+        return [
+            new RuleField('booking.pay_link_hours', 'Pay links last', T::Integer, 72,
+                'Emailed pay links and deposit-card links stop working after this. Sample: 72 hours (one Notion note says 24).',
+                unit: 'hours', min: 1, max: 168, group: G::Booking, awaitingOwner: true),
+            new RuleField('inspections.checks', 'Quick checks on the iPad', T::MultiChoice, array_keys(InspectionChecklist::CHECKS),
+                'From the paper form, page 3. Untick what staff should not be asked.', options: InspectionChecklist::CHECKS, group: G::Trip),
+            new RuleField('inspections.areas', 'Condition areas on the iPad', T::MultiChoice, array_keys(InspectionChecklist::AREAS),
+                'Each area is rated good, fair or poor at pickup and return.', options: InspectionChecklist::AREAS, group: G::Trip),
+        ];
     }
 
     public static function field(string $key): RuleField
@@ -110,6 +125,14 @@ final class PolicyCatalog
             $b('business.whatsapp', 'WhatsApp number'),
             $b('business.facebook_url', 'Facebook page'),
             $b('business.instagram_url', 'Instagram page'),
+            // Website answers (SEO): shown on the FAQ and car pages; empty = "call or text us", never guessed.
+            $b('site.golf_cart_rules', 'Golf cart street rules', null, 'Where renters may drive the golf cart in Walton County. Shown on the FAQ and the golf cart page.'),
+            $b('site.passenger_van_license', 'Passenger van license', null, 'Which license a renter needs for the passenger van. Shown on the FAQ and the van page.'),
+            // Search and reviews (SEO part 6). Empty = nothing is added to the site.
+            $b('business.google_review_url', 'Google review link', null, 'The "Write a review" link from your Google Business Profile. Added to the trip-complete email.'),
+            $b('seo.ga4_id', 'Google Analytics 4 ID', null, 'G-XXXXXXX. Analytics load only after a visitor accepts cookies.'),
+            $b('seo.google_verification', 'Google Search Console code', null, 'The content of the google-site-verification meta tag.'),
+            $b('seo.bing_verification', 'Bing Webmaster code', null, 'The content of the msvalidate.01 meta tag.'),
             $b('numbering.booking_prefix', 'Booking number prefix', 'DRC-', 'Example: DRC-10458'),
             $b('numbering.agreement_prefix', 'Agreement number prefix', 'RA-', 'Example: RA-10458'),
             $b('numbering.invoice_prefix', 'Invoice number prefix', 'INV-', 'Example: INV-2027-0458'),
@@ -339,7 +362,7 @@ final class PolicyCatalog
             new Rule(19, G::Money, 'Payment options',
                 'How can customers pay?',
                 'Decided Dec 9: the full rental total is paid at booking, plus a separate deposit hold at pickup. No partial payments. Only the Owner can turn on cash.',
-                'The payment methods on the Payment step, and the "Record cash payment" button for staff.',
+                'Apple Pay and Google Pay on the Payment step, the "We accept" line, and the "Record cash" button for staff.',
                 [
                     new RuleField('money.payment_methods', 'Accepted', T::MultiChoice, options: [
                         'card' => 'Credit cards',
@@ -387,7 +410,7 @@ final class PolicyCatalog
             new Rule(23, G::Drivers, 'Driver approval timing',
                 'How fast do we check licenses, and what if a driver is not approved by pickup?',
                 'Customers are told "Our team checks your license by hand, usually within a few hours".',
-                'The waiting message customers see, and whether pickup is blocked.',
+                'The waiting message customers see, a staff reminder once a license waits longer, and whether pickup is blocked.',
                 [
                     new RuleField('drivers.approval_target_hours', 'We aim to check within', T::Integer, unit: 'hours', min: 1, max: 168),
                     new RuleField('drivers.unapproved_at_pickup', 'Not approved by pickup', T::Choice, options: [
@@ -399,8 +422,8 @@ final class PolicyCatalog
             new Rule(24, G::Money, 'Refund if a driver is rejected',
                 'What is refunded when we reject a driver?',
                 'Staff can still offer a different driver before refunding.',
-                'The refund suggested when staff press Reject on the Driver approval screen.',
-                [new RuleField('money.driver_rejected_refund', 'Refund', T::Choice, options: [
+                'The "Refund · driver not approved" button in the booking workspace, once no driver on the booking may drive.',
+                [new RuleField('money.driver_rejected_refund', 'Refund', T::Choice, 'full', help: 'Sample: a full refund and the deposit hold released (QA fix, Dec 10). Needs the owner\'s approval.', options: [
                     'full' => 'Full refund',
                     'cancellation_policy' => 'Same as the cancellation rules',
                     'none' => 'No refund',

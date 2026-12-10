@@ -17,6 +17,16 @@ class Customer extends Model
 {
     protected $guarded = ['id'];
 
+    protected function casts(): array
+    {
+        return ['blocked_at' => 'datetime'];
+    }
+
+    public function isBlocked(): bool
+    {
+        return $this->blocked_at !== null;
+    }
+
     /** @return HasMany<Reservation, $this> */
     public function reservations(): HasMany
     {

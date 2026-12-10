@@ -13,6 +13,6 @@
     <main id="main" @class(["w-full", "mx-auto max-w-[880px] px-5 pb-24 pt-10 lg:px-10 lg:pt-20" => ! $wide])>
         {{ $slot }}
     </main>
-    <x-site::footer :business="$business" class="hidden lg:block" />
+    <x-site::footer :business="$business" />
     <x-site::contact-launcher :business="$business" class="max-lg:hidden" />
 </x-site-layout>

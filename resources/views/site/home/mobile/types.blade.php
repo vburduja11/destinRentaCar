@@ -8,7 +8,7 @@
                 <a href="{{ route('book', ['type' => $category->value]) }}" class="drc-press flex w-28 flex-col gap-1.5 rounded-[18px] bg-surface px-2 pb-2.5 pt-2 shadow-sm">
                     <span class="flex h-[60px] w-24 items-center justify-center overflow-hidden rounded-xl bg-subtle">
                         @if ($sample)
-                            <img src="{{ $sample->imageUrl() }}" alt="" loading="lazy" class="size-full object-cover">
+                            <img src="{{ $sample->imageUrl() }}" alt="" loading="lazy" decoding="async" width="695" height="443" class="size-full object-cover">
                         @else
                             <x-site-delivery class="size-7 text-gulf-deep" aria-hidden="true" />
                         @endif

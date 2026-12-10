@@ -16,6 +16,7 @@
                 <div class="drc-glow pointer-events-none absolute -right-40 -top-56 size-[560px] rounded-full bg-[radial-gradient(closest-side,#00d1a84d,#00d1a800)]" aria-hidden="true"></div>
                 <p class="drc-step-in relative text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf">Help center</p>
                 <h1 id="faq-title" class="drc-step-in relative max-w-[760px] text-[44px] font-semibold leading-[46px] tracking-[-0.04em] text-white text-balance [animation-delay:80ms] lg:text-[64px] lg:leading-[64px]">Questions? We have <span class="text-gulf">answers.</span></h1>
+                <x-site::last-updated class="relative !mt-0 !text-on-deep-soft" />
                 <p class="drc-step-in relative hidden max-w-[560px] text-body-l text-on-deep-soft [animation-delay:160ms] lg:block">Everything about booking, drivers, pickup and the road. Still stuck? We pick up the phone.</p>
                 <div class="drc-step-in relative w-full [animation-delay:240ms] lg:max-w-[640px]" role="search">
                     <label for="faq-search" class="sr-only">Search questions</label>
@@ -96,11 +97,4 @@
 
     @include('site.info.cta')
 
-    @if ($settled->isNotEmpty())
-        <script type="application/ld+json">{!! json_encode([
-            '@context' => 'https://schema.org',
-            '@type' => 'FAQPage',
-            'mainEntity' => $settled->map(fn ($f) => ['@type' => 'Question', 'name' => $f->question, 'acceptedAnswer' => ['@type' => 'Answer', 'text' => $f->answer]])->all(),
-        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) !!}</script>
-    @endif
 </x-site::page>

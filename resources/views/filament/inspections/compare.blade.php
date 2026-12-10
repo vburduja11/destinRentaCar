@@ -26,6 +26,18 @@
         </section>
         <section class="{{ $tile }}" aria-label="Fuel">
             <p class="{{ $eyebrow }}">Fuel</p>
+            @php
+                $level = $c->return->fuel ?? \App\Domain\Inspections\Fuel::Empty;
+                $deg = -90 + $level->value * 45;
+            @endphp
+            {{-- Fuel needle (D7 signature moment): swings from F to the level found, small overshoot. --}}
+            <svg data-moment="fuel-needle" viewBox="0 0 120 70" class="h-[70px] w-[120px]" role="img" aria-label="Fuel gauge at {{ $level->label() }}">
+                <path d="M14 62A46 46 0 0 1 106 62" fill="none" stroke="#DDE8E6" stroke-width="8" stroke-linecap="round"/>
+                <path d="M14 62A46 46 0 0 1 27.5 29.5" fill="none" stroke="#D93A2B" stroke-width="8" stroke-linecap="round"/>
+                <g font-family="Geist, sans-serif" font-size="9" font-weight="600" fill="#55666A" text-anchor="middle"><text x="8" y="68">E</text><text x="112" y="68">F</text><text x="60" y="10">1/2</text></g>
+                <g class="drc-fuel-needle" style="--needle: {{ $deg }}deg"><path d="M60 62L58 26L60 22L62 26Z" fill="#0F1A1C"/></g>
+                <circle cx="60" cy="62" r="5" fill="#0F1A1C"/>
+            </svg>
             <p class="text-h3 font-semibold text-ink">{{ $c->pickup->fuel?->label() }} → {{ $c->return->fuel?->label() }}</p>
             <p @class(['text-admin-body font-medium', 'text-warning' => $c->fuelQuartersDown > 0, 'text-success' => $c->fuelQuartersDown === 0])>{{ $c->fuelQuartersDown > 0 ? \App\Domain\Inspections\Fuel::from(min(4, $c->fuelQuartersDown))->label().' tank down' : 'Same or more' }}</p>
             <p class="flex flex-wrap items-center gap-2 text-caption text-ink-secondary">Refuel charge per policy @unless ($policy->isApproved('money.refuel_charge_cents'))<x-policy-label variant="policy_pending" />@endunless</p>

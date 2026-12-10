@@ -7,7 +7,7 @@
         'places' => $places,
     ];
 @endphp
-<form method="GET" action="{{ route('book') }}" x-data="searchForm(@js($initial))" class="relative" aria-label="Find a car">
+<form method="GET" action="{{ route('book') }}" data-track-submit="search" x-data="searchForm(@js($initial))" class="relative" aria-label="Find a car">
     <div class="flex h-[92px] items-center rounded-full bg-surface p-2.5 shadow-[0_24px_56px_-12px_#0b2a2e29,0_2px_6px_0_#0b2a2e0f]">
         {{-- Pickup --}}
         <div class="relative flex min-w-0 flex-1">

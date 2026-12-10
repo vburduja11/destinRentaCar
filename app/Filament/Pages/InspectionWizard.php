@@ -3,13 +3,17 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Agreements\AgreementSigning;
+use App\Domain\Fleet\CarReady;
+use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Inspections\Fuel;
 use App\Domain\Inspections\InspectionChecklist;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
 use App\Domain\Reservations\AvailabilityService;
+use App\Domain\Reservations\ReservationStatus;
 use App\Models\Inspection;
+use App\Models\Reservation;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Support\LocalTime;
@@ -105,10 +109,10 @@ class InspectionWizard extends Page
         $this->vehicleId = $model->vehicle_id ?? $model->reservation->vehicle_id;
         $this->odometer = $model->odometer !== null ? number_format($model->odometer) : '';
         $this->fuel = $model->fuel?->label() ?? '';
-        $this->checks = collect(InspectionChecklist::CHECKS)->map(fn ($_, string $k) => $model->checks[$k] ?? 'ok')->all();
+        $this->checks = collect(InspectionChecklist::checks())->map(fn ($_, string $k) => $model->checks[$k] ?? 'ok')->all();
         $this->somethingWrong = in_array('issue', $this->checks, true);
         $this->checkNote = (string) $model->check_note;
-        $this->areas = collect(InspectionChecklist::AREAS)->map(fn ($_, string $k) => [
+        $this->areas = collect(InspectionChecklist::areas())->map(fn ($_, string $k) => [
             'rating' => $model->conditions[$k]['rating'] ?? 'good',
             'cost' => isset($model->conditions[$k]['cost_cents']) ? number_format($model->conditions[$k]['cost_cents'] / 100, 2, '.', '') : '',
             'note' => (string) ($model->conditions[$k]['note'] ?? ''),
@@ -163,8 +167,42 @@ class InspectionWizard extends Page
 
         // None of the booked class ready: offer similar cars (price stays as booked).
         return Vehicle::query()->with('vehicleClass')->where('status', VehicleStatus::Available)->orderBy('unit_number')->get()
+            ->filter(fn (Vehicle $v) => UnitAssignment::similar($r->vehicleClass, $v->vehicleClass))
             ->filter(fn (Vehicle $v) => app(AvailabilityService::class)
                 ->availableUnits($v->vehicleClass, $r->pickup_at, $r->return_at, ignoreReservationId: $r->id) > 0)->values();
+    }
+
+    /**
+     * When no car can be offered: which cars of the booked class are still out, and on which booking.
+     *
+     * @return Collection<int, Reservation>
+     */
+    public function carsOut(): Collection
+    {
+        $r = $this->inspection()->reservation;
+
+        return Reservation::query()->with('vehicle')->where('vehicle_class_id', $r->vehicle_class_id)->whereKeyNot($r->id)
+            ->where('status', ReservationStatus::CheckedOut)->whereNotNull('vehicle_id')->orderBy('return_at')->get();
+    }
+
+    /** @return Collection<int, Vehicle> cars of the booked class still being cleaned (one tap from Ready) */
+    public function carsCleaning(): Collection
+    {
+        return Vehicle::query()->with('vehicleClass')->where('vehicle_class_id', $this->inspection()->reservation->vehicle_class_id)
+            ->where('status', VehicleStatus::Cleaning)->orderBy('unit_number')->get();
+    }
+
+    public function markReady(int $vehicleId): void
+    {
+        $car = Vehicle::query()->findOrFail($vehicleId);
+        try {
+            app(CarReady::class)->mark($car, auth()->user());
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title('Not marked ready')->body((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title($car->label().' is ready')->send();
     }
 
     public function goTo(int $step): void
@@ -200,7 +238,7 @@ class InspectionWizard extends Page
 
     public function allGood(Inspections $inspections): void
     {
-        $this->checks = array_map(fn () => 'ok', InspectionChecklist::CHECKS);
+        $this->checks = array_map(fn () => 'ok', InspectionChecklist::checks());
         $this->somethingWrong = false;
         $this->checkNote = '';
         $this->saveQuickCheck($inspections);
@@ -265,13 +303,15 @@ class InspectionWizard extends Page
     {
         $inspection = $this->inspection();
         $absent = $this->renterAbsent && $inspection->kind === InspectionKind::Return;
-        if (! $absent) {
+        // Signed online with the agreement: the domain takes that signature, nothing to draw here.
+        $signedOnline = $inspections->onlineAgreementSignature($inspection) !== null;
+        if (! $absent && ! $signedOnline) {
             $this->validate(['signature' => ['required', 'array', AgreementSigning::signatureRule()]], ['signature.required' => 'The renter signs in the box.']);
         }
         $staff = Auth::user();
         abort_unless($staff instanceof User, 403);
 
-        $this->run(fn () => $inspections->finish($inspection, $absent ? [] : $this->signature, $staff, $absent));
+        $this->run(fn () => $inspections->finish($inspection, $absent || $signedOnline ? [] : $this->signature, $staff, $absent));
         if ($this->getErrorBag()->isNotEmpty()) {
             return;
         }

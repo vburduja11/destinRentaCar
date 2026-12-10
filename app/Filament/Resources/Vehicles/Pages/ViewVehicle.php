@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Vehicles\Pages;
 
 use App\Domain\Fleet\Actions\AddVehicleCost;
 use App\Domain\Fleet\Actions\BlockVehicleDates;
+use App\Domain\Fleet\CarReady;
 use App\Domain\Fleet\VehicleCostType;
 use App\Domain\Fleet\VehicleMoney;
 use App\Domain\Fleet\WebpImageStore;
@@ -25,6 +26,7 @@ use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\Size;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 
@@ -135,5 +137,18 @@ class ViewVehicle extends ViewRecord
         return Action::make('editCar')->label('Edit car')->link()->size(Size::Large)
             ->url(fn () => VehicleResource::getUrl('edit', ['record' => $this->car()]))
             ->visible(fn () => $this->canManage());
+    }
+
+    public function markReady(): void
+    {
+        $car = $this->car();
+        try {
+            app(CarReady::class)->mark($car, auth()->user());
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title('Not marked ready')->body((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title($car->label().' is ready')->send();
     }
 }

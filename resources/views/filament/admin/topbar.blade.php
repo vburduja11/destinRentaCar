@@ -18,14 +18,7 @@
 
     <div class="flex-1"></div>
 
-    <div class="relative" x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false">
-        <button type="button" class="drc-icon-btn" aria-label="Notifications" x-bind:aria-expanded="open" x-on:click="open = ! open">
-            <x-filament::icon icon="drc-bell" class="size-[22px]" />
-        </button>
-        <div x-cloak x-show="open" x-transition.opacity class="drc-popover end-0 top-14 w-72" role="status">
-            No notifications yet.
-        </div>
-    </div>
+    <livewire:admin.notification-bell />
 
     {{-- Notion I8: one tap locks the shared counter iPad (signs out to the login screen). --}}
     <form method="POST" action="{{ filament()->getLogoutUrl() }}">

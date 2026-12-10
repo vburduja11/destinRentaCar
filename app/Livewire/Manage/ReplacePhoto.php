@@ -6,6 +6,7 @@ use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
 use App\Domain\Emails\BookingNotifier;
 use App\Domain\Fleet\WebpImageStore;
+use App\Livewire\Concerns\ClearsPhotoErrors;
 use App\Livewire\Manage\Concerns\LoadsBooking;
 use App\Models\Driver;
 use Illuminate\Contracts\View\View;
@@ -21,7 +22,7 @@ use Livewire\WithFileUploads;
 #[Title('Upload a new photo')]
 class ReplacePhoto extends Component
 {
-    use LoadsBooking, WithFileUploads;
+    use ClearsPhotoErrors, LoadsBooking, WithFileUploads;
 
     #[Locked]
     public string $driverId = '';

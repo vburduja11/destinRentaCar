@@ -35,7 +35,7 @@ final class PhoneBookings
 
         return DB::transaction(function () use ($hold, $renter, $by, $source) {
             $hold = ReservationHold::query()->lockForUpdate()->findOrFail($hold->id);
-            $customer = $this->customers->forRenter($renter);
+            $customer = $this->customers->forRenter($renter, $by);
             $hold->update(['booking_number' => $this->numbers->next(), 'customer_id' => $customer->id]);
 
             $reservation = $this->fromHold->create($hold, ReservationStatus::PendingPayment, $source);

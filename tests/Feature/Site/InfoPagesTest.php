@@ -55,13 +55,18 @@ it('leaves places that are switched off out of the delivery page and its map', f
         ->assertDontSee('A spot you choose');
 });
 
-it('shows the airport fee only when the owner has set it', function () {
-    setPolicy('delivery.places', ['office', 'vps']);
-    setPolicy('delivery.airport_fee_cents', null);
-    $this->get('/delivery')->assertSee('Shown at booking')->assertDontSee('$0.00 each way');
-
+it('keeps the delivery page simple: places without fees, each linked to its own page', function () {
+    setPolicy('delivery.places', ['office', 'vps', 'ecp', 'dts', 'custom']);
     setPolicy('delivery.airport_fee_cents', 4500);
-    $this->get('/delivery')->assertSee('$45.00');
+    $html = $this->get('/delivery')->assertOk()->getContent();
+    preg_match('#<main\b.*?</main>#s', $html, $main);
+
+    expect(html_entity_decode(strip_tags($main[0])))->not->toMatch('/\$\d/')->not->toContain('Shown at booking')->not->toContain('a fee each way')
+        ->and(substr_count($html, 'data-place-card'))->toBe(5)
+        ->and($html)->toContain('href="'.route('locations.show', 'destin-fort-walton-beach-airport-vps').'"')
+        ->toContain('href="'.route('locations.show', '30a').'"')
+        ->toContain('Free')
+        ->and(substr_count($html, 'data-step '))->toBe(3);
 });
 
 it('shows delivery notice from rule 15 or asks people to call', function () {
@@ -138,30 +143,20 @@ it('links the navigation, footer and mobile menu to the info pages', function ()
         ->assertDontSee(route('home').'#faq', false);
 });
 
-it('explains self-service airport pickup and drop-off', function () {
+it('says one of our team gives you the keys at the airport, with nothing internal or about paying', function () {
     setPolicy('delivery.places', ['office', 'vps']);
+    $html = $this->get('/delivery')->assertOk()->getContent();
 
-    $this->get('/delivery')
-        ->assertSee('Airport pickup is self-service')
-        ->assertSee('sign the rental agreement online')
-        ->assertSee('good to go')
-        ->assertSee('where the car is parked and where to find the keys')
-        ->assertSee('Drop off the same way')
-        ->assertSee('lot, row and spot')
-        ->assertSee('Car dropped off')
-        ->assertSee('No photos needed');
-
-    $faq = collect(app(FaqCatalog::class)->grouped()['Pickup & return'])->keyBy->question;
-    expect($faq)->toHaveKey('How does airport pickup work?')
-        ->and($faq['How does airport pickup work?']->answer)->toContain('good to go')->toContain('paid in full')->toContain('lot, row and spot')
-        ->and($faq['How do I return the car at the airport?']->answer)->toContain('Car dropped off')->toContain('inspect')
-        ->and($faq)->toHaveKey('How do I return the car at the airport?');
+    expect($html)->toContain('one of our team gives you the keys')->toContain('Paperwork done online');
+    foreach (['self-service', 'lot, row and spot', 'where to find the keys', 'Car dropped off', 'pay in full', 'paid in full', 'Leave the keys'] as $secret) {
+        expect(stripos(strip_tags($html), $secret))->toBeFalse("/delivery still says \"{$secret}\"");
+    }
 });
 
-it('leaves the airport self-service steps out when no airport is offered', function () {
+it('leaves the airport step out when no airport is offered', function () {
     setPolicy('delivery.places', ['office']);
 
-    $this->get('/delivery')->assertDontSee('Airport pickup is self-service');
+    $this->get('/delivery')->assertOk()->assertDontSee('one of our team gives you the keys');
     expect(collect(app(FaqCatalog::class)->grouped()['Pickup & return'])->pluck('question'))
         ->not->toContain('How does airport pickup work?');
 });

@@ -19,7 +19,7 @@ beforeEach(function () {
 });
 
 it('lists pickups and returns to inspect today first, and starts one', function () {
-    reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', '2027-06-11 15:00');
+    readyForPickup(reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', '2027-06-11 15:00')->reservation);
     reservationWithAgreement('DRC-10470', 'Morgan Patel', '2027-06-20 15:00');
     $this->actingAs(counterStaff());
 
@@ -33,7 +33,7 @@ it('lists pickups and returns to inspect today first, and starts one', function 
 });
 
 it('serves inspection photos only to signed-in staff through a signed link', function () {
-    $reservation = reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', '2027-06-11 15:00')->reservation;
+    $reservation = readyForPickup(reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', '2027-06-11 15:00')->reservation);
     $staff = counterStaff();
     $inspection = app(Inspections::class)->start($reservation, InspectionKind::Pickup, $staff);
     $photo = app(Inspections::class)->storePhoto($inspection, 'dashboard', UploadedFile::fake()->createWithContent('d.jpg', photoBytes()));

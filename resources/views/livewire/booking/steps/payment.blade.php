@@ -6,14 +6,15 @@
     $deposit = $this->depositCents();
     $airport = in_array($pickupPlace, ['vps', 'ecp', 'dts'], true);
 @endphp
-<div class="flex flex-col gap-5">
+{{-- Analytics (SEO part 6): checkout started, once per step render; no-op without GA4 consent. --}}
+<div class="flex flex-col gap-5" x-data x-init="window.drcTrack?.('begin_checkout', { currency: 'USD', value: {{ ($hold?->total_cents ?? 0) / 100 }} })">
     <div class="flex flex-col gap-1.5">
         <p class="hidden text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep lg:block">Step {{ $stepNumber }} of 8 · Payment</p>
         <h1 class="text-[32px] font-semibold leading-9 tracking-[-0.03em] text-ink lg:text-[48px] lg:leading-[52px]">Pay for your rental</h1>
         <p class="text-body-m text-ink-secondary">You pay the full rental total now. The security deposit is a separate hold {{ $airport ? 'before pickup' : 'at pickup' }}.</p>
     </div>
 
-    <div x-data="stripePayment" data-stripe-key="{{ $stripeKey }}" data-client-secret="{{ $clientSecret }}" data-return-url="{{ route('book.return') }}"
+    <div x-data="stripePayment" data-apple-pay="{{ app(\App\Domain\Payments\PaymentMethods::class)->wallets()['applePay'] }}" data-google-pay="{{ app(\App\Domain\Payments\PaymentMethods::class)->wallets()['googlePay'] }}" data-stripe-key="{{ $stripeKey }}" data-client-secret="{{ $clientSecret }}" data-return-url="{{ route('book.return') }}"
          data-font="{{ Vite::asset('resources/fonts/geist/Geist-Variable.woff2') }}" data-name="{{ $renter['name'] }}" data-email="{{ $renter['email'] }}" @stripe-submit.window="submit()" class="flex flex-col gap-5">
         <section class="{{ $card }}" aria-labelledby="pay-method">
             <div class="flex items-center justify-between gap-3">
@@ -34,6 +35,7 @@
                 <p class="rounded-2xl bg-warning-bg px-4 py-3 text-body-s text-ink" role="alert">Online payment is not switched on yet. Please call us to finish your booking.</p>
             @endunless
             <p class="text-caption text-ink-secondary">Card details go straight to Stripe and never touch our server.</p>
+            @if ($accepted = app(\App\Domain\Payments\PaymentMethods::class)->accepted())<p class="text-caption text-ink-secondary">We accept {{ lcfirst($accepted) }}.</p>@endif
         </section>
 
         {{-- 05b · Declined --}}
@@ -51,7 +53,7 @@
         {{-- 05b · Processing: the button holds the state; the bank check opens in Stripe's own window --}}
         <x-site::button type="button" size="lg" class="w-full max-lg:hidden" data-pay @click="submit()" ::disabled="busy" ::aria-busy="busy" icon="">
             <span x-show="!busy" class="flex items-center gap-2.5">Pay {{ $amount }} now<x-site-arrow-right class="size-5" aria-hidden="true" /></span>
-            <span x-show="busy" x-cloak class="flex items-center gap-2.5"><span class="size-5 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none" aria-hidden="true"></span>Working…</span>
+            <x-site::wave-loader x-show="busy" x-cloak :status="false" label="Paying…" />
         </x-site::button>
         <p x-show="busy" x-cloak class="text-center text-body-s text-ink-secondary" role="status">Please keep this page open. If your bank asks you to confirm, finish there to complete payment.</p>
     </div>

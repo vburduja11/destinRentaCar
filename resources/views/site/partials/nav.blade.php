@@ -5,7 +5,8 @@
     <nav aria-label="Main">
         <ul class="flex items-center gap-8 text-label-m font-medium text-ink">
             <li><a href="{{ route('book') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">Rent a car</a></li>
-            <li><a href="{{ route('delivery') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">Delivery</a></li>
+            <li><a href="{{ route('cars.index') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">Cars</a></li>
+            <li><a href="{{ route('locations.index') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">Locations</a></li>
             <li><a href="{{ route('how-it-works') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">How it works</a></li>
             <li><a href="{{ route('faq') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">FAQ</a></li>
             <li><a href="{{ route('booking.manage') }}" @if ($current === 'manage') aria-current="page" @endif @class(['relative rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep', 'after:absolute after:inset-x-1/4 after:-bottom-1.5 after:h-[3px] after:rounded-full after:bg-gulf' => $current === 'manage'])>My booking</a></li>

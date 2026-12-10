@@ -37,3 +37,5 @@ Thumbs.db
 # Local QA output (screenshots, e2e results)
 /storage/playwright-audit
 /playwright-report
+/qa-screenshots
+/coverage/

@@ -3,10 +3,14 @@
 namespace App\Domain\Inspections;
 
 use App\Domain\Deposits\Deposits;
+use App\Domain\Documents\DocumentFacts;
+use App\Domain\Documents\DocumentKind;
+use App\Domain\Documents\Documents;
 use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Fleet\WebpImageStore;
 use App\Domain\Reservations\ReservationStatus;
+use App\Enums\StaffRole;
 use App\Models\Inspection;
 use App\Models\InspectionDamage;
 use App\Models\InspectionPhoto;
@@ -31,10 +35,13 @@ final class Inspections
 
     public const MAX_EDGE = 2000;
 
-    public function __construct(private readonly WebpImageStore $webp, private readonly Deposits $deposits) {}
+    public function __construct(private readonly WebpImageStore $webp, private readonly Deposits $deposits, private readonly PickupReadiness $readiness) {}
 
-    /** Starts the inspection, or returns the one already in progress. */
-    public function start(Reservation $reservation, InspectionKind $kind, User $by): Inspection
+    /**
+     * Starts the inspection, or returns the one already in progress. A pickup needs everything PickupReadiness
+     * lists; only the Owner may go ahead without it, with a written reason that is kept in the activity log.
+     */
+    public function start(Reservation $reservation, InspectionKind $kind, User $by, ?string $overrideReason = null): Inspection
     {
         $open = $reservation->inspections()->where('kind', $kind)->where('status', InspectionStatus::InProgress)->first();
         if ($open !== null) {
@@ -47,6 +54,10 @@ final class Inspections
         }
         if ($this->completed($reservation, $kind) !== null) {
             throw ValidationException::withMessages(['kind' => 'The '.strtolower($kind->label()).' inspection is already done.']);
+        }
+
+        if ($kind === InspectionKind::Pickup) {
+            $this->guardReady($reservation, $by, $overrideReason);
         }
 
         $vehicleId = $kind === InspectionKind::Return ? $pickup->vehicle_id : $reservation->vehicle_id;
@@ -71,6 +82,26 @@ final class Inspections
 
             return $inspection;
         });
+    }
+
+    private function guardReady(Reservation $reservation, User $by, ?string $overrideReason): void
+    {
+        $missing = $this->readiness->missing($reservation);
+        if ($missing === []) {
+            return;
+        }
+        if ($overrideReason === null) {
+            throw ValidationException::withMessages(['pickup' => 'Not ready for pickup: '.implode('; ', $missing).'.']);
+        }
+        if (! $by->hasRole(StaffRole::Owner->value)) {
+            throw ValidationException::withMessages(['overrideReason' => 'Only the owner can start a pickup anyway.']);
+        }
+        if (trim($overrideReason) === '') {
+            throw ValidationException::withMessages(['overrideReason' => 'Write why the pickup goes ahead anyway.']);
+        }
+        activity()->performedOn($reservation)->causedBy($by)
+            ->withProperties(['missing' => $missing, 'reason' => trim($overrideReason)])
+            ->log('Pickup started anyway');
     }
 
     public function completed(Reservation $reservation, InspectionKind $kind): ?Inspection
@@ -122,7 +153,7 @@ final class Inspections
     public function saveQuickCheck(Inspection $inspection, array $results, ?string $note): void
     {
         $this->guardOpen($inspection);
-        $checks = collect(InspectionChecklist::CHECKS)->map(fn ($_, string $key) => ($results[$key] ?? 'ok') === 'issue' ? 'issue' : 'ok')->all();
+        $checks = collect(InspectionChecklist::checks())->map(fn ($_, string $key) => ($results[$key] ?? 'ok') === 'issue' ? 'issue' : 'ok')->all();
         $inspection->update(['checks' => $checks, 'check_note' => $note !== null && trim($note) !== '' ? trim($note) : null, 'step' => max($inspection->step, 3)]);
     }
 
@@ -179,7 +210,7 @@ final class Inspections
     public function saveCondition(Inspection $inspection, array $areas, string $cleanliness): void
     {
         $this->guardOpen($inspection);
-        $conditions = collect(InspectionChecklist::AREAS)->map(function ($_, string $key) use ($areas) {
+        $conditions = collect(InspectionChecklist::areas())->map(function ($_, string $key) use ($areas) {
             $rating = $areas[$key]['rating'] ?? 'good';
             $rating = isset(InspectionChecklist::RATINGS[$rating]) ? $rating : 'good';
             $note = trim((string) ($areas[$key]['note'] ?? ''));
@@ -199,6 +230,24 @@ final class Inspections
     }
 
     /**
+     * The renter's signature from an agreement they signed online, for a pickup; null otherwise.
+     *
+     * @return list<list<array{0: float|int, 1: float|int}>>|null
+     */
+    public function onlineAgreementSignature(Inspection $inspection): ?array
+    {
+        if ($inspection->kind !== InspectionKind::Pickup) {
+            return null;
+        }
+        $agreement = (new DocumentFacts($inspection->reservation))->agreement();
+
+        return $agreement !== null && $agreement->isSigned() && $agreement->signed_via === 'online'
+            && is_array($agreement->renter_signature) && $agreement->renter_signature !== []
+            ? $agreement->renter_signature
+            : null;
+    }
+
+    /**
      * Step 5: the renter signs; the staff name comes from the login.
      *
      * @param  list<list<array{0: float|int, 1: float|int}>>  $signature
@@ -208,6 +257,12 @@ final class Inspections
         $this->guardOpen($inspection);
         // Only a self-service drop-off may finish without the renter; a pickup always has them there.
         $renterAbsent = $renterAbsent && $inspection->kind === InspectionKind::Return;
+        // Owner, Dec 10: a renter who signed the rental agreement online also acknowledged the pickup condition
+        // report with that signature, so nobody has to check the car in with them.
+        $signedVia = null;
+        if ($signature === [] && ! $renterAbsent && ($online = $this->onlineAgreementSignature($inspection)) !== null) {
+            [$signature, $signedVia] = [$online, 'agreement_online'];
+        }
         if ($signature === [] && ! $renterAbsent) {
             throw ValidationException::withMessages(['signature' => 'Ask the renter to sign.']);
         }
@@ -215,9 +270,9 @@ final class Inspections
             throw ValidationException::withMessages(['signature' => 'Finish the earlier steps first.']);
         }
 
-        DB::transaction(function () use ($inspection, $signature, $staff, $renterAbsent) {
+        DB::transaction(function () use ($inspection, $signature, $staff, $renterAbsent, $signedVia) {
             $inspection->update([
-                'renter_signature' => $renterAbsent ? null : $signature, 'renter_absent' => $renterAbsent,
+                'renter_signature' => $renterAbsent ? null : $signature, 'renter_absent' => $renterAbsent, 'renter_signed_via' => $signedVia,
                 'staff_id' => $staff->id, 'status' => InspectionStatus::Completed, 'completed_at' => now(),
             ]);
             $vehicle = $inspection->vehicle;
@@ -233,6 +288,13 @@ final class Inspections
             }
             activity()->performedOn($reservation)->causedBy($staff)->log($inspection->kind->label().' inspection finished');
         });
+
+        // The agreement was signed before a car was given: issue a new version of its PDF that names the car.
+        $agreement = $inspection->kind === InspectionKind::Pickup ? (new DocumentFacts($inspection->reservation->fresh() ?? $inspection->reservation))->agreement() : null;
+        if ($agreement !== null && $agreement->isSigned()) {
+            app(Documents::class)->issue(DocumentKind::Agreement, $inspection->reservation->fresh() ?? $inspection->reservation, $agreement, $staff);
+            activity()->performedOn($inspection->reservation)->causedBy($staff)->log('Agreement PDF updated with the car: '.$inspection->vehicle?->label());
+        }
     }
 
     public function storePhoto(Inspection $inspection, string $kind, UploadedFile $file, ?InspectionDamage $damage = null): InspectionPhoto

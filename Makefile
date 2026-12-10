@@ -1,5 +1,5 @@
 # Destin Rent A Car — local commands. Same as the composer scripts.
-.PHONY: up down fresh test browser test-all test-stripe lint fix serve dev stripe e2e audit e2e-booking demo demo-clips
+.PHONY: up down fresh test browser test-all test-stripe lint fix serve dev stripe e2e audit e2e-booking demo demo-clips demo-approve click-audit lighthouse share-images seo-health prod-check
 
 up:        ## Start MySQL + Mailpit (Docker)
 	docker compose up -d --wait
@@ -35,3 +35,15 @@ demo:      ## Record the presentation video to ~/Desktop
 	node scripts/demo-video.mjs
 demo-clips: ## Short how-it-works videos + the client presentation -> ~/Desktop/Destin Rent A Car - videos
 	node scripts/demo-clips.mjs
+demo-approve: ## Mark every filled-in setting approved by the Owner, for demos (never in production)
+	php artisan demo:approve-all
+click-audit: ## Follow every link and click every admin button per role, on the throwaway :8010 server
+	node scripts/click-audit.mjs
+lighthouse: ## Lighthouse on home, /book, a car and a place page (mobile + desktop), through a gzip proxy like production; fails under 95
+	LH_GZIP=1 node scripts/lighthouse-ci.mjs
+share-images: ## Re-make the 1200x630 share cards in public/images/og (needs the :8010 server)
+	node scripts/share-images.mjs
+seo-health: ## Check every public page's title, description, structured data, images and links
+	php artisan seo:health
+prod-check: ## Check this environment against docs/DEPLOY.md (HTTPS, debug, uploads, queue, cron, Stripe live keys, backups) and print pass or fail
+	php artisan prod:check

@@ -6,6 +6,7 @@ use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
 use App\Domain\Reservations\AvailabilityService;
+use App\Domain\Reservations\ReservationStatus;
 use App\Filament\Pages\InspectionWizard;
 use App\Filament\Pages\ReservationWorkspace;
 use App\Models\Reservation;
@@ -67,7 +68,7 @@ it('will not give away a similar car that its own class needs', function () {
 });
 
 it('offers similar cars at pickup only when the booked class has none ready', function () {
-    $inspection = app(Inspections::class)->start($this->a->fresh(), InspectionKind::Pickup, manager());
+    $inspection = app(Inspections::class)->start(readyForPickup($this->a->fresh()), InspectionKind::Pickup, manager());
     $this->actingAs(manager());
     $page = Livewire\Livewire::test(InspectionWizard::class, ['inspection' => $inspection->id]);
     expect($page->instance()->cars()->pluck('id')->all())->toBe([$this->mustangCar->id]);
@@ -86,4 +87,39 @@ it('names the car actually given on the booking and on the paperwork', function 
     $this->actingAs(manager());
     Livewire\Livewire::test(ReservationWorkspace::class, ['number' => $r->number])->set('tab', 'vehicle')
         ->assertSee('given a similar car')->assertSee('Price stays as booked');
+});
+
+it('similar means the same kind: a golf car or a boat is never offered for a car, nor the other way round', function () {
+    $this->mustangCar->update(['status' => VehicleStatus::Maintenance]);
+    $boat = Vehicle::factory()->for(VehicleClass::firstWhere('name', 'Bentley Grand Tourer'), 'vehicleClass')->create(['plate' => 'BOAT01']);
+    $golf = Vehicle::factory()->for(VehicleClass::firstWhere('name', 'Titan 6 EV golf car'), 'vehicleClass')->create(['plate' => 'GOLF01']);
+
+    expect(fn () => app(UnitAssignment::class)->assign($this->a->fresh(), $boat, manager()))
+        ->toThrow(ValidationException::class, 'is not similar to');
+    expect(fn () => app(UnitAssignment::class)->assign($this->a->fresh(), $golf, manager()))
+        ->toThrow(ValidationException::class, 'is not similar to');
+
+    $inspection = app(Inspections::class)->start(readyForPickup($this->a->fresh()), InspectionKind::Pickup, manager());
+    $this->actingAs(manager());
+    $this->a->update(['vehicle_id' => null]);
+    $cars = Livewire\Livewire::test(InspectionWizard::class, ['inspection' => $inspection->id])->instance()->cars()->pluck('id')->all();
+    expect($cars)->toContain($this->camry->id)->not->toContain($boat->id)->not->toContain($golf->id);
+});
+
+it('a golf car booking with its only golf car still out offers nothing else, and says which car is out', function () {
+    $golfClass = VehicleClass::firstWhere('name', 'Titan 6 EV golf car');
+    $golf = Vehicle::factory()->for($golfClass, 'vehicleClass')->create(['plate' => 'GOLF01', 'status' => VehicleStatus::Rented]);
+    Vehicle::factory()->for(VehicleClass::firstWhere('name', 'Bentley Grand Tourer'), 'vehicleClass')->create(['plate' => 'BOAT01']);
+    $out = Reservation::factory()->create(['number' => 'DRC-10479', 'vehicle_class_id' => $golfClass->id, 'vehicle_id' => $golf->id, 'status' => ReservationStatus::CheckedOut,
+        'pickup_at' => LocalTime::toUtc('2027-06-08 10:00'), 'return_at' => LocalTime::toUtc('2027-06-10 10:00')]);
+    $this->travelTo(LocalTime::toUtc('2027-06-10 11:00'));
+    $r = Reservation::factory()->create(['number' => 'DRC-10480', 'vehicle_class_id' => $golfClass->id, 'status' => ReservationStatus::Confirmed,
+        'pickup_at' => LocalTime::toUtc('2027-06-11 10:00'), 'return_at' => LocalTime::toUtc('2027-06-14 10:00')]);
+
+    $inspection = app(Inspections::class)->start(readyForPickup($r), InspectionKind::Pickup, owner(), 'test');
+    $this->actingAs(manager());
+    Livewire\Livewire::test(InspectionWizard::class, ['inspection' => $inspection->id])
+        ->tap(fn ($page) => expect($page->instance()->cars())->toBeEmpty())
+        ->assertSee('No Titan 6 EV golf car is ready yet')
+        ->assertSeeText('FL GOLF01 is still out on #'.$out->number.', due back Jun 10, 10:00 AM (late).');
 });

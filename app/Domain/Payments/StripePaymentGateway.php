@@ -8,6 +8,7 @@ use Stripe\Exception\CardException;
 use Stripe\PaymentIntent;
 use Stripe\PaymentMethod;
 use Stripe\Refund;
+use Stripe\SetupIntent;
 use Stripe\StripeClient;
 
 /**
@@ -137,6 +138,72 @@ final class StripePaymentGateway implements PaymentGateway
     public function retrieveRefund(string $id): RefundResult
     {
         return $this->guard(fn () => $this->refundResult($this->stripe->refunds->retrieve($id)));
+    }
+
+    public function createSetupIntent(string $customerId, string $idempotencyKey, array $metadata = []): SetupIntentResult
+    {
+        $params = [
+            'customer' => $customerId,
+            'usage' => 'off_session',
+            'automatic_payment_methods' => ['enabled' => true],
+            'metadata' => $metadata,
+        ];
+        // Card only, as for payments (spec §10).
+        if ($this->paymentMethodConfiguration !== null) {
+            $params['payment_method_configuration'] = $this->paymentMethodConfiguration;
+        } else {
+            $params['excluded_payment_method_types'] = self::NOT_CARD;
+        }
+
+        return $this->guard(fn () => $this->setupResult($this->stripe->setupIntents->create($params, ['idempotency_key' => $idempotencyKey])));
+    }
+
+    public function retrieveSetupIntent(string $id): SetupIntentResult
+    {
+        return $this->guard(fn () => $this->setupResult($this->stripe->setupIntents->retrieve($id, ['expand' => ['payment_method']])));
+    }
+
+    private function setupResult(SetupIntent $intent): SetupIntentResult
+    {
+        $method = $intent->payment_method;
+        $card = $method instanceof PaymentMethod && $method->card !== null
+            ? new CardDetails((string) $method->card->brand, (string) $method->card->last4, (int) $method->card->exp_month, (int) $method->card->exp_year, $method->card->funding)
+            : null;
+
+        return new SetupIntentResult(
+            id: $intent->id,
+            status: (string) $intent->status,
+            clientSecret: $intent->client_secret,
+            paymentMethodId: $method instanceof PaymentMethod ? $method->id : (is_string($method) ? $method : null),
+            card: $card,
+            customerId: is_string($intent->customer) ? $intent->customer : ($intent->customer->id ?? null),
+        );
+    }
+
+    public function listPaymentIntents(\DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        return $this->guard(function () use ($from, $to) {
+            $list = [];
+            $page = $this->stripe->paymentIntents->all(['created' => ['gte' => $from->getTimestamp(), 'lte' => $to->getTimestamp()], 'limit' => 100]);
+            foreach ($page->autoPagingIterator() as $intent) {
+                $list[] = $this->result($intent);
+            }
+
+            return $list;
+        });
+    }
+
+    public function listRefunds(\DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        return $this->guard(function () use ($from, $to) {
+            $list = [];
+            $page = $this->stripe->refunds->all(['created' => ['gte' => $from->getTimestamp(), 'lte' => $to->getTimestamp()], 'limit' => 100]);
+            foreach ($page->autoPagingIterator() as $refund) {
+                $list[] = $this->refundResult($refund);
+            }
+
+            return $list;
+        });
     }
 
     /**

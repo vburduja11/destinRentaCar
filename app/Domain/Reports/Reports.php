@@ -24,7 +24,7 @@ final class Reports
 {
     public const SOURCES = ['web' => 'Online', 'phone' => 'Phone', 'walk_in' => 'Walk-in'];
 
-    private const RENTED = [ReservationStatus::CheckedOut, ReservationStatus::Returned, ReservationStatus::Closed];
+    public const RENTED = [ReservationStatus::CheckedOut, ReservationStatus::Returned, ReservationStatus::Closed];
 
     /** @return array{revenue: int, bookings: int, average_days: float|null, utilisation: int|null, by_source: array<string, int>} */
     public function summary(ReportPeriod $p): array

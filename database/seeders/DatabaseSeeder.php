@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
             AdminUserSeeder::class,
             SettingsSeeder::class,
             AirportHandoffSampleSeeder::class,
+            BusinessSampleSeeder::class,
             FleetCatalogSeeder::class,
             ZipCodeSeeder::class,
             SamplePricesSeeder::class,

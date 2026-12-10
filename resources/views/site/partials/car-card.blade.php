@@ -6,8 +6,10 @@
 @php /** @var \App\Models\VehicleClass $car */ @endphp
 <article {{ $attributes->class('drc-car-card group/card relative flex flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-sm') }}>
     <div class="relative h-[196px] w-full overflow-hidden bg-[#eff8f6]">
-        @if ($car->imageUrl())
-            <img src="{{ $car->imageUrl() }}" alt="" loading="lazy" decoding="async" class="drc-car-photo absolute inset-0 size-full object-cover">
+        @if ($car->photoPath())
+            <x-site::photo :path="$car->photoPath()" :alt="$car->photoAlt()" width="695" height="443" loading="lazy" class="drc-car-photo absolute inset-0 size-full object-cover" />
+        @elseif ($car->imageUrl())
+            <img src="{{ $car->imageUrl() }}" alt="{{ $car->photoAlt() }}" loading="lazy" decoding="async" width="695" height="443" class="drc-car-photo absolute inset-0 size-full object-cover">
         @endif
         @if (config('drc.approval_labels'))
             <span class="absolute left-3 top-3 rounded-full bg-surface/90 px-2.5 py-1 text-caption font-medium text-ink-secondary">Photo rights to confirm</span>
@@ -17,7 +19,7 @@
         <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">{{ $car->category->singular() }}</p>
         <div class="flex items-center gap-2">
             @if ($car->makeLogoUrl())
-                <img src="{{ $car->makeLogoUrl() }}" alt="" class="h-[19px] w-auto max-w-[68px] shrink-0 object-contain">
+                <img src="{{ $car->makeLogoUrl() }}" alt="" loading="lazy" decoding="async" width="68" height="19" class="h-[19px] w-auto max-w-[68px] shrink-0 object-contain">
             @endif
             <h3 class="min-w-0 flex-1 truncate text-h4 font-semibold text-ink" title="{{ $car->displayName() }}">{{ $car->displayName() }}</h3>
         </div>

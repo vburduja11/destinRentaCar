@@ -94,6 +94,12 @@ class PriceQuote
         return new Quote($days, $lines, $missing, $subtotal, $tax, $subtotal + $tax);
     }
 
+    /** The rental line alone (no delivery, extras or taxes): what the vehicle cards show. */
+    public function rentalLine(TripRequest $trip): QuoteLine
+    {
+        return $this->rental($trip, $trip->days());
+    }
+
     private function rental(TripRequest $trip, int $days): QuoteLine
     {
         $daily = $trip->class->daily_rate_cents;

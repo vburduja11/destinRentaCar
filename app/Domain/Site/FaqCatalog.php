@@ -38,12 +38,12 @@ final class FaqCatalog
     public function grouped(): array
     {
         return [
-            'Booking & payment' => [$this->pay(), $this->deposit(), $this->change(), $this->cancel(), $this->length()],
-            'Drivers & documents' => [$this->age(), $this->license(), $this->extraDrivers(), $this->insurance()],
+            'Booking & payment' => [$this->pay(), $this->debit(), $this->deposit(), $this->change(), $this->cancel(), $this->length()],
+            'Drivers & documents' => [$this->age(), $this->youngDriver(), $this->license(), $this->extraDrivers(), $this->insurance(), $this->vanLicense()],
             'Pickup & return' => array_values(array_filter([
                 $this->places(), $this->airportPickup(), $this->airportReturn(), $this->notice(), $this->afterHours(), $this->bring(),
             ])),
-            'On the road' => [$this->mileage(), $this->fuel(), $this->late()],
+            'On the road' => [$this->mileage(), $this->fuel(), $this->late(), $this->golfCart()],
         ];
     }
 
@@ -53,6 +53,54 @@ final class FaqCatalog
             'How do I pay?',
             'You pay the full amount by card when you book. Payments run through Stripe, so your card details never touch our servers.',
         );
+    }
+
+    private function debit(): Faq
+    {
+        $q = 'Can I pay with a debit card?';
+        $methods = (array) ($this->policy->get('money.payment_methods') ?? []);
+
+        if ($methods === []) {
+            return $this->pending($q);
+        }
+
+        return in_array('debit', $methods, true)
+            ? new Faq($q, 'Yes. We accept debit cards as well as credit cards'.(array_intersect(['apple_pay', 'google_pay'], $methods) !== [] ? ', Apple Pay and Google Pay' : '').'. The full price is paid when you book, and the deposit is a hold on the same card.')
+            : new Faq($q, 'No. Please pay with a credit card.');
+    }
+
+    private function youngDriver(): Faq
+    {
+        $q = 'Is there a young-driver fee?';
+        $age = $this->policy->get('drivers.min_age');
+        $fee = $this->policy->get('drivers.under_25_fee_cents');
+
+        return match ($this->policy->get('drivers.under_25_rule')) {
+            'surcharge' => is_int($fee) ? new Faq($q, 'Yes. Drivers under 25 pay '.Money::format($fee, true).' a day'.(is_int($age) ? ", and every driver must be at least {$age}" : '').'.') : $this->pending($q),
+            'limit_classes' => new Faq($q, 'Drivers under 25 can rent some of our cars only. Call or text us and we will tell you which.'),
+            'not_offered' => new Faq($q, 'No. Drivers under 25 follow the same rules and prices as everyone else.'),
+            default => $this->pending($q),
+        };
+    }
+
+    private function golfCart(): Faq
+    {
+        return $this->ownerAnswer('Can I drive the golf cart on the street?', 'site.golf_cart_rules');
+    }
+
+    private function vanLicense(): Faq
+    {
+        return $this->ownerAnswer('What license do I need for the passenger van?', 'site.passenger_van_license');
+    }
+
+    /** An answer the owner writes in Business details; empty or still "SAMPLE" = call or text us. */
+    private function ownerAnswer(string $question, string $key): Faq
+    {
+        $text = $this->policy->get($key);
+
+        return is_string($text) && trim($text) !== '' && ! str_starts_with(ltrim($text), 'SAMPLE')
+            ? new Faq($question, trim($text))
+            : $this->pending($question);
     }
 
     private function change(): Faq
@@ -231,10 +279,7 @@ final class FaqCatalog
 
     private function insurance(): Faq
     {
-        $q = 'What about insurance?';
-        $wording = $this->policy->get('insurance.wording');
-
-        return is_string($wording) && trim($wording) !== '' ? new Faq($q, trim($wording)) : $this->pending($q);
+        return $this->ownerAnswer('What about insurance?', 'insurance.wording');
     }
 
     private function mileage(): Faq

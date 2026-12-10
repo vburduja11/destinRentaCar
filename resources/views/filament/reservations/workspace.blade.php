@@ -63,7 +63,15 @@
         <p class="me-1 text-eyebrow font-semibold uppercase tracking-[0.12em] text-ink-secondary">Take action</p>
         <button type="button" class="{{ $act }}" wire:click="payHere" @disabled(! $canEdit || $owed === 0)><x-filament::icon icon="drc-payments" class="size-5" />Pay on this iPad</button>
         <button type="button" class="{{ $act }}" wire:click="sendPayLink" @disabled(! $canEdit || $owed === 0)><x-filament::icon icon="drc-agreements" class="size-5" />Send pay link</button>
-        <button type="button" class="{{ $act }}" disabled title="Card only: no cash and no pay at the counter"><x-filament::icon icon="drc-reports" class="size-5" />Record cash</button>
+        <button type="button" class="{{ $act }}" wire:click="sendDepositCardLink" @disabled(! $canEdit)><x-filament::icon icon="drc-payments" class="size-5" />Send deposit card link</button>
+        @if ($this->cashEnabled())
+            <button type="button" class="{{ $act }}" wire:click="recordCash" wire:confirm="Record {{ App\Support\Money::format($owed) }} in cash, the full amount owed?" @disabled(! $canEdit || $owed === 0)><x-filament::icon icon="drc-reports" class="size-5" />Record cash</button>
+        @else
+            <button type="button" class="{{ $act }}" disabled title="Card only: cash is off in rule 19"><x-filament::icon icon="drc-reports" class="size-5" />Record cash</button>
+        @endif
+        @if ($canEdit && ($rejected = $this->rejectedDriverQuote()))
+            <button type="button" class="{{ $act }} text-error" wire:click="refundRejectedDriver" wire:confirm="Cancel this booking and refund {{ App\Support\Money::format($rejected->refundCents) }} (rule 24)? The deposit hold is released."><x-filament::icon icon="heroicon-o-x-mark" class="size-5" />Refund · driver not approved · {{ App\Support\Money::format($rejected->refundCents) }}</button>
+        @endif
         <button type="button" class="{{ $act }}" wire:click="startPickup" @disabled(! $this->canStartPickup())><x-filament::icon icon="drc-car" class="size-5" />Start pickup</button>
         @can('refunds.create')
             <a href="{{ App\Filament\Pages\PaymentsDeposits::getUrl(['tab' => 'payments']) }}" class="{{ $act }}"><x-filament::icon icon="drc-arrow-right-ink" class="size-5" />Refund</a>
@@ -72,6 +80,80 @@
             <button type="button" class="{{ $act }} text-error" x-on:click="$dispatch('open-modal', { id: 'cancel-booking' })"><x-filament::icon icon="heroicon-o-x-mark" class="size-5" />Cancel booking</button>
         @endif
     </div>
+
+    {{-- Edit (QA BUG-08): staff changes, each re-priced and paid or refunded in full when saved. --}}
+    @if ($canEdit)
+        @php $field = 'h-11 rounded-lg border border-border-strong bg-surface px-3 text-admin-body text-ink'; $lbl = 'flex flex-col gap-1 text-label-m font-medium text-ink-secondary'; @endphp
+        <details class="drc-card group px-5 py-4" @if ($errors->hasAny(['editPickup', 'editReturn', 'dates', 'chargeLabel', 'chargeAmount', 'noShow'])) open @endif>
+            <summary class="flex cursor-pointer list-none items-center gap-2 text-admin-body font-semibold text-ink"><x-filament::icon icon="heroicon-o-pencil-square" class="size-5" />Edit<x-filament::icon icon="heroicon-o-chevron-down" class="size-4 transition group-open:rotate-180 motion-reduce:transition-none" /></summary>
+            <div class="mt-4 grid gap-5 lg:grid-cols-2">
+                <form wire:submit="changeDates" class="flex flex-col gap-2" aria-labelledby="edit-dates">
+                    <h3 id="edit-dates" class="text-admin-body font-semibold text-ink">Change dates</h3>
+                    <div class="flex flex-wrap gap-3">
+                        <label class="{{ $lbl }}">Pickup<input type="datetime-local" wire:model="editPickup" class="{{ $field }}"></label>
+                        <label class="{{ $lbl }}">Return<input type="datetime-local" wire:model="editReturn" class="{{ $field }}"></label>
+                    </div>
+                    @error('dates')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    <div class="flex flex-wrap gap-2">
+                        <x-filament::button type="submit" color="gray">Save new dates</x-filament::button>
+                        <x-filament::button type="button" color="gray" wire:click="extendTrip">Extend · keep pickup</x-filament::button>
+                    </div>
+                    <p class="text-label-s text-ink-secondary">Re-priced now. More is charged in full on the saved card; less is refunded.</p>
+                </form>
+                <form wire:submit="addCharge" class="flex flex-col gap-2" aria-labelledby="edit-charge">
+                    <h3 id="edit-charge" class="text-admin-body font-semibold text-ink">Add charge</h3>
+                    <div class="flex flex-wrap gap-3">
+                        <label class="{{ $lbl }} min-w-48 flex-1">What for<input type="text" wire:model="chargeLabel" maxlength="200" class="{{ $field }}"></label>
+                        <label class="{{ $lbl }} w-32">Amount ($)<input type="text" inputmode="decimal" wire:model="chargeAmount" class="{{ $field }}"></label>
+                    </div>
+                    @error('chargeLabel')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    @error('chargeAmount')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    <div><x-filament::button type="submit" color="gray">Add and charge the saved card</x-filament::button></div>
+                </form>
+                <div class="flex flex-wrap items-center gap-2 lg:col-span-2">
+                    <button type="button" class="{{ $act }}" wire:click="resendConfirmation"><x-filament::icon icon="heroicon-o-envelope" class="size-5" />Resend confirmation</button>
+                    <button type="button" class="{{ $act }} text-error" wire:click="markNoShow" wire:confirm="Mark this booking as a no-show? Rule 10's no-show refund is sent and the deposit hold is released." @disabled($r->status !== ReservationStatus::Confirmed || $r->pickup_at->isFuture())><x-filament::icon icon="heroicon-o-user-minus" class="size-5" />Mark no-show</button>
+                    @error('noShow')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                </div>
+            </div>
+        </details>
+    @endif
+
+    {{-- Pickup gate (QA BUG-02): what still stops the car leaving; the Owner may go ahead with a reason. --}}
+    @php $pickupMissing = $this->pickupMissing(); @endphp
+    @if ($pickupMissing !== [])
+        <section class="drc-card flex flex-col gap-3 border-l-4 border-warning px-5 py-4" aria-labelledby="pickup-gate-title">
+            <h2 id="pickup-gate-title" class="text-admin-body font-semibold text-ink">Not ready for pickup</h2>
+            <ul class="flex flex-col gap-1 text-admin-body text-ink-secondary">
+                @foreach ($pickupMissing as $key => $item)
+                    @php
+                        $agreementId = $key === 'agreement' ? $this->booking()->agreements()->where('status', '!=', \App\Domain\Agreements\AgreementStatus::Voided)->value('id') : null;
+                        $fixLink = match (true) {
+                            $key === 'paid' => ['Take payment', ReservationWorkspace::getUrl(['number' => $this->booking()->number, 'pay' => 1])],
+                            str_starts_with($key, 'license:') => ['Check license', \App\Filament\Pages\DriverApproval::getUrl(['driver' => (int) substr($key, 8)])],
+                            $key === 'agreement' && $agreementId !== null => ['Sign at the counter', \App\Filament\Pages\SignAtCounter::getUrl(['agreement' => $agreementId])],
+                            default => null,
+                        };
+                    @endphp
+                    <li class="flex flex-wrap items-center gap-x-3 gap-y-1"><span class="flex items-center gap-2"><x-filament::icon icon="heroicon-o-x-circle" class="size-4 text-error" />{{ $item }}</span>
+                        @if ($key === 'deposit' && $item === 'Deposit hold not placed yet')
+                            <x-filament::button size="sm" color="gray" icon="drc-lock" wire:click="placeDeposit" wire:loading.attr="disabled">Place deposit hold</x-filament::button>
+                        @elseif ($fixLink)
+                            <a href="{{ $fixLink[1] }}" class="text-admin-body font-semibold text-gulf-deep hover:underline">{{ $fixLink[0] }}</a>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            @if ($this->canOverridePickup())
+                <form wire:submit="startPickupAnyway" class="flex flex-col gap-2 border-t border-border pt-3">
+                    <label for="override-reason" class="text-admin-body font-medium text-ink">Owner only: why does the pickup go ahead anyway?</label>
+                    <textarea id="override-reason" wire:model="overrideReason" rows="2" maxlength="500" class="rounded-lg border border-border-strong bg-surface px-3 py-2 text-admin-body text-ink"></textarea>
+                    @error('overrideReason')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    <div><x-filament::button type="submit" color="danger">Start pickup anyway</x-filament::button></div>
+                </form>
+            @endif
+        </section>
+    @endif
 
     {{-- Tabs --}}
     <nav class="-mb-2 overflow-x-auto border-b border-border" aria-label="Booking sections">

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Booking;
 
+use App\Domain\Delivery\DeliveryFeeCalculator;
 use App\Domain\Delivery\Place;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
@@ -15,6 +16,7 @@ use App\Domain\Pricing\PriceQuote;
 use App\Domain\Pricing\Quote;
 use App\Domain\Reservations\AvailabilityService;
 use App\Domain\Reservations\HoldManager;
+use App\Domain\Reservations\PhoneHandoff;
 use App\Domain\Reservations\TripRequest;
 use App\Domain\Reservations\TripRules;
 use App\Domain\Settings\BusinessIdentity;
@@ -23,6 +25,7 @@ use App\Domain\Site\FaqCatalog;
 use App\Domain\Site\SiteCatalog;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Site\HomeController;
+use App\Livewire\Concerns\ClearsPhotoErrors;
 use App\Models\Addon;
 use App\Models\Driver;
 use App\Models\Location;
@@ -30,6 +33,7 @@ use App\Models\Payment;
 use App\Models\ReservationHold;
 use App\Models\VehicleClass;
 use App\Support\LocalTime;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -59,6 +63,7 @@ use Stripe\Exception\ApiErrorException;
 #[Layout('site.booking-layout')]
 class BookingFlow extends Component
 {
+    use ClearsPhotoErrors;
     use WithFileUploads;
 
     /** @var array<string, string> step key => label, in order. Numbers in the stepper start at 2. */
@@ -84,7 +89,22 @@ class BookingFlow extends Component
     #[Url(except: '')]
     public string $type = '';
 
+    /** The renter's own spot (place "custom"): ZIP prices the delivery ring, address tells the driver where. */
+    #[Url(except: '')]
     public string $zip = '';
+
+    #[Url(as: 'address', except: '')]
+    public string $spot = '';
+
+    /** Results filters (QA BUG-13): most per day in cents, fewest seats, features (comma list). */
+    #[Url(as: 'max_price', except: '')]
+    public string $maxPrice = '';
+
+    #[Url(except: '')]
+    public string $seats = '';
+
+    #[Url(except: '')]
+    public string $features = '';
 
     public string $sort = 'price';
 
@@ -145,11 +165,35 @@ class BookingFlow extends Component
         $first = $codes[0] ?? 'office';
         $this->pickupPlace = in_array($this->pickupPlace, $codes, true) ? $this->pickupPlace : $first;
         $this->returnPlace = in_array($this->returnPlace, $codes, true) ? $this->returnPlace : $this->pickupPlace;
+        $this->pickUpFromComputer();
+    }
+
+    /** Opened from the "Continue on your phone" QR code: the same held car, at the drivers step. */
+    private function pickUpFromComputer(): void
+    {
+        $token = session()->pull(PhoneHandoff::SESSION_KEY);
+        $hold = is_string($token) ? ReservationHold::query()->active()->with('vehicleClass', 'addons')->where('token', $token)->first() : null;
+        if ($hold === null || $hold->vehicleClass === null) {
+            return;
+        }
+        $this->holdToken = $hold->token;
+        $this->chosen = $hold->vehicleClass->slug;
+        $this->addons = $hold->addons->mapWithKeys(fn ($a) => [(int) $a->addon_id => (int) $a->quantity])->all();
+        $this->additionalDrivers = (int) (((array) $hold->trip)['additional_drivers'] ?? 0);
+        $this->step = 'drivers';
+    }
+
+    /** The signed link in the QR code (15 minutes), or null before a car is held. */
+    public function phoneLink(): ?string
+    {
+        $hold = $this->hold();
+
+        return $hold === null ? null : app(PhoneHandoff::class)->link($hold);
     }
 
     public function updated(string $name): void
     {
-        if (in_array($name, ['pickupAt', 'returnAt', 'pickupPlace', 'returnPlace', 'zip'], true)) {
+        if (in_array($name, ['pickupAt', 'returnAt', 'pickupPlace', 'returnPlace', 'zip', 'spot'], true)) {
             unset($this->results, $this->tripErrors);
             if ($this->chosen !== null && $this->step !== 'vehicle') {
                 $this->syncHold();
@@ -167,7 +211,8 @@ class BookingFlow extends Component
     #[Computed]
     public function results(): Collection
     {
-        if ($this->tripErrors !== []) {
+        // A missing or out-of-area ZIP only blocks choosing a car: the rental prices still show.
+        if (array_diff_key($this->tripErrors, ['zip' => true, 'spot' => true]) !== []) {
             return collect();
         }
         $availability = app(AvailabilityService::class);
@@ -181,7 +226,7 @@ class BookingFlow extends Component
                 return [
                     'class' => $c,
                     'free' => $availability->availableUnits($c, $trip->pickupAt, $trip->returnAt, $this->hold()?->id),
-                    'rental' => $prices->for($trip)->lines[0]->amountCents,
+                    'rental' => $prices->rentalLine($trip)->amountCents,
                 ];
             });
 
@@ -190,6 +235,66 @@ class BookingFlow extends Component
             'seats' => $rows->sortByDesc(fn ($r) => $r['class']->seats ?? 0)->values(),
             default => $rows->sortBy('rental')->values(),
         };
+    }
+
+    /**
+     * The results after the type chips and the filters.
+     *
+     * @return Collection<int, array{class: VehicleClass, free: int, rental: int}>
+     */
+    public function shown(): Collection
+    {
+        $features = $this->featureList();
+
+        return $this->results->filter(function (array $r) use ($features) {
+            $c = $r['class'];
+
+            return ($this->type === '' || $c->category->value === $this->type)
+                && ($this->maxPrice === '' || (int) $c->daily_rate_cents <= (int) $this->maxPrice)
+                && ($this->seats === '' || (int) $c->seats >= (int) $this->seats)
+                && (! in_array('electric', $features, true) || $c->fuel_type === 'Electric')
+                && (! in_array('doors4', $features, true) || (int) $c->doors >= 4);
+        })->values();
+    }
+
+    /**
+     * Only filters that narrow this fleet: price ceilings rounded up to $50, seat steps and features some cars have.
+     *
+     * @return array{price: array<int, string>, seats: array<int, string>, features: array<string, string>}
+     */
+    public function filterOptions(): array
+    {
+        $classes = $this->results->pluck('class');
+        $price = $classes->map(fn (VehicleClass $c) => (int) (ceil((int) $c->daily_rate_cents / 5000) * 5000))->unique()->sort()->values();
+        $seats = collect([5, 7, 10])->filter(fn (int $n) => $classes->contains(fn ($c) => (int) $c->seats >= $n) && $classes->contains(fn ($c) => (int) $c->seats < $n));
+        $features = array_filter([
+            'electric' => $classes->contains(fn ($c) => $c->fuel_type === 'Electric') && $classes->contains(fn ($c) => $c->fuel_type !== 'Electric') ? 'Electric' : null,
+            'doors4' => $classes->contains(fn ($c) => (int) $c->doors >= 4) && $classes->contains(fn ($c) => (int) $c->doors < 4) ? '4+ doors' : null,
+        ]);
+
+        return [
+            'price' => $price->count() > 1 ? $price->mapWithKeys(fn (int $c) => [$c => 'Up to '.Money::format($c, true).'/day'])->all() : [],
+            'seats' => $seats->mapWithKeys(fn (int $n) => [$n => $n.'+ seats'])->all(),
+            'features' => $features,
+        ];
+    }
+
+    public function toggleFeature(string $key): void
+    {
+        $list = $this->featureList();
+        $list = in_array($key, $list, true) ? array_diff($list, [$key]) : [...$list, $key];
+        $this->features = implode(',', array_values(array_intersect(['electric', 'doors4'], $list)));
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset('maxPrice', 'seats', 'features', 'type');
+    }
+
+    /** @return list<string> */
+    private function featureList(): array
+    {
+        return array_values(array_filter(explode(',', $this->features)));
     }
 
     /** @return array<string, list<string>> date and place problems for the search bar */
@@ -208,7 +313,26 @@ class BookingFlow extends Component
             return ['pickup_at' => ['Pick a pickup and return date.']];
         }
 
-        return [];
+        return $this->spotErrors();
+    }
+
+    /** @return array<string, list<string>> ZIP and address problems when the car comes to the renter's own spot */
+    private function spotErrors(): array
+    {
+        if ($this->pickupPlace !== 'custom' && $this->returnPlace !== 'custom') {
+            return [];
+        }
+        $zip = trim($this->zip);
+        if (preg_match('/^\d{5}$/', $zip) !== 1) {
+            return ['zip' => ['Enter the 5-digit ZIP code where we bring the car.']];
+        }
+        try {
+            app(DeliveryFeeCalculator::class)->zoneFor($zip);
+        } catch (ValidationException $e) {
+            return ['zip' => [(string) collect($e->errors())->flatten()->first()]];
+        }
+
+        return trim($this->spot) === '' ? ['spot' => ['Enter the street address or hotel where we bring the car.']] : [];
     }
 
     public function select(string $slug): void
@@ -624,7 +748,7 @@ class BookingFlow extends Component
     {
         $location = $code === 'custom' ? null : Location::query()->where('code', $code)->first();
 
-        return $location !== null ? Place::location($location) : Place::address($this->zip);
+        return $location !== null ? Place::location($location) : Place::address($this->zip, trim($this->spot) ?: null);
     }
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable} */

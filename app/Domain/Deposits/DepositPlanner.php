@@ -41,6 +41,12 @@ final class DepositPlanner
         };
     }
 
+    /** Rule 5 "At pickup" (or no hour set): staff place the hold before the car leaves. */
+    public function placedAtPickup(Reservation $reservation): bool
+    {
+        return $this->placeAt($reservation) === null;
+    }
+
     /** Rule 6: renew the hold before it expires? Only when the owner chose "Place a new hold". */
     public function renewsLongTrips(): bool
     {

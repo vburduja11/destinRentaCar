@@ -31,10 +31,13 @@
     .grid td { border: 0.75pt solid #c7d6d3; padding: 2.5pt 6pt; line-height: 1.15; }
     .grid .k { font-size: 5.5pt; font-weight: 600; letter-spacing: 0.5pt; text-transform: uppercase; color: #44555a; display: block; margin-bottom: 1pt; }
     .charges td { padding: 3.5pt 7pt; border-bottom: 0.75pt solid #dde8e6; }
-    .terms { font-size: 6.6pt; line-height: 1.35; color: #0f1a1c; }
-    .terms h2, .terms h3 { font-size: 7pt; font-weight: 600; margin: 6pt 0 2pt; text-transform: uppercase; }
-    .terms p { margin: 0 0 3pt; } .terms ul, .terms ol { margin: 0 0 3pt 12pt; padding: 0; }
-    .terms blockquote { margin: 3pt 0; padding: 3pt 6pt; border-left: 2pt solid #007a66; background: #ecfaf6; }
+    /* dompdf draws line-height about 1.4× the value given: 5.4pt here prints near 7.6pt, so the terms fit page 2. */
+    .terms { font-size: 6.4pt; line-height: 5.4pt; color: #0f1a1c; }
+    .terms h2, .terms h3 { font-size: 6.8pt; line-height: 8.4pt; font-weight: 600; margin: 5pt 0 1.5pt; text-transform: uppercase; }
+    .terms h2:first-child, .terms h3:first-child { margin-top: 0; }
+    .terms p { margin: 0 0 2.5pt; } .terms ul, .terms ol { margin: 0 0 2.5pt 10pt; padding: 0; } .terms li { margin: 0; }
+    .terms blockquote { margin: 2.5pt 0; padding: 2.5pt 5pt; border-left: 2pt solid #007a66; background: #ecfaf6; }
+    .cols td { vertical-align: top; }
     .sigbox { border: 0.75pt solid #c7d6d3; padding: 8pt 10pt; }
     .sigpad { background: #ecfaf6; height: 44pt; padding: 3pt 8pt; }
     .notice { background: #ecfaf6; padding: 10pt 12pt; margin-bottom: 10pt; }
@@ -65,8 +68,8 @@
 
     <div class="section">Vehicle</div>
     <table class="grid">
-        <tr><td colspan="2"><span class="k">Vehicle</span>{{ $v?->vehicleClass->name ?? $r->vehicleClass->displayName() }}</td><td><span class="k">Plate</span>{{ $v?->plateLine() ?? '—' }}</td><td><span class="k">Color</span>{{ $v?->color ?? '—' }}</td></tr>
-        <tr><td colspan="2"><span class="k">Year / make / model</span>{{ $v ? trim($v->year.' '.$v->make.' '.$v->model) : '—' }}</td><td colspan="2"><span class="k">Plate</span>{{ $v?->plate ? $v->plate_state.' '.$v->plate : '—' }}</td></tr>
+        <tr><td colspan="3"><span class="k">Vehicle</span>{{ $v?->vehicleClass->name ?? $r->vehicleClass->displayName() }}</td><td><span class="k">Color</span>{{ $v?->color ?? '—' }}</td></tr>
+        <tr><td colspan="2"><span class="k">Year / make / model</span>{{ $v ? (trim($v->year.' '.($v->make ?? $v->vehicleClass->make).' '.($v->model ?? trim(\Illuminate\Support\Str::after($v->vehicleClass->name, (string) $v->vehicleClass->make))))) : '—' }}</td><td colspan="2"><span class="k">Plate</span>{{ $v?->plate ? $v->plateLine() : '—' }}</td></tr>
         <tr><td colspan="4"><span class="k">VIN</span>{{ $v?->vin ?? '—' }}</td></tr>
     </table>
 
@@ -108,24 +111,28 @@
     <div class="label brand">Florida notice (§ 627.7263)</div>
     <div class="b" style="font-size: 9pt; line-height: 1.35">{{ AgreementTerms::FLORIDA_NOTICE }}</div>
 </div>
-<div class="ink2 small">@if (is_int($minAge))No driver under {{ $minAge }}. @endif Only the drivers named above may drive. Terms on pages 2 and 3. Signatures on page 4.</div>
+<div class="ink2 small">@if (is_int($minAge))No driver under {{ $minAge }}. @endif Only the drivers named above may drive. Terms on page 2. Signatures on page 3.</div>
 
-{{-- ── Pages 2–3 · terms ── --}}
+{{-- ── Page 2 · terms, two columns (owner, Dec 10) ── --}}
 <div class="page-break"></div>
 @include('pdf.parts.head', ['title' => $kind->title().' · Terms', 'meta' => ($agreement?->number ?? $number).' · You = renter and listed drivers · We = '.$business->name()])
-<div class="terms">{!! $agreement?->terms_html ?? '' !!}</div>
-<div class="note" style="margin-top: 8pt; background: #ecfaf6; border: 0">
+@php([$termsLeft, $termsRight] = \App\Domain\Documents\TermsColumns::split($agreement?->terms_html ?? ''))
+<table class="cols"><tr>
+    <td style="width: 50%; padding-right: 8pt"><div class="terms">{!! $termsLeft !!}</div></td>
+    <td style="width: 50%; padding-left: 8pt; border-left: 0.75pt solid #dde8e6"><div class="terms">{!! $termsRight !!}</div></td>
+</tr></table>
+<div class="note" style="margin-top: 6pt; background: #ecfaf6; border: 0">
     <div class="label">Warning</div>
     <div class="small">• Read all terms carefully. • Report all accidents right away. • You are responsible for all traffic and parking violations and tolls. • Only the drivers named on page 1 may drive.</div>
 </div>
 
-{{-- ── Last page · sign-off ── --}}
+{{-- ── Page 3 · sign-off ── --}}
 <div class="page-break"></div>
 @include('pdf.parts.head', ['title' => $kind->title().' · Sign-off', 'meta' => $meta])
 <table class="items">
     <tr><th>Renter acknowledgements</th><th class="r" style="width: 70pt">Initials</th></tr>
     @foreach (AgreementSigning::KEY_TERMS as $key => [$label])
-        <tr><td>{{ $label }}</td><td class="r"><span class="pill pill-ok" style="font-weight: 600">{{ $agreement?->initials[$key] ?? '—' }}</span></td></tr>
+        <tr><td>{{ AgreementSigning::termLabel($key) }}</td><td class="r"><span class="pill pill-ok" style="font-weight: 600">{{ $agreement?->initials[$key] ?? '—' }}</span></td></tr>
     @endforeach
 </table>
 

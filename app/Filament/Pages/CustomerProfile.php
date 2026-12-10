@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Domain\Customers\CustomerBlocks;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Privacy\CustomerPrivacy;
 use App\Domain\Reservations\ReservationStatus;
@@ -35,6 +36,8 @@ class CustomerProfile extends Page
     public int $customerId = 0;
 
     public bool $revealed = false;
+
+    public string $blockReason = '';
 
     public static function canAccess(): bool
     {
@@ -114,6 +117,23 @@ class CustomerProfile extends Page
                     Notification::make()->success()->title('Customer anonymised')->send();
                 }),
         ];
+    }
+
+    public function block(CustomerBlocks $blocks): void
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User && $user->can('customers.block'), 403);
+        $blocks->block($this->customer(), $user, $this->blockReason);
+        $this->blockReason = '';
+        Notification::make()->success()->title($this->customer()->name.' is blocked')->body('They cannot book online or by phone until unblocked.')->send();
+    }
+
+    public function unblock(CustomerBlocks $blocks): void
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User && $user->can('customers.block'), 403);
+        $blocks->unblock($this->customer(), $user);
+        Notification::make()->success()->title($this->customer()->name.' is unblocked')->send();
     }
 
     public function reveal(): void

@@ -1,6 +1,7 @@
 {{--
   Delivery & pickup (Figma "Delivery · Desktop 1440" 487:177, "Delivery · Mobile 390" 493:496).
-  Places, fees and notice come from rule 15 and Settings › Places. The coast map is drawn from real coordinates;
+  Kept simple (owner, Dec 10): no fees, no payment steps and nothing internal about the airport handoff;
+  every fee is shown line by line when booking. Places and notice come from rule 15 and Settings › Places. The coast map is drawn from real coordinates;
   pointing at a place lights up its route (Alpine `active`); clicking any place drives the car there from our office (`coastDrive`).
 --}}
 @php
@@ -15,7 +16,7 @@
         $paid[] = 'a spot you choose in our area';
     }
     $intro = ($office ? 'Pickup and return at our Miramar Beach office are free.' : 'Pickup in Miramar Beach.')
-        .($paid !== [] ? ' We also bring the car to '.collect($paid)->join(' or ').' and collect it there, for a fee each way.' : '');
+        .($paid !== [] ? ' We also bring the car to '.collect($paid)->join(' or ').', and collect it there when your trip ends.' : '');
     $legend = [
         'office' => 'Free · Miramar Beach',
         'vps' => 'Across the Mid-Bay Bridge',
@@ -24,12 +25,12 @@
         'custom' => 'Your hotel, home or rental',
     ];
     // What the map says when the car arrives. Places use their real fee; towns never promise delivery.
-    $ask = 'Enter your address when you book to see if we deliver there, and the fee.';
+    $ask = 'Enter your address when you book to see if we deliver there.';
     $notes = ['office' => ['Our office, Miramar Beach', 'Pickup and return here are free.']];
     foreach ($others as $p) {
         $notes[$p['code']] = $p['code'] === 'custom'
-            ? ['A spot you choose', 'Your hotel, home or rental in our area. Delivery and collection: '.lcfirst($p['fee']).'.']
-            : [$p['title'], 'Delivery and collection: '.lcfirst($p['fee']).'.'];
+            ? ['A spot you choose', 'Your hotel, home or rental in our area.']
+            : [$p['title'], 'One of our team gives you the keys.'];
     }
     foreach (['Fort Walton Beach', 'Destin', 'Niceville', 'Santa Rosa Beach', 'Freeport', 'Seaside', 'Panama City Beach', 'Panama City'] as $town) {
         $notes[\Illuminate\Support\Str::slug($town)] = [$town, $ask];
@@ -38,28 +39,56 @@
     $notes['bay'] = ['Choctawhatchee Bay', 'On the bay side of US 98. '.$ask];
     $notes['west-bay'] = ['West Bay', $ask];
     $notes['us98'] = ['US 98', 'The coast road that links every place we meet you.'];
+
+    $landing = app(\App\Domain\Site\Seo\LandingPages::class);
+    $cards = collect($places)->map(fn ($p) => [
+        'code' => $p['code'],
+        'icon' => $p['icon'],
+        'title' => $p['code'] === 'custom' ? 'A spot you choose' : $p['title'],
+        'text' => match (true) {
+            $p['code'] === 'office' => 'Pickup and return here are free.',
+            $p['code'] === 'custom' => 'Your hotel, home or vacation rental.',
+            default => 'One of our team meets you there.',
+        },
+        'href' => route('locations.show', match ($p['code']) {
+            'office' => 'miramar-beach',
+            'custom' => '30a',
+            default => $landing->slugForLocation($p['code']) ?? 'miramar-beach',
+        }),
+    ])->all();
+
+    $steps = [
+        ['calendar', 'Book online', 'Choose your dates, a car and where we meet you.'],
+        ['sign', 'Paperwork done online', 'Upload your license'.($insuranceCard ? ' and insurance card' : '').'. Our team checks it and you sign online.'],
+        ['user', 'Meet and drive', $airports !== []
+            ? 'At the airport, one of our team gives you the keys.'.($office ? ' At our office we meet you in person.' : '')
+            : 'We meet you in person, give you the keys and you are on your way.'],
+    ];
+
+    // Questions on this page: nothing about prices and nothing internal about the airport handoff.
+    $hidden = '/\$\d|lot, row|where the keys|self-service|good to go|Car dropped off|paid in full|pay in full/i';
+    $faqs = array_values(array_filter($faqs, fn ($f) => ! preg_match($hidden, $f->question.' '.$f->answer)));
 @endphp
 <x-site::page title="Delivery & pickup" description="Free pickup at our Miramar Beach office, or delivery to VPS, ECP and DTS airports and to a spot you choose on the Emerald Coast." wide>
     <div x-data="coastDrive(@js($notes))">
-        {{-- 01 Hero --}}
-        <section class="mx-auto max-w-[1440px] px-5 pb-8 pt-4 lg:px-20 lg:pb-12 lg:pt-[72px]" aria-labelledby="delivery-title">
-            <div class="flex max-w-[760px] flex-col gap-4 lg:gap-6">
-                <p class="drc-step-in text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">Delivery &amp; pickup</p>
-                <h1 id="delivery-title" class="drc-step-in text-[44px] font-semibold leading-[46px] tracking-[-0.04em] text-ink text-balance [animation-delay:80ms] lg:text-[64px] lg:leading-[64px]">We meet you <span class="text-gulf-deep">where your trip starts.</span></h1>
-                <p class="drc-step-in max-w-[560px] text-body-m text-ink-secondary [animation-delay:160ms] lg:text-body-l">
-                    {{ $intro }}
-                </p>
-                <div class="drc-step-in flex flex-col gap-2.5 [animation-delay:240ms] sm:flex-row lg:gap-3">
+        {{-- 01 Header: simple text, like the location pages. --}}
+        <section class="mx-auto max-w-[1440px] px-5 pb-8 pt-4 lg:px-20 lg:pb-12 lg:pt-14" aria-labelledby="delivery-title">
+            <div class="flex max-w-[760px] flex-col">
+                <p class="inline-flex w-fit items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-label-s font-medium text-gulf-deep lg:text-label-m"><x-site-delivery class="size-4" aria-hidden="true" />Delivery &amp; pickup</p>
+                <h1 id="delivery-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]">We meet you <span class="text-gulf-deep">where your trip starts.</span></h1>
+                <p class="mt-4 max-w-[600px] text-body-m text-ink-secondary lg:text-body-l">{{ $intro }}</p>
+                <div class="mt-6 flex flex-col gap-3 sm:flex-row">
                     <x-site::button :href="route('book')" size="lg">Find a car</x-site::button>
                     @if ($business->phone())
-                        <a href="tel:{{ $business->phoneE164() }}" class="drc-press flex h-[52px] items-center justify-center gap-2 rounded-full border-[1.5px] border-border-strong bg-surface px-7 text-button-l font-semibold text-ink hover:bg-subtle">Call {{ $business->phone() }}</a>
+                        <a href="tel:{{ $business->phoneE164() }}" class="drc-press inline-flex h-[52px] items-center justify-center gap-2 rounded-full border-[1.5px] border-border-strong bg-surface px-6 text-button-m font-semibold text-ink hover:bg-subtle"><x-site-phone class="size-5 text-gulf-deep" aria-hidden="true" />Call or text {{ $business->phone() }}</a>
                     @endif
                 </div>
-                <ul class="drc-step-in hidden flex-wrap gap-5 text-label-s font-medium text-ink-secondary [animation-delay:320ms] lg:flex">
-                    @if ($office)<li class="flex items-center gap-1.5"><x-site-check class="size-4 text-gulf-deep" aria-hidden="true" />Free at our office</li>@endif
-                    @if ($airports !== [])<li class="flex items-center gap-1.5"><x-site-check class="size-4 text-gulf-deep" aria-hidden="true" />Airport delivery</li>@endif
-                    <li class="flex items-center gap-1.5"><x-site-check class="size-4 text-gulf-deep" aria-hidden="true" />Pickup and return can differ</li>
+                <ul class="mt-5 flex flex-wrap gap-x-5 gap-y-2">
+                    @if ($office)<li class="flex items-center gap-1.5 text-label-s font-medium text-ink-secondary"><x-site-check class="size-4 text-gulf-deep" aria-hidden="true" />Free at our office</li>@endif
+                    @if ($airports !== [])<li class="flex items-center gap-1.5 text-label-s font-medium text-ink-secondary"><x-site-check class="size-4 text-gulf-deep" aria-hidden="true" />We meet you at the airport</li>@endif
+                    <li class="flex items-center gap-1.5 text-label-s font-medium text-ink-secondary"><x-site-check class="size-4 text-gulf-deep" aria-hidden="true" />Pickup and return can differ</li>
                 </ul>
+                <x-site::last-updated class="!mt-4" />
             </div>
         </section>
 
@@ -101,137 +130,67 @@
             </div>
         </section>
 
-        {{-- 03 Places --}}
-        <section class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-10 lg:gap-10 lg:px-20 lg:pt-6" aria-labelledby="places-title">
+        {{-- 03 Places: no fees, each one opens its own page. --}}
+        <section class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-12 lg:gap-8 lg:px-20 lg:pt-6" aria-labelledby="places-title">
             <div class="flex flex-col gap-3" x-reveal>
                 <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">Places</p>
-                <h2 id="places-title" class="text-[30px] font-semibold leading-[36px] tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[46px]">Pick up here. Return there.</h2>
-                <p class="max-w-[640px] text-body-m text-ink-secondary lg:text-body-l">Pickup and return places can differ. You see every fee, line by line, before you pay.</p>
+                <h2 id="places-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[36px] lg:leading-[42px]">Pick up here. Return there.</h2>
             </div>
-            <ul class="grid gap-3 lg:grid-cols-6 lg:gap-6">
-                @if ($office)
-                    <li class="flex flex-col gap-4 rounded-[24px] border-[1.5px] border-gulf bg-brand-soft p-4 lg:col-span-4 lg:gap-5 lg:p-7" x-reveal style="--i:0" @mouseenter="hover = 'office'" @mouseleave="hover = null">
-                        <div class="flex items-center gap-3.5 lg:gap-4">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-surface lg:size-[52px]"><x-site-home class="size-5 text-gulf-deep lg:size-[22px]" aria-hidden="true" /></span>
-                            <div class="flex min-w-0 flex-1 flex-col">
-                                <h3 class="flex items-center gap-2.5 text-label-m font-medium text-ink lg:text-h3 lg:font-semibold">{{ $office['title'] }} <span class="rounded-full bg-gulf px-3 py-1 text-label-s font-medium text-ink">Free</span></h3>
-                                <p class="text-caption text-ink-secondary lg:text-body-s">{{ $business->addressOneLine() }}</p>
-                            </div>
-                        </div>
-                        <div class="hidden items-center justify-between border-t border-border pt-4 lg:flex">
-                            <span class="text-label-s font-medium text-ink-secondary">Pickup and return</span>
-                            <span class="text-[22px] font-semibold leading-7 text-ink">{{ $office['fee'] }}</span>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-3">
-                            <a href="{{ $business->directionsUrl() }}" target="_blank" rel="noopener" class="drc-press group flex items-center gap-1.5 rounded-full border-[1.5px] border-border-strong bg-surface px-4 py-2.5 text-label-m font-medium text-ink hover:bg-subtle">Get directions <x-site-arrow-right class="size-4 transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden="true" /><span class="sr-only">(opens Google Maps)</span></a>
-                            @if ($business->phone())<a href="tel:{{ $business->phoneE164() }}" class="flex items-center gap-2 text-body-s text-ink-secondary hover:text-ink"><x-site-phone class="size-4" aria-hidden="true" />Call or text {{ $business->phone() }}</a>@endif
-                        </div>
-                    </li>
-                @endif
-                @foreach ($others as $i => $p)
-                    <li class="flex flex-col gap-4 rounded-[24px] bg-surface p-4 shadow-sm transition-shadow duration-quick ease-standard hover:shadow-md lg:col-span-2 lg:gap-5 lg:p-7"
-                        x-reveal style="--i: {{ $i + 1 }}" @mouseenter="hover = '{{ $p['code'] }}'" @mouseleave="hover = null">
-                        <div class="flex items-center gap-3.5 lg:gap-4">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-soft lg:size-[52px]"><x-dynamic-component :component="'site-'.$p['icon']" class="size-5 text-gulf-deep lg:size-[22px]" aria-hidden="true" /></span>
-                            <div class="flex min-w-0 flex-1 flex-col">
-                                <h3 class="text-label-m font-medium text-ink lg:text-h3 lg:font-semibold">{{ $p['code'] === 'custom' ? 'A spot you choose' : $p['title'] }}</h3>
-                                <p class="text-caption text-ink-secondary lg:text-body-s">{{ $p['subtitle'] }}</p>
-                            </div>
-                            <span class="text-right text-label-s font-medium text-ink-secondary lg:hidden">{{ $p['fee'] }}</span>
-                        </div>
-                        <div class="mt-auto hidden items-center justify-between gap-3 border-t border-border pt-4 lg:flex">
-                            <span class="text-label-s font-medium text-ink-secondary">{{ $p['icon'] === 'airport' ? 'Delivery and collection' : 'Delivery and collection, by address' }}</span>
-                            <span @class(['text-right font-semibold text-ink', 'text-[22px] leading-7' => str_starts_with($p['fee'], '$'), 'text-label-m' => ! str_starts_with($p['fee'], '$')])>{{ $p['fee'] }}</span>
-                        </div>
+            <ul @class(['grid gap-3 sm:grid-cols-2 lg:gap-4', 'lg:grid-cols-5' => count($cards) === 5, 'lg:grid-cols-4' => count($cards) === 4, 'lg:grid-cols-3' => count($cards) <= 3])>
+                @foreach ($cards as $i => $c)
+                    <li data-place-card x-reveal style="--i: {{ $i }}" @mouseenter="hover = '{{ $c['code'] }}'" @mouseleave="hover = null"
+                        @class(['group relative flex items-center gap-3.5 rounded-[24px] border p-4 transition-colors duration-quick ease-standard hover:border-gulf lg:flex-col lg:items-start lg:gap-4 lg:p-6', 'border-gulf bg-brand-soft' => $c['code'] === 'office', 'border-border bg-surface' => $c['code'] !== 'office'])>
+                        <span @class(['flex size-11 shrink-0 items-center justify-center rounded-2xl text-gulf-deep lg:size-12', 'bg-surface' => $c['code'] === 'office', 'bg-brand-soft' => $c['code'] !== 'office'])><x-dynamic-component :component="'site-'.$c['icon']" class="size-5" aria-hidden="true" /></span>
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5 lg:gap-1">
+                            <span class="flex items-center gap-2">
+                                <a href="{{ $c['href'] }}" class="text-label-m font-semibold text-ink after:absolute after:inset-0 lg:text-h4">{{ $c['title'] }}</a>
+                                @if ($c['code'] === 'office')<span class="rounded-full bg-gulf px-2.5 py-0.5 text-caption font-semibold text-ink">Free</span>@endif
+                            </span>
+                            <span class="text-body-s text-ink-secondary">{{ $c['text'] }}</span>
+                        </span>
+                        <x-site-arrow-right class="size-4 shrink-0 text-gulf-deep transition-transform duration-quick group-hover:translate-x-0.5 lg:hidden" aria-hidden="true" />
                     </li>
                 @endforeach
             </ul>
+            <p class="flex items-start gap-2 text-body-s text-ink-secondary" x-reveal><x-site-clock class="mt-0.5 size-4 shrink-0 text-gulf-deep" aria-hidden="true" /><span>
+                @if ($notice !== null)Book a delivery at least {{ $notice }} hours before pickup. Pickups at our office can be sooner.@else Call or text us to plan a delivery. Pickups at our office can be sooner.@endif
+                @if ($business->phone()) Another spot? Call or text <a href="tel:{{ $business->phoneE164() }}" class="font-medium text-ink underline-offset-4 hover:underline">{{ $business->phone() }}</a>.@endif
+            </span></p>
         </section>
     </div>
 
-    {{-- 04 How delivery works: the car drives the road as the steps come into view --}}
-    <section class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-16 lg:gap-10 lg:px-20 lg:pt-28" aria-labelledby="how-title">
+    {{-- 04 Three short steps, nothing about paying. --}}
+    <section class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-16 lg:gap-8 lg:px-20 lg:pt-24" aria-labelledby="how-title">
         <div class="flex flex-col gap-3" x-reveal>
-            <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">Step by step</p>
-            <h2 id="how-title" class="text-[30px] font-semibold leading-[36px] tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[46px]">{{ $airports !== [] ? 'How airport pickup works' : 'How pickup works' }}</h2>
-            @if ($airports !== [])
-                <p class="max-w-[680px] text-body-m text-ink-secondary lg:text-body-l">Airport pickup is self-service: the car waits for you in airport parking and the paperwork is done before you land. No photos needed: our team does the inspection. @if ($office)At our office we meet you in person.@endif</p>
-            @endif
+            <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">How it works</p>
+            <h2 id="how-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[36px] lg:leading-[42px]">Three simple steps</h2>
         </div>
-        @php
-            $steps = $airports !== [] ? [
-                ['calendar', 'Book online', 'Choose dates, a car and your airport. You pay in full when you book.'],
-                ['sign', 'Paperwork done online', 'Upload your license'.($insuranceCard ? ' and insurance card' : '').'. Our team approves it by hand, you sign the rental agreement online and the booking is paid in full.'],
-                ['message', 'You are good to go', 'We park the car at the airport and email you where the car is parked and where to find the keys: the lot, row and spot, the car’s color and plate, and any code.'],
-                ['map-pin', 'Drop off the same way', 'We email drop-off instructions before your return. Park, leave the keys where they say and tap “Car dropped off” in Manage My Booking. We inspect the car, then release your deposit hold.'],
-            ] : [
-                ['calendar', 'Book online', 'Choose dates and a car. You pay in full when you book.'],
-                ['message', 'We confirm the details', 'You get an email with your booking number and what to bring.'],
-                ['file', 'Meet, check, drive', 'Show the license you uploaded, sign and drive.'],
-                ['map-pin', 'Return to our office', 'Bring it back and we check it with you.'],
-            ];
-        @endphp
-        <div x-reveal class="drc-trip">
-            <div class="relative mb-6 hidden h-10 lg:block" aria-hidden="true">
-                <div class="absolute inset-x-[50px] top-[18px] h-1 rounded-full bg-border"></div>
-                <div class="drc-road absolute left-[50px] right-[50px] top-[18px] h-1 rounded-full bg-gulf"></div>
-                @foreach ($steps as $i => $s)
-                    <span class="drc-step-disc absolute top-0 flex size-10 -translate-x-1/2 items-center justify-center rounded-full bg-brand-soft text-label-m font-medium text-gulf-deep" style="left: calc(50px + (100% - 100px) * {{ $i / 3 }}); --d: {{ 0.08 + $i * 0.55 }}s">{{ $i + 1 }}</span>
-                @endforeach
-                <div class="absolute inset-x-[32px] top-0.5 overflow-hidden"><div class="drc-road-car flex justify-end"><span class="flex size-9 items-center justify-center rounded-full bg-gulf shadow-md"><x-site-car class="size-[18px] text-ink" /></span></div></div>
-            </div>
-            <ol class="grid gap-0 lg:grid-cols-4 lg:gap-6">
-                @foreach ($steps as $i => [$icon, $title, $text])
-                    <li class="flex gap-3.5 lg:flex-col lg:gap-3.5 lg:rounded-[24px] lg:bg-surface lg:p-6 lg:shadow-sm" x-reveal style="--i: {{ $i }}">
-                        <span class="flex flex-col items-center lg:hidden" aria-hidden="true">
-                            <span @class(['flex size-8 items-center justify-center rounded-full text-label-s font-medium', 'bg-gulf text-ink' => $i === 0, 'bg-brand-soft text-gulf-deep' => $i > 0])>{{ $i + 1 }}</span>
-                            @if (! $loop->last)<span class="w-0.5 flex-1 bg-border"></span>@endif
-                        </span>
-                        <span class="hidden size-12 items-center justify-center rounded-full bg-brand-soft lg:flex"><x-dynamic-component :component="'site-'.$icon" class="size-[22px] text-gulf-deep" aria-hidden="true" /></span>
-                        <div class="flex flex-col gap-1 pb-5 pt-1 lg:gap-3.5 lg:p-0">
-                            <h3 class="text-label-m font-medium text-ink lg:text-h4 lg:font-semibold"><span class="sr-only">Step {{ $i + 1 }}: </span>{{ $title }}</h3>
-                            <p class="text-body-s text-ink-secondary">{{ $text }}</p>
-                        </div>
-                    </li>
-                @endforeach
-            </ol>
-        </div>
-    </section>
-
-    {{-- 05 Good to know --}}
-    <section class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-12 lg:gap-8 lg:px-20 lg:pt-28" aria-labelledby="good-title">
-        <h2 id="good-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[32px] lg:leading-[38px]" x-reveal>Good to know</h2>
-        <ul class="grid gap-3 lg:grid-cols-3 lg:gap-6">
-            <li class="flex flex-col gap-3 rounded-[24px] bg-subtle p-5 lg:p-6" x-reveal style="--i:0">
-                <span class="flex size-11 items-center justify-center rounded-full bg-surface"><x-site-clock class="size-5 text-gulf-deep" aria-hidden="true" /></span>
-                <h3 class="text-h4 font-semibold text-ink">Book ahead</h3>
-                <p class="text-body-s text-ink-secondary">
-                    @if ($notice !== null)Book a delivery at least {{ $notice }} hours before pickup. Pickups at our office can be sooner.@else Call or text us to plan a delivery. Pickups at our office can be sooner.@endif
-                </p>
-            </li>
-            <li class="flex flex-col gap-3 rounded-[24px] bg-subtle p-5 lg:p-6" x-reveal style="--i:1">
-                <span class="flex size-11 items-center justify-center rounded-full bg-surface"><x-site-delivery class="size-5 text-gulf-deep" aria-hidden="true" /></span>
-                <h3 class="text-h4 font-semibold text-ink">Return somewhere else</h3>
-                <p class="text-body-s text-ink-secondary">Return to any place we offer. At our office it is free; elsewhere delivery and collection are each a fee, shown as separate lines before you pay.</p>
-            </li>
-            <li class="flex flex-col gap-3 rounded-[24px] bg-subtle p-5 lg:p-6" x-reveal style="--i:2">
-                <span class="flex size-11 items-center justify-center rounded-full bg-surface"><x-site-phone class="size-5 text-gulf-deep" aria-hidden="true" /></span>
-                <h3 class="text-h4 font-semibold text-ink">Another spot?</h3>
-                <p class="text-body-s text-ink-secondary">
-                    @if ($business->phone())Call or text us at <a href="tel:{{ $business->phoneE164() }}" class="font-medium text-ink underline-offset-4 hover:underline">{{ $business->phone() }}</a> and we will check it for you.@else Contact us and we will check it for you.@endif
-                </p>
-            </li>
-        </ul>
+        <ol class="grid gap-4 lg:grid-cols-3 lg:gap-5">
+            @foreach ($steps as $i => [$icon, $title, $text])
+                <li data-step class="flex gap-4 rounded-[24px] border border-border bg-surface p-5 lg:flex-col lg:gap-3.5 lg:rounded-[28px] lg:p-8" x-reveal style="--i: {{ $i }}">
+                    <div class="flex shrink-0 items-center justify-between">
+                        <span class="flex size-12 items-center justify-center rounded-[16px] bg-brand-soft text-gulf-deep lg:size-14 lg:rounded-[18px]"><x-dynamic-component :component="'site-'.$icon" class="size-6" aria-hidden="true" /></span>
+                        <span class="hidden text-[48px] font-semibold leading-none tracking-[-0.03em] text-border lg:block" aria-hidden="true">0{{ $i + 1 }}</span>
+                    </div>
+                    <div class="flex flex-col gap-1 lg:gap-3.5">
+                        <h3 class="text-label-m font-semibold text-ink lg:text-h4"><span class="sr-only">Step {{ $i + 1 }}: </span>{{ $title }}</h3>
+                        <p class="text-body-s text-ink-secondary lg:text-body-m">{{ $text }}</p>
+                    </div>
+                </li>
+            @endforeach
+        </ol>
     </section>
 
     {{-- 06 Delivery questions --}}
-    <section class="mx-auto flex max-w-[1440px] flex-col gap-5 px-5 pb-16 pt-12 lg:flex-row lg:gap-16 lg:px-20 lg:pb-28 lg:pt-28" aria-labelledby="dq-title">
+    <section class="mx-auto flex max-w-[1440px] flex-col gap-5 px-5 pb-16 pt-16 lg:flex-row lg:gap-16 lg:px-20 lg:pb-24 lg:pt-24" aria-labelledby="dq-title">
         <div class="flex shrink-0 flex-col gap-4 lg:w-[360px]" x-reveal>
             <p class="hidden text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep lg:block">Questions</p>
             <h2 id="dq-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[46px]">Delivery questions</h2>
             <a href="{{ route('faq') }}" class="group hidden w-fit items-center gap-1.5 text-label-m font-medium text-gulf-deep lg:flex">All questions <x-site-arrow-right class="size-4 transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden="true" /></a>
         </div>
-        <x-site::faq-list :faqs="$faqs" prefix="delivery" :open="'delivery-'.\Illuminate\Support\Str::slug($faqs[0]->question)" class="flex-1" x-reveal />
+        @if ($faqs !== [])
+            <x-site::faq-list :faqs="$faqs" prefix="delivery" class="flex-1" x-reveal />
+        @endif
         <a href="{{ route('faq') }}" class="drc-press flex h-12 items-center justify-center rounded-full border-[1.5px] border-border-strong text-button-m font-semibold text-ink lg:hidden">All questions</a>
     </section>
 

@@ -22,6 +22,12 @@
                     <x-status-badge :tone="$car->status->tone()" :label="$car->status->label()" />
                 </div>
                 <p class="text-admin-body text-ink-secondary">{{ $car->factsLine() }}</p>
+                @if ($car->status === \App\Domain\Fleet\VehicleStatus::Cleaning)
+                    <div class="flex flex-wrap items-center gap-3 rounded-[14px] bg-warning-bg px-4 py-3">
+                        <p class="flex-1 text-admin-body text-ink">Cleaned and checked? Put it back in the fleet.</p>
+                        <x-filament::button size="lg" icon="heroicon-o-check-circle" wire:click="markReady" wire:loading.attr="disabled">Mark ready</x-filament::button>
+                    </div>
+                @endif
                 @if ($this->canManage())
                     <div class="flex flex-wrap items-center gap-2">
                         {{ $this->blockDatesAction }}
@@ -83,13 +89,14 @@
                     </div>
                     @break
                 @case('inspections')
-                    <x-drc.empty>No inspections for this car yet.</x-drc.empty>
+                    @include('filament.fleet.partials.vehicle-inspections', ['inspections' => \App\Models\Inspection::query()->with(['reservation', 'staff'])->where('vehicle_id', $car->id)->latest('completed_at')->latest('id')->get()])
                     @break
                 @case('damage')
-                    <x-drc.empty>No damage recorded for this car.</x-drc.empty>
+                    @include('filament.fleet.partials.vehicle-damage', ['damages' => \App\Models\InspectionDamage::query()->with('inspection.reservation')->whereNull('carried_from_id')
+                        ->whereHas('inspection', fn ($q) => $q->where('vehicle_id', $car->id))->latest('id')->get()])
                     @break
                 @default
-                    <x-drc.empty>No bookings for this car yet.</x-drc.empty>
+                    @include('filament.fleet.partials.vehicle-bookings', ['bookings' => $car->reservations()->with('customer')->whereNot('status', \App\Domain\Reservations\ReservationStatus::Cancelled)->latest('pickup_at')->get()])
             @endswitch
         </div>
     </div>

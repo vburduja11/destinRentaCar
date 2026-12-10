@@ -3,6 +3,8 @@
   The two layouts differ in order and shape, so each has its own tree built from the same data.
 --}}
 <x-site-layout>
+    {{-- The hero is the largest paint: fetch it first, AVIF where the browser takes it. --}}
+    <x-slot:head><link rel="preload" as="image" type="image/avif" imagesrcset="{{ asset('images/site/hero-mustang-768.avif') }} 768w, {{ asset('images/site/hero-mustang.avif') }} 1536w" imagesizes="100vw" fetchpriority="high"></x-slot:head>
     <main id="main">
         <div class="hidden lg:block">
             @include('site.home.desktop-hero')
@@ -29,7 +31,7 @@
             @include('site.home.mobile.more')
         </div>
     </main>
-    <x-site::footer :business="$business" class="hidden lg:block" />
+    <x-site::footer :business="$business" :phone-legal="false" />
     <x-site::contact-launcher :business="$business" class="max-lg:hidden" />
     @include('site.home.mobile.nav')
     @include('site.home.mobile.sheets')

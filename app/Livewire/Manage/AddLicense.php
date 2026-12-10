@@ -3,6 +3,7 @@
 namespace App\Livewire\Manage;
 
 use App\Domain\Drivers\MainDriverIntake;
+use App\Livewire\Concerns\ClearsPhotoErrors;
 use App\Livewire\Manage\Concerns\LoadsBooking;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
@@ -16,7 +17,7 @@ use Livewire\WithFileUploads;
 #[Title('Send your license')]
 class AddLicense extends Component
 {
-    use LoadsBooking, WithFileUploads;
+    use ClearsPhotoErrors, LoadsBooking, WithFileUploads;
 
     /** @var array<string, string> */
     public array $driver = MainDriverIntake::EMPTY;

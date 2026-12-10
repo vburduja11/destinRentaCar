@@ -29,6 +29,8 @@ it('sends staff without an authenticator to set one up once it is required', fun
     $resetEnv();
     try {
         $this->refreshApplication();
+        // The new app has a new database connection: wrap it in a transaction too, or this test's rows stay behind.
+        $this->beginDatabaseTransaction();
         $this->seed(RoleSeeder::class);
         $this->actingAs(manager());
 

@@ -135,16 +135,35 @@
 .drc-odo-digit > span { display: block; transition: transform 600ms var(--ease-tide-out); }
 .drc-odo-digit > span > b { display: block; height: 1lh; font-weight: inherit; }
 
-/* Beach gear comes alive (extras step): canopy opens, chair unfolds, cooler lid pops, ice jumps. */
-.drc-canopy { transform-box: fill-box; transform-origin: 50% 100%; transform: scaleX(0.15); transition: transform 350ms var(--ease-pop); }
-.drc-chair-back { transform-box: fill-box; transform-origin: 50% 100%; transform: rotate(60deg); transition: transform 350ms var(--ease-pop); }
-.drc-lid { transform-box: fill-box; transform-origin: 0 100%; transition: transform 300ms var(--ease-pop); }
-.drc-ice { opacity: 0; transition: transform 450ms var(--ease-pop), opacity 200ms; }
-[aria-pressed='true'] .drc-canopy, .is-selected .drc-canopy { transform: scaleX(1); }
-[aria-pressed='true'] .drc-chair-back, .is-selected .drc-chair-back { transform: rotate(0); }
-[aria-pressed='true'] .drc-lid, .is-selected .drc-lid { transform: rotate(-28deg); }
-[aria-pressed='true'] .drc-ice, .is-selected .drc-ice { opacity: 1; transform: translateY(-14px); }
-[aria-pressed='true'] .drc-ice-2, .is-selected .drc-ice-2 { transform: translate(8px, -20px); }
+/* Beach gear comes alive (extras step). Icons are complete at rest and play once when chosen:
+   the tile pops, the umbrella opens, the chair back unfolds, the cooler lid lifts with ice, the child seat rocks. */
+.drc-canopy, .drc-umbrella, .drc-chair-back, .drc-lid, .drc-seat { transform-box: fill-box; }
+.drc-canopy { transform-origin: 50% 0%; opacity: 0; transform: scaleX(0.12) scaleY(0.8); transition: opacity 120ms, transform 300ms var(--ease-pop); }
+.drc-umb-closed { transform-box: fill-box; transform-origin: 50% 0%; transition: opacity 150ms, transform 250ms var(--ease-standard); }
+.is-selected .drc-umb-closed { opacity: 0; transform: scaleX(2.5); }
+.drc-umbrella { transform-origin: 50% 100%; }
+.drc-chair-back { transform-origin: 0% 100%; }
+.drc-lid { transform-origin: 0% 100%; }
+.drc-seat { transform-origin: 50% 100%; }
+.drc-ice, .drc-spark { opacity: 0; transform-box: fill-box; transform-origin: center; }
+.is-selected .drc-gear, [aria-pressed='true'] .drc-gear { animation: drc-gear-pop 480ms var(--ease-pop) both; }
+.is-selected .drc-canopy { opacity: 1; transform: none; animation: drc-canopy-open 560ms var(--ease-pop) both; }
+.is-selected .drc-umbrella { animation: drc-sway 900ms var(--ease-standard) 160ms both; }
+.is-selected .drc-chair-back { animation: drc-chair-unfold 560ms var(--ease-pop) both; }
+.is-selected .drc-lid { animation: drc-lid-lift 900ms var(--ease-standard) both; }
+.is-selected .drc-ice { animation: drc-ice-pop 900ms var(--ease-standard) 120ms both; }
+.is-selected .drc-ice-2 { animation-name: drc-ice-pop-2; animation-delay: 200ms; }
+.is-selected .drc-seat { animation: drc-seat-rock 700ms var(--ease-standard) both; }
+.is-selected .drc-spark { animation: drc-spark 700ms var(--ease-pop) 250ms both; }
+@keyframes drc-gear-pop { 0% { transform: scale(1); } 45% { transform: scale(1.14); } 100% { transform: scale(1); } }
+@keyframes drc-canopy-open { 0% { opacity: 0; transform: scaleX(0.12) scaleY(0.8); } 20% { opacity: 1; } 60% { transform: scaleX(1.08) scaleY(1.05); } 100% { transform: none; } }
+@keyframes drc-sway { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-7deg); } 65% { transform: rotate(4deg); } }
+@keyframes drc-chair-unfold { 0% { transform: rotate(55deg); } 65% { transform: rotate(-6deg); } 100% { transform: rotate(0); } }
+@keyframes drc-lid-lift { 0% { transform: rotate(0); } 35%, 60% { transform: rotate(-32deg); } 100% { transform: rotate(0); } }
+@keyframes drc-ice-pop { 0% { opacity: 0; transform: translateY(2px); } 30% { opacity: 1; } 60% { opacity: 1; transform: translate(-2px, -11px) rotate(-20deg); } 100% { opacity: 0; transform: translate(-3px, -6px) rotate(-30deg); } }
+@keyframes drc-ice-pop-2 { 0% { opacity: 0; transform: translateY(2px); } 30% { opacity: 1; } 60% { opacity: 1; transform: translate(4px, -14px) rotate(25deg); } 100% { opacity: 0; transform: translate(6px, -8px) rotate(40deg); } }
+@keyframes drc-seat-rock { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-8deg); } 55% { transform: rotate(6deg); } 80% { transform: rotate(-2deg); } }
+@keyframes drc-spark { 0% { opacity: 0; transform: scale(0.3) rotate(0); } 50% { opacity: 1; transform: scale(1.2) rotate(45deg); } 100% { opacity: 0; transform: scale(1) rotate(90deg); } }
 
 /* License scan: Gulf light sweeps 3 times while converting to WebP, then the chip pops. */
 .drc-scan-beam { opacity: 0; }
@@ -207,6 +226,90 @@
 /* FAQ page: search box glows while typing, topic pill slides. */
 .drc-topic { transition: background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), box-shadow 180ms var(--ease-standard); }
 
+/* Signature moments added Dec 10 (Figma check): booked celebration, drawn check, beach-time countdown. */
+.drc-confetti { opacity: 0; animation: drc-burst 3000ms linear both; }
+@keyframes drc-burst {
+    0% { opacity: 1; transform: translate(0, 0) scale(0.4) rotate(0); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+    20% { opacity: 1; transform: translate(var(--bx), var(--by)) scale(1) rotate(calc(var(--r) * 0.2)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+    85% { opacity: 1; }
+    100% { opacity: 0; transform: translate(calc(var(--bx) + var(--dx)), 100vh) scale(1) rotate(var(--r)); }
+}
+.drc-booked-car { animation: drc-cross 2400ms var(--ease-in-out) 200ms both; }
+.drc-booked-car .drc-wheel { animation: drc-spin 500ms linear 5; }
+.drc-check-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: drc-draw 600ms var(--ease-tide-out) 250ms forwards; }
+.drc-beach-sun { transform-box: fill-box; transform-origin: center; animation: drc-sun-rise 1600ms var(--ease-tide-out) both; }
+@keyframes drc-sun-rise { from { transform: translateY(18px); opacity: 0.3; } to { transform: none; opacity: 1; } }
+.drc-beach-wave-a { animation: drc-wave 6s linear infinite; }
+.drc-beach-wave-b { animation: drc-wave 9s linear infinite; }
+
+/* Error pages (Figma "Website — Error pages"): one car scene per status, one tap action each. Loops are
+   ambient decoration; under reduced motion the global rule lands every animation on its last frame. */
+@keyframes drc-err-away { to { transform: translateX(420px); } }
+@keyframes drc-err-flash { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+@keyframes drc-err-dip { 0% { transform: translateX(-14px); } 60% { transform: rotate(1.5deg); } 100% { transform: none; } }
+@keyframes drc-err-honk { 0% { opacity: 0; transform: scale(0.6); } 50% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes drc-err-inch { from { transform: none; } to { transform: translateX(4px); } }
+@keyframes drc-err-go { to { transform: translateX(640px); } }
+@keyframes drc-err-rise { 0% { transform: translateY(0) scale(0.6); opacity: 0.9; } 100% { transform: translateY(-44px) scale(1.5); opacity: 0; } }
+@keyframes drc-err-lift { from { transform: none; } to { transform: translateY(-18px); } }
+@keyframes drc-err-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes drc-err-needle { 0% { transform: rotate(-60deg); } 80% { transform: rotate(52deg); } 100% { transform: rotate(42deg); } }
+@keyframes drc-err-needle-back { from { transform: rotate(42deg); } to { transform: rotate(-50deg); } }
+@keyframes drc-err-drop { to { transform: translateY(40px); opacity: 0; } }
+@keyframes drc-err-coin { 0% { transform: translateY(-24px); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(46px); opacity: 0; } }
+
+.drc-err-scene svg { display: block; width: 100%; height: auto; }
+.drc-err-scene .drc-wheel, .drc-err-scene [class*='drc-err-'] { transform-box: fill-box; }
+.drc-err-sun { transform-origin: center; animation: drc-glow 6s var(--ease-in-out) infinite; }
+.drc-err-scene .drc-err-sea { transform-box: view-box; animation: drc-wave 7s linear infinite; }
+/* 404 */
+.drc-err-stuck { transform-origin: 50% 90%; animation: drc-wobble 500ms linear infinite; }
+.drc-err-spin { animation: drc-spin 300ms linear infinite; }
+.drc-err-puff { transform-origin: center; animation: drc-puff 900ms ease-out infinite; }
+.is-pushing .drc-err-stuck { animation-duration: 240ms; }
+.is-free .drc-err-car { animation: drc-err-away 900ms var(--ease-tide-out) both; }
+.is-back .drc-err-car { animation: drc-roll-in 1400ms var(--ease-tide-out) both; }
+.is-free .drc-err-stuck, .is-back .drc-err-stuck { animation: none; }
+.is-back .drc-err-spin { animation-iteration-count: 3; }
+.is-free .drc-err-puff, .is-back .drc-err-puff { animation: none; opacity: 0; }
+.drc-err-mound { transition: opacity 400ms var(--ease-standard), transform 400ms var(--ease-standard); transform-origin: 50% 100%; }
+.is-free .drc-err-mound, .is-back .drc-err-mound { opacity: 0; transform: scaleY(0.3); }
+/* 403 */
+.drc-err-stop { transform-origin: 90% 100%; animation: drc-err-dip 400ms var(--ease-pop) both; }
+.drc-err-lamp-a { animation: drc-err-flash 1s steps(1) infinite; }
+.drc-err-lamp-b { animation: drc-err-flash 1s steps(1) 500ms infinite; }
+.drc-err-honk { opacity: 0; transform-origin: 0 50%; }
+.is-honking .drc-err-honk { animation: drc-err-honk 250ms var(--ease-pop) 3; }
+/* 419 */
+.drc-err-scene .drc-err-needle { transform-box: view-box; transform-origin: 0 0; animation: drc-err-needle 1300ms var(--ease-tide-out) both; }
+.drc-err-flag { transform-origin: 0 100%; animation: drc-pop-soft 250ms var(--ease-pop) 1300ms both; }
+.drc-err-coin { opacity: 0; }
+.is-paid .drc-err-coin { animation: drc-err-coin 500ms ease-in both; }
+.drc-err-scene.is-paid .drc-err-needle { animation: drc-err-needle-back 900ms var(--ease-tide-out) 400ms both; }
+.is-paid .drc-err-flag { animation: drc-err-drop 400ms var(--ease-standard) 400ms both; }
+/* 429 */
+.drc-err-brake { animation: drc-err-flash 1.2s steps(1) infinite; }
+.drc-err-jam { animation: drc-err-inch 2s var(--ease-in-out) infinite alternate; }
+.drc-err-red { animation: drc-glow 1.6s var(--ease-in-out) infinite; }
+.is-green .drc-err-red { fill: #3a4a4d; animation: none; }
+.is-green .drc-err-green { fill: #00d1a8; transform-origin: center; animation: drc-pop 250ms var(--ease-pop) both; }
+.is-green .drc-err-jam { animation: drc-err-go 1200ms var(--ease-tide-out) both; }
+.is-green .drc-err-brake { animation: none; opacity: 0.3; }
+/* 500 */
+.drc-err-steam circle { transform-box: fill-box; transform-origin: center; animation: drc-err-rise 1.6s ease-out infinite; }
+.drc-err-blink { animation: drc-err-flash 1s steps(1) infinite; }
+.drc-err-hood { transform-origin: 0 100%; transition: transform 400ms var(--ease-tide-out); }
+.drc-err-wrench { transform-origin: 20% 50%; }
+.is-fixing .drc-err-wrench { animation: drc-spin 600ms var(--ease-in-out) 3; }
+.is-fixed .drc-err-hood { transform: rotate(43deg); }
+.is-fixing .drc-err-steam, .is-fixed .drc-err-steam { opacity: 0; transition: opacity 400ms var(--ease-standard) 1s; }
+.is-fixed .drc-err-blink { animation: none; opacity: 0.4; }
+/* 503 */
+.drc-err-lift { animation: drc-err-lift 3s var(--ease-in-out) infinite alternate; }
+.is-raised .drc-err-lift { animation: none; transform: translateY(-30px); transition: transform 600ms var(--ease-tide-out); }
+.drc-err-gear { transform-origin: center; animation: drc-spin 4s linear infinite; }
+.drc-err-sway { transform-origin: 50% 0; animation: drc-err-sway 3s var(--ease-in-out) infinite alternate; }
+
 @media (prefers-reduced-motion: reduce) {
     .drc-reveal { opacity: 1; transform: none; }
     .drc-road, .drc-road-car, .drc-step-disc { transform: none; opacity: 1; }
@@ -215,6 +318,7 @@
     .drc-glow { animation: none; opacity: 1; }
     .drc-hide-nav.is-hidden { transform: none; }
     .drc-map-route, .is-in .drc-map-route { animation: none; stroke-dashoffset: 0; }
+    .drc-gear, .drc-canopy, .drc-umb-closed, .drc-umbrella, .drc-chair-back, .drc-lid, .drc-ice, .drc-seat, .drc-spark { animation: none !important; }
     .drc-map-pin, .is-in .drc-map-pin { animation: none; opacity: 1; }
     .drc-map-car.is-arrived .drc-map-car-ping { animation: none; }
     .drc-map-halo, .drc-swell { animation: none; }
@@ -222,4 +326,13 @@
     .drc-trip-fill, .drc-trip-car { transition: none; }
     .drc-orbit { animation: none; }
     .drc-point, .is-in .drc-point { animation: none; opacity: 1; }
+    .drc-confetti, .drc-booked-car { display: none; }
+    .drc-beach-wave-a, .drc-beach-wave-b, .drc-wave-a, .drc-wave-b { animation: none; }
+    /* Error scenes: still pictures; actions jump to their end state. */
+    .drc-err-scene * { animation: none !important; transition: none !important; }
+    .drc-err-scene .drc-err-needle { transform: rotate(42deg); }
+    .drc-err-scene.is-paid .drc-err-needle { transform: rotate(-50deg); }
+    .is-paid .drc-err-flag { opacity: 0; }
+    .is-free .drc-err-car { transform: none; }
+    .is-green .drc-err-jam { transform: translateX(640px); }
 }

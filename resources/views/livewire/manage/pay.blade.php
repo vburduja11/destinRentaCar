@@ -15,7 +15,7 @@
                 <x-site::button :href="route('manage.dashboard', $r->number)" class="w-fit">Back to my booking</x-site::button>
             </section>
         @else
-            <div x-data="stripePayment" data-stripe-key="{{ $stripeKey }}" data-client-secret="{{ $clientSecret }}" data-return-url="{{ route('manage.pay', $r->number) }}"
+            <div x-data="stripePayment" data-apple-pay="{{ app(\App\Domain\Payments\PaymentMethods::class)->wallets()['applePay'] }}" data-google-pay="{{ app(\App\Domain\Payments\PaymentMethods::class)->wallets()['googlePay'] }}" data-stripe-key="{{ $stripeKey }}" data-client-secret="{{ $clientSecret }}" data-return-url="{{ route('manage.pay', $r->number) }}"
                  data-font="{{ Vite::asset('resources/fonts/geist/Geist-Variable.woff2') }}" data-name="{{ $r->customer?->name }}" class="flex flex-col gap-5">
                 <section class="flex flex-col gap-4 rounded-[28px] bg-surface p-5 shadow-sm lg:p-6" aria-labelledby="pay-method">
                     <div class="flex items-center justify-between gap-3">
@@ -34,6 +34,7 @@
                         <p class="rounded-2xl bg-warning-bg px-4 py-3 text-body-s text-ink" role="alert">Online payment is not switched on yet. Please call us to pay.</p>
                     @endunless
                     <p class="text-caption text-ink-secondary">Card details go straight to Stripe and never touch our server.</p>
+                    @if ($accepted = app(\App\Domain\Payments\PaymentMethods::class)->accepted())<p class="text-caption text-ink-secondary">We accept {{ lcfirst($accepted) }}.</p>@endif
                 </section>
                 <div x-show="error" x-cloak class="drc-error flex gap-3 rounded-2xl bg-error-bg px-4 py-3.5" role="alert">
                     <x-site-info class="mt-0.5 size-5 shrink-0 text-error" aria-hidden="true" />
@@ -47,7 +48,7 @@
                 @enderror
                 <x-site::button type="button" size="lg" class="w-full" data-pay @click="submit()" ::disabled="busy" ::aria-busy="busy" icon="">
                     <span x-show="!busy" class="flex items-center gap-2.5">Pay {{ $amount }} now<x-site-arrow-right class="size-5" aria-hidden="true" /></span>
-                    <span x-show="busy" x-cloak class="flex items-center gap-2.5"><span class="size-5 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none" aria-hidden="true"></span>Working…</span>
+                    <x-site::wave-loader x-show="busy" x-cloak :status="false" label="Paying…" />
                 </x-site::button>
             </div>
         @endif

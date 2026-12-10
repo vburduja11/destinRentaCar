@@ -2,6 +2,7 @@
 
 namespace App\Jobs;
 
+use App\Domain\Deposits\DepositCards;
 use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\Refunds;
 use App\Domain\Emails\BookingNotifier;
@@ -51,6 +52,8 @@ class ProcessStripeEvent implements ShouldQueue
             $event->type === 'payment_intent.payment_failed' => $recorder->failed($gateway->retrievePaymentIntent($id)),
             in_array($event->type, ['refund.created', 'refund.updated', 'refund.failed'], true) => $refunds->refresh($id),
             $event->type === 'charge.dispute.created' => $this->dispute($event),
+            // A card saved for the deposit hold in Manage My Booking (QA BUG-06).
+            $event->type === 'setup_intent.succeeded' => app(DepositCards::class)->refreshIntent($id),
             default => null,
         };
 

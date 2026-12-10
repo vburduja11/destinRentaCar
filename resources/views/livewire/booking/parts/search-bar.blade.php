@@ -30,15 +30,21 @@
         </label>
     </div>
     @if ($pickupPlace === 'custom' || $returnPlace === 'custom')
-        <label class="flex items-center gap-3 rounded-full bg-surface px-4 py-2.5 shadow-sm">
-            <span class="text-label-s font-medium text-ink-secondary">ZIP code of your spot</span>
-            <input type="text" inputmode="numeric" maxlength="5" wire:model.live.debounce.500ms="zip" autocomplete="postal-code" class="w-24 rounded-lg bg-subtle px-3 py-1.5 text-label-m font-medium text-ink" placeholder="32550">
-        </label>
+        <div class="grid gap-2 sm:grid-cols-[auto_1fr]">
+            <label class="flex items-center gap-3 rounded-full bg-surface px-4 py-2.5 shadow-sm {{ isset($tripErrors['zip']) ? 'ring-[1.5px] ring-error' : '' }}">
+                <span class="text-label-s font-medium text-ink-secondary">ZIP code of your spot</span>
+                <input type="text" inputmode="numeric" maxlength="5" wire:model.live.debounce.500ms="zip" autocomplete="postal-code" class="w-24 rounded-lg bg-subtle px-3 py-1.5 text-label-m font-medium text-ink" placeholder="32550" @if (isset($tripErrors['zip'])) aria-invalid="true" aria-describedby="err-zip" @endif>
+            </label>
+            <label class="flex min-w-0 items-center gap-3 rounded-full bg-surface px-4 py-2.5 shadow-sm {{ isset($tripErrors['spot']) ? 'ring-[1.5px] ring-error' : '' }}">
+                <span class="shrink-0 text-label-s font-medium text-ink-secondary">Street address or hotel</span>
+                <input type="text" maxlength="200" wire:model.live.debounce.500ms="spot" autocomplete="street-address" class="min-w-0 flex-1 rounded-lg bg-subtle px-3 py-1.5 text-label-m font-medium text-ink" placeholder="Hotel name or street" @if (isset($tripErrors['spot'])) aria-invalid="true" aria-describedby="err-spot" @endif>
+            </label>
+        </div>
     @endif
     <button type="button" @click="elsewhere = ! elsewhere; if (! elsewhere) $wire.set('returnPlace', $wire.pickupPlace)" :aria-pressed="elsewhere" class="flex w-fit items-center gap-1.5 rounded-md pl-1 text-label-s font-medium text-gulf-deep">
         <x-site-plus class="size-4 transition-transform duration-quick" ::class="elsewhere && 'rotate-45'" aria-hidden="true" /><span x-text="elsewhere ? 'Return to the same place' : 'Return somewhere else'">Return somewhere else</span>
     </button>
     @foreach ($tripErrors as $key => $messages)
-        <p id="err-{{ $key }}" class="drc-error flex gap-2 text-label-s font-medium text-error" role="alert"><x-site-info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />{{ $messages[0] }}</p>
+        <p id="err-{{ $key }}" class="drc-error flex gap-2 text-label-s font-medium text-error" role="alert"><x-site-info class="mt-0.5 size-4 shrink-0" aria-hidden="true" /><span>{{ $messages[0] }}@if ($key === 'zip' && str_starts_with($messages[0], 'Call for a quote') && $business->phone()) <a href="tel:{{ $business->phoneE164() }}" class="underline underline-offset-4">Call {{ $business->phone() }}</a>@endif</span></p>
     @endforeach
 </div>

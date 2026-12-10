@@ -11,14 +11,34 @@
     $cardLabel = $payment?->card()?->label();
     $card = 'flex flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-sm';
     $icon = 'flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-gulf-deep';
+    mt_srand(7); // the same confetti every time
 @endphp
 <x-site-layout :title="'Booking '.$reservation->number.' confirmed · '.$business->name()">
 <div class="min-h-dvh bg-bg">
     @include('site.booking.parts.stepper', ['current' => 8, 'signed' => $agreement?->isSigned() ?? false])
 
-    <main id="main" class="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 pb-20 pt-6 lg:pt-10">
-        <section class="drc-step-in flex flex-col items-center gap-4 rounded-[28px] bg-surface px-6 py-10 text-center shadow-md" aria-labelledby="done-title">
-            <span class="drc-check-pop flex size-[72px] items-center justify-center rounded-full bg-gulf text-ink"><x-site-check class="size-9" aria-hidden="true" /></span>
+    {{-- Analytics (SEO part 6): the purchase and its value; GA4 drops repeats of the same transaction_id. --}}
+    <main id="main" class="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 pb-20 pt-6 lg:pt-10" data-track-view="purchase" data-track-transaction-id="{{ $reservation->number }}" data-track-value="{{ ($payment?->amount_cents ?? $reservation->total_cents ?? 0) / 100 }}" data-track-currency="USD">
+        <section class="drc-step-in relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-[28px] bg-surface px-6 py-10 text-center shadow-md" aria-labelledby="done-title">
+            {{-- Booked celebration (D7 signature moment): sand, sea and sun confetti; the car drives across behind the title. Decorative. --}}
+            <div data-moment="booked" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+                <div class="drc-booked-car absolute left-0 top-[132px] w-32 opacity-25"><x-site::car-drawing class="w-full" /></div>
+            </div>
+            {{-- Confetti bursts from the check, then falls over the whole page (fixed layer, gone after ~3.5 s). --}}
+            <div class="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
+                @foreach (range(1, 70) as $i)
+                    @php
+                        $angle = deg2rad(mt_rand(200, 340));
+                        $power = mt_rand(140, 420);
+                        $color = ['#00D1A8', '#007A66', '#F2B33D', '#FF7A59', '#4FB3E8', '#F4E4C1'][$i % 6];
+                        $shape = $i % 3 === 0 ? 'size-2.5 rounded-full' : ($i % 3 === 1 ? 'h-3.5 w-2 rounded-[2px]' : 'h-2 w-4 rounded-[2px]');
+                    @endphp
+                    <span class="drc-confetti absolute left-1/2 top-[170px] block {{ $shape }}" style="--bx: {{ (int) round(cos($angle) * $power * 1.6) }}px; --by: {{ (int) round(sin($angle) * $power) }}px; --dx: {{ mt_rand(-120, 120) }}px; --r: {{ mt_rand(-720, 720) }}deg; animation-duration: {{ mt_rand(2600, 3600) }}ms; animation-delay: {{ mt_rand(0, 250) }}ms; background: {{ $color }}"></span>
+                @endforeach
+            </div>
+            <span class="drc-check-pop flex size-[72px] items-center justify-center rounded-full bg-gulf text-ink">
+                <svg viewBox="0 0 24 24" class="size-9" fill="none" aria-hidden="true" focusable="false"><path class="drc-check-draw" d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
+            </span>
             <h1 id="done-title" class="text-[32px] font-semibold leading-9 tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[48px]">See you on the Emerald Coast</h1>
             <div class="flex flex-wrap items-center justify-center gap-2.5">
                 <p class="text-body-m font-medium text-ink-secondary">Booking <span class="text-ink">{{ $reservation->number }}</span></p>

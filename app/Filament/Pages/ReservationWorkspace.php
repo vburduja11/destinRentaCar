@@ -4,6 +4,8 @@ namespace App\Filament\Pages;
 
 use App\Domain\Agreements\AgreementStatus;
 use App\Domain\Delivery\AirportHandoffs;
+use App\Domain\Deposits\DepositCards;
+use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\DepositStatus;
 use App\Domain\Documents\DocumentKind;
 use App\Domain\Documents\Documents;
@@ -13,17 +15,22 @@ use App\Domain\Emails\EmailKind;
 use App\Domain\Emails\Emails;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
+use App\Domain\Inspections\PickupReadiness;
 use App\Domain\Manage\BookingChanges;
 use App\Domain\Manage\Cancellation;
 use App\Domain\Manage\CancelQuote;
 use App\Domain\Manage\ChangeStatus;
 use App\Domain\Manage\PayLinks;
+use App\Domain\Manage\RejectedDriverRefund;
 use App\Domain\Payments\BalancePayments;
+use App\Domain\Payments\CashPayments;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Reservations\BookingStatus;
 use App\Domain\Reservations\ReservationStatus;
+use App\Domain\Reservations\StaffEdits;
+use App\Enums\StaffRole;
 use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Models\AirportHandoff;
 use App\Models\BookingChange;
@@ -78,6 +85,9 @@ class ReservationWorkspace extends Page
     public string $cancelReason = '';
 
     public string $declineReason = '';
+
+    /** Owner only: why the pickup goes ahead with something missing (kept in the activity log). */
+    public string $overrideReason = '';
 
     public static function canAccess(): bool
     {
@@ -155,6 +165,48 @@ class ReservationWorkspace extends Page
         return $r->status === ReservationStatus::Confirmed && $this->owed() === 0;
     }
 
+    /** @return array<string, string> what still stops the car leaving (empty once ready or past pickup) */
+    public function pickupMissing(): array
+    {
+        $r = $this->booking();
+        if (! in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::PendingPayment], true)) {
+            return [];
+        }
+
+        return app(PickupReadiness::class)->steps($r);
+    }
+
+    /** "Place deposit hold" from the not-ready list: the same hold as Payments & Deposits › Place deposit. */
+    public function placeDeposit(Deposits $deposits): void
+    {
+        abort_unless($this->user()->can('payments.view'), 403);
+        $r = $this->booking();
+        try {
+            $deposit = $deposits->place($r, $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title('Deposit not placed')->body((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        $card = $deposit->card();
+        match ($deposit->status) {
+            DepositStatus::Held => Notification::make()->success()->title('Deposit on hold · #'.$r->number)->body(Money::format($deposit->amount_cents).($card ? ' on '.ucfirst($card->brand).' •• '.$card->last4 : '').'.')->send(),
+            DepositStatus::NeedsAction => Notification::make()->warning()->title('The bank wants the renter to confirm')->body('Open Payments & Deposits and press "Confirm on this iPad" with the renter.')->send(),
+            default => Notification::make()->danger()->title('The card was declined')->body('Ask for another card. Code: '.$deposit->failure_code)->send(),
+        };
+    }
+
+    public function canOverridePickup(): bool
+    {
+        return $this->user()->hasRole(StaffRole::Owner->value) && $this->pickupMissing() !== [];
+    }
+
+    public function startPickupAnyway(Inspections $inspections): void
+    {
+        abort_unless($this->canOverridePickup(), 403);
+        $this->startInspection($inspections, InspectionKind::Pickup, $this->overrideReason);
+    }
+
     public function canCancel(): bool
     {
         return in_array($this->booking()->status, [ReservationStatus::Confirmed, ReservationStatus::PendingPayment], true);
@@ -188,6 +240,20 @@ class ReservationWorkspace extends Page
             return;
         }
         Notification::make()->success()->title('Pay link sent to '.$this->booking()->customer?->email)->send();
+    }
+
+    /** QA BUG-06: email the renter a link to put the deposit hold on another card. */
+    public function sendDepositCardLink(DepositCards $cards): void
+    {
+        $this->authorizeEdit();
+        try {
+            $cards->sendLink($this->booking(), $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title('Deposit card link sent to '.$this->booking()->customer?->email)->send();
     }
 
     /** Documents tab: issue a PDF (first copy, or a new version; earlier versions are kept). */
@@ -346,6 +412,121 @@ class ReservationWorkspace extends Page
         return $rows;
     }
 
+    /** Edit group (QA BUG-08) */
+    public string $editPickup = '';
+
+    public string $editReturn = '';
+
+    public string $chargeLabel = '';
+
+    public string $chargeAmount = '';
+
+    public function changeDates(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $this->validate(['editPickup' => ['required', 'date'], 'editReturn' => ['required', 'date', 'after:editPickup']], [], ['editPickup' => 'pickup', 'editReturn' => 'return']);
+        $this->edit(fn () => $edits->changeDates($this->booking(), LocalTime::toUtc($this->editPickup), LocalTime::toUtc($this->editReturn), $this->user()), 'dates',
+            fn ($change) => 'Dates changed'.((int) $change->difference_cents === 0 ? '' : ((int) $change->difference_cents > 0 ? ' · charged ' : ' · refunded ').Money::format(abs((int) $change->difference_cents))));
+    }
+
+    public function extendTrip(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $this->validate(['editReturn' => ['required', 'date']], [], ['editReturn' => 'return']);
+        $this->edit(fn () => $edits->extend($this->booking(), LocalTime::toUtc($this->editReturn), $this->user()), 'dates',
+            fn ($change) => 'Trip extended · charged '.Money::format(max(0, (int) $change->difference_cents)));
+    }
+
+    public function addCharge(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $cents = preg_match('/^\s*\$?\s*(\d{1,6})(?:\.(\d{1,2}))?\s*$/', $this->chargeAmount, $m) === 1 ? (int) $m[1] * 100 + (int) str_pad($m[2] ?? '0', 2, '0') : 0;
+        $this->edit(fn () => $edits->addCharge($this->booking(), $this->chargeLabel, $cents, $this->user()), 'chargeAmount', function ($payment) {
+            $done = $payment->status === PaymentStatus::Succeeded;
+            $title = $done ? 'Charged '.Money::format((int) $payment->amount_cents).' · '.trim($this->chargeLabel) : 'The card was declined. The charge is owed: send a pay link.';
+            $this->reset('chargeLabel', 'chargeAmount');
+
+            return $title;
+        });
+    }
+
+    public function resendConfirmation(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $this->edit(fn () => $edits->resendConfirmation($this->booking(), $this->user()), 'email', fn () => 'Confirmation sent to '.$this->booking()->customer?->email);
+    }
+
+    public function markNoShow(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $this->edit(fn () => $edits->markNoShow($this->booking(), $this->user()), 'noShow', fn (int $refund) => 'Marked no-show · '.Money::format($refund).' refunded (rule 10)');
+    }
+
+    /**
+     * @param  \Closure(): mixed  $run
+     * @param  \Closure(mixed): string  $done  the success title
+     */
+    private function edit(\Closure $run, string $field, \Closure $done): void
+    {
+        try {
+            $result = $run();
+        } catch (ValidationException $e) {
+            $message = (string) collect($e->errors())->flatten()->first();
+            $this->addError(array_key_first($e->errors()) ?? $field, $message);
+            Notification::make()->warning()->title($message)->send();
+
+            return;
+        }
+        $this->resetErrorBag();
+        Notification::make()->success()->title($done($result))->send();
+    }
+
+    /** Rule 19: "Record cash" for the full amount owed, only while the Owner has turned cash on. */
+    public function recordCash(CashPayments $cash): void
+    {
+        $this->authorizeEdit();
+        try {
+            $payment = $cash->record($this->booking(), $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title('Cash recorded · '.Money::format((int) $payment->amount_cents))->send();
+    }
+
+    public function cashEnabled(): bool
+    {
+        return app(CashPayments::class)->enabled();
+    }
+
+    /** Rule 24: what "Refund · driver not approved" would send back, or null when it does not apply. */
+    public function rejectedDriverQuote(): ?CancelQuote
+    {
+        $refunds = app(RejectedDriverRefund::class);
+        if (! $refunds->applies($this->booking())) {
+            return null;
+        }
+        try {
+            return $refunds->quote($this->booking());
+        } catch (ValidationException) {
+            return null;
+        }
+    }
+
+    public function refundRejectedDriver(RejectedDriverRefund $refunds): void
+    {
+        $this->authorizeEdit();
+        try {
+            $quote = $refunds->apply($this->booking(), $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title('Booking cancelled · '.Money::format($quote->refundCents).' refunded')->send();
+    }
+
     /** "Pay on this iPad": Stripe's Payment Element in a dialog, for the full amount owed. */
     public function payHere(BalancePayments $balances): void
     {
@@ -486,12 +667,12 @@ class ReservationWorkspace extends Page
             ->latest('id')->limit(100)->get();
     }
 
-    private function startInspection(Inspections $inspections, InspectionKind $kind): void
+    private function startInspection(Inspections $inspections, InspectionKind $kind, ?string $overrideReason = null): void
     {
         $user = $this->user();
         abort_unless($user->can('inspections.view'), 403);
         try {
-            $inspection = $inspections->start($this->booking(), $kind, $user);
+            $inspection = $inspections->start($this->booking(), $kind, $user, $overrideReason);
         } catch (ValidationException $e) {
             Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
 
