@@ -13,7 +13,7 @@
         <p class="text-body-m text-ink-secondary">You pay the full rental total now. The security deposit is a separate hold {{ $airport ? 'before pickup' : 'at pickup' }}.</p>
     </div>
 
-    <div x-data="stripePayment" data-stripe-key="{{ $stripeKey }}" data-client-secret="{{ $clientSecret }}" data-return-url="{{ route('book.return') }}"
+    <div x-data="stripePayment" data-apple-pay="{{ app(\App\Domain\Payments\PaymentMethods::class)->wallets()['applePay'] }}" data-google-pay="{{ app(\App\Domain\Payments\PaymentMethods::class)->wallets()['googlePay'] }}" data-stripe-key="{{ $stripeKey }}" data-client-secret="{{ $clientSecret }}" data-return-url="{{ route('book.return') }}"
          data-font="{{ Vite::asset('resources/fonts/geist/Geist-Variable.woff2') }}" data-name="{{ $renter['name'] }}" data-email="{{ $renter['email'] }}" @stripe-submit.window="submit()" class="flex flex-col gap-5">
         <section class="{{ $card }}" aria-labelledby="pay-method">
             <div class="flex items-center justify-between gap-3">
@@ -34,6 +34,7 @@
                 <p class="rounded-2xl bg-warning-bg px-4 py-3 text-body-s text-ink" role="alert">Online payment is not switched on yet. Please call us to finish your booking.</p>
             @endunless
             <p class="text-caption text-ink-secondary">Card details go straight to Stripe and never touch our server.</p>
+            @if ($accepted = app(\App\Domain\Payments\PaymentMethods::class)->accepted())<p class="text-caption text-ink-secondary">We accept {{ lcfirst($accepted) }}.</p>@endif
         </section>
 
         {{-- 05b · Declined --}}

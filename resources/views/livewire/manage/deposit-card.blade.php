@@ -16,7 +16,7 @@
                 <x-site::button :href="route('manage.dashboard', $r->number)" class="w-fit">Back to my booking</x-site::button>
             </section>
         @else
-            <div x-data="stripePayment" data-mode="setup" data-stripe-key="{{ $stripeKey }}" data-client-secret="{{ $clientSecret }}" data-return-url="{{ route('manage.deposit-card', $r->number) }}"
+            <div x-data="stripePayment" data-apple-pay="{{ app(\App\Domain\Payments\PaymentMethods::class)->wallets()['applePay'] }}" data-google-pay="{{ app(\App\Domain\Payments\PaymentMethods::class)->wallets()['googlePay'] }}" data-mode="setup" data-stripe-key="{{ $stripeKey }}" data-client-secret="{{ $clientSecret }}" data-return-url="{{ route('manage.deposit-card', $r->number) }}"
                  data-font="{{ Vite::asset('resources/fonts/geist/Geist-Variable.woff2') }}" data-name="{{ $r->customer?->name }}" class="flex flex-col gap-5">
                 <section class="flex flex-col gap-4 rounded-[28px] bg-surface p-5 shadow-sm lg:p-6" aria-labelledby="deposit-method">
                     <div class="flex items-center justify-between gap-3">
@@ -35,6 +35,7 @@
                         <p class="rounded-2xl bg-warning-bg px-4 py-3 text-body-s text-ink" role="alert">Online card entry is not switched on yet. Please call us.</p>
                     @endunless
                     <p class="text-caption text-ink-secondary">Card details go straight to Stripe and never touch our server.</p>
+                    @if ($accepted = app(\App\Domain\Payments\PaymentMethods::class)->accepted())<p class="text-caption text-ink-secondary">We accept {{ lcfirst($accepted) }}.</p>@endif
                 </section>
                 <div x-show="error" x-cloak class="drc-error flex gap-3 rounded-2xl bg-error-bg px-4 py-3.5" role="alert">
                     <x-site-info class="mt-0.5 size-5 shrink-0 text-error" aria-hidden="true" />

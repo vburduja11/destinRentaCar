@@ -42,6 +42,22 @@ class DriverReview
             ->orderBy('submitted_at');
     }
 
+    /** Rule 23: what renters are told while their license waits. */
+    public function waitingMessage(): string
+    {
+        $hours = $this->targetHours();
+
+        return $hours === null ? 'Usually within a few hours.' : 'Usually within '.$hours.' '.str('hour')->plural($hours).'.';
+    }
+
+    /** Rule 23 "We aim to check within", in hours; null while not set. */
+    public function targetHours(): ?int
+    {
+        $hours = $this->policy->get('drivers.approval_target_hours');
+
+        return is_int($hours) && $hours > 0 ? $hours : null;
+    }
+
     /** @return array<string, string> key => label, in Figma order */
     public function checklist(): array
     {

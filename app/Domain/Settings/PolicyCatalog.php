@@ -339,7 +339,7 @@ final class PolicyCatalog
             new Rule(19, G::Money, 'Payment options',
                 'How can customers pay?',
                 'Decided Dec 9: the full rental total is paid at booking, plus a separate deposit hold at pickup. No partial payments. Only the Owner can turn on cash.',
-                'The payment methods on the Payment step, and the "Record cash payment" button for staff.',
+                'Apple Pay and Google Pay on the Payment step, the "We accept" line, and the "Record cash" button for staff.',
                 [
                     new RuleField('money.payment_methods', 'Accepted', T::MultiChoice, options: [
                         'card' => 'Credit cards',
@@ -387,7 +387,7 @@ final class PolicyCatalog
             new Rule(23, G::Drivers, 'Driver approval timing',
                 'How fast do we check licenses, and what if a driver is not approved by pickup?',
                 'Customers are told "Our team checks your license by hand, usually within a few hours".',
-                'The waiting message customers see, and whether pickup is blocked.',
+                'The waiting message customers see, a staff reminder once a license waits longer, and whether pickup is blocked.',
                 [
                     new RuleField('drivers.approval_target_hours', 'We aim to check within', T::Integer, unit: 'hours', min: 1, max: 168),
                     new RuleField('drivers.unapproved_at_pickup', 'Not approved by pickup', T::Choice, options: [
@@ -399,8 +399,8 @@ final class PolicyCatalog
             new Rule(24, G::Money, 'Refund if a driver is rejected',
                 'What is refunded when we reject a driver?',
                 'Staff can still offer a different driver before refunding.',
-                'The refund suggested when staff press Reject on the Driver approval screen.',
-                [new RuleField('money.driver_rejected_refund', 'Refund', T::Choice, options: [
+                'The "Refund · driver not approved" button in the booking workspace, once no driver on the booking may drive.',
+                [new RuleField('money.driver_rejected_refund', 'Refund', T::Choice, 'full', help: 'Sample: a full refund and the deposit hold released (QA fix, Dec 10). Needs the owner\'s approval.', options: [
                     'full' => 'Full refund',
                     'cancellation_policy' => 'Same as the cancellation rules',
                     'none' => 'No refund',

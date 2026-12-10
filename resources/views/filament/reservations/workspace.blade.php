@@ -64,7 +64,14 @@
         <button type="button" class="{{ $act }}" wire:click="payHere" @disabled(! $canEdit || $owed === 0)><x-filament::icon icon="drc-payments" class="size-5" />Pay on this iPad</button>
         <button type="button" class="{{ $act }}" wire:click="sendPayLink" @disabled(! $canEdit || $owed === 0)><x-filament::icon icon="drc-agreements" class="size-5" />Send pay link</button>
         <button type="button" class="{{ $act }}" wire:click="sendDepositCardLink" @disabled(! $canEdit)><x-filament::icon icon="drc-payments" class="size-5" />Send deposit card link</button>
-        <button type="button" class="{{ $act }}" disabled title="Card only: no cash and no pay at the counter"><x-filament::icon icon="drc-reports" class="size-5" />Record cash</button>
+        @if ($this->cashEnabled())
+            <button type="button" class="{{ $act }}" wire:click="recordCash" wire:confirm="Record {{ App\Support\Money::format($owed) }} in cash, the full amount owed?" @disabled(! $canEdit || $owed === 0)><x-filament::icon icon="drc-reports" class="size-5" />Record cash</button>
+        @else
+            <button type="button" class="{{ $act }}" disabled title="Card only: cash is off in rule 19"><x-filament::icon icon="drc-reports" class="size-5" />Record cash</button>
+        @endif
+        @if ($canEdit && ($rejected = $this->rejectedDriverQuote()))
+            <button type="button" class="{{ $act }} text-error" wire:click="refundRejectedDriver" wire:confirm="Cancel this booking and refund {{ App\Support\Money::format($rejected->refundCents) }} (rule 24)? The deposit hold is released."><x-filament::icon icon="heroicon-o-x-mark" class="size-5" />Refund · driver not approved · {{ App\Support\Money::format($rejected->refundCents) }}</button>
+        @endif
         <button type="button" class="{{ $act }}" wire:click="startPickup" @disabled(! $this->canStartPickup())><x-filament::icon icon="drc-car" class="size-5" />Start pickup</button>
         @can('refunds.create')
             <a href="{{ App\Filament\Pages\PaymentsDeposits::getUrl(['tab' => 'payments']) }}" class="{{ $act }}"><x-filament::icon icon="drc-arrow-right-ink" class="size-5" />Refund</a>

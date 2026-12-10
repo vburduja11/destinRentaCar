@@ -20,7 +20,9 @@ use App\Domain\Manage\Cancellation;
 use App\Domain\Manage\CancelQuote;
 use App\Domain\Manage\ChangeStatus;
 use App\Domain\Manage\PayLinks;
+use App\Domain\Manage\RejectedDriverRefund;
 use App\Domain\Payments\BalancePayments;
+use App\Domain\Payments\CashPayments;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Payments\PaymentStatus;
@@ -386,6 +388,52 @@ class ReservationWorkspace extends Page
         }
 
         return $rows;
+    }
+
+    /** Rule 19: "Record cash" for the full amount owed, only while the Owner has turned cash on. */
+    public function recordCash(CashPayments $cash): void
+    {
+        $this->authorizeEdit();
+        try {
+            $payment = $cash->record($this->booking(), $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title('Cash recorded · '.Money::format((int) $payment->amount_cents))->send();
+    }
+
+    public function cashEnabled(): bool
+    {
+        return app(CashPayments::class)->enabled();
+    }
+
+    /** Rule 24: what "Refund · driver not approved" would send back, or null when it does not apply. */
+    public function rejectedDriverQuote(): ?CancelQuote
+    {
+        $refunds = app(RejectedDriverRefund::class);
+        if (! $refunds->applies($this->booking())) {
+            return null;
+        }
+        try {
+            return $refunds->quote($this->booking());
+        } catch (ValidationException) {
+            return null;
+        }
+    }
+
+    public function refundRejectedDriver(RejectedDriverRefund $refunds): void
+    {
+        $this->authorizeEdit();
+        try {
+            $quote = $refunds->apply($this->booking(), $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title('Booking cancelled · '.Money::format($quote->refundCents).' refunded')->send();
     }
 
     /** "Pay on this iPad": Stripe's Payment Element in a dialog, for the full amount owed. */

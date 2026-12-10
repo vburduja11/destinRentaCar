@@ -122,9 +122,9 @@ final class EmailBuilder
                 buttonLabel: 'Open booking', buttonUrl: $admin, pill: 'New', tone: 'brand',
             ),
             EmailKind::StaffLicenseToReview => new EmailMessage(
-                subject: 'License to review: '.($this->driver($ctx)->name ?? '').' ('.$no.')',
+                subject: (isset($ctx['overdue']) ? 'Waiting over '.$ctx['overdue'].' hours · ' : '').'License to review: '.($this->driver($ctx)->name ?? '').' ('.$no.')',
                 eyebrow: 'License to review', heading: 'Review '.($this->driver($ctx)->name ?? 'a driver'),
-                intro: "Driver's license and insurance card uploaded. Pickup ".$r->pickup_at->diffForHumans(['parts' => 1]).'.',
+                intro: (isset($ctx['overdue']) ? 'Still waiting: we aim to check within '.$ctx['overdue'].' hours (rule 23). ' : '')."Driver's license and insurance card uploaded. Pickup ".$r->pickup_at->diffForHumans(['parts' => 1]).'.',
                 rows: [['Booking', $no], ['Driver', ($this->driver($ctx)->name ?? '').($this->driver($ctx) !== null && $this->driver($ctx)->email !== $r->customer?->email ? ' (additional)' : '')],
                     ['Pick up', LocalTime::format($r->pickup_at, 'D, M j · g:i A')]],
                 buttonLabel: 'Review license', buttonUrl: DriverApproval::getUrl($this->driver($ctx) ? ['driver' => $this->driver($ctx)->id] : []),

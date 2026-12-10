@@ -48,7 +48,8 @@ export default function registerPayment(Alpine) {
                 layout: 'tabs',
                 defaultValues: { billingDetails: { name } },
                 // Apple Pay and Google Pay yes; Link (Stripe's saved-checkout sign-up) is off for now.
-                wallets: { applePay: 'auto', googlePay: 'auto', link: 'never' },
+                // Rule 19 can switch each wallet off (data-apple-pay / data-google-pay = never).
+                wallets: { applePay: this.$el.dataset.applePay || 'auto', googlePay: this.$el.dataset.googlePay || 'auto', link: 'never' },
             });
             element.on('ready', () => { this.ready = true; });
             element.mount(this.$refs.element);

@@ -66,7 +66,7 @@
         </div>
         <div class="flex gap-3 rounded-2xl bg-info-bg px-4 py-3.5">
             <x-site-info class="mt-0.5 size-5 shrink-0 text-info" aria-hidden="true" />
-            <p class="text-body-s text-ink"><span class="block font-medium text-info">Our team checks your license by hand</span>Usually within a few hours. We email you when it is approved or if we need a new photo.</p>
+            <p class="text-body-s text-ink"><span class="block font-medium text-info">Our team checks your license by hand</span>{{ app(\App\Domain\Drivers\DriverReview::class)->waitingMessage() }} We email you when it is approved or if we need a new photo.</p>
         </div>
         <p class="text-caption font-medium text-ink-secondary">Photos are converted to WebP and the originals are not kept. They are stored encrypted and only seen by staff who check them.</p>
         {{-- Honeypot (Notion I8): people never see or fill it. --}}

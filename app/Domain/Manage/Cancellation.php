@@ -68,23 +68,35 @@ final class Cancellation
                 throw ValidationException::withMessages(['cancel' => $quote->blocked]);
             }
 
-            if ($quote->refundCents > 0) {
-                $this->refunds->refundBooking($reservation, $quote->refundCents, 'Cancelled'.($reason ? ': '.$reason : ''), $by);
+            $this->close($reservation, $quote->refundCents, 'Cancelled'.($reason ? ': '.$reason : ''), $by,
+                'Booking cancelled'.($by === null ? ' online' : '').($reason ? ': '.$reason : ''), $reason);
+
+            return $quote;
+        });
+    }
+
+    /**
+     * Refund (across the card payments), release every deposit hold and mark the booking cancelled.
+     * Also used by rule 24 (a rejected driver).
+     */
+    public function close(Reservation $reservation, int $refundCents, string $refundReason, ?User $by, string $log, ?string $cancelReason = null): void
+    {
+        DB::transaction(function () use ($reservation, $refundCents, $refundReason, $by, $log, $cancelReason) {
+            if ($refundCents > 0) {
+                $this->refunds->refundBooking($reservation, $refundCents, $refundReason, $by);
             }
             foreach ($reservation->deposits()->whereIn('status', DepositStatus::open())->get() as $deposit) {
                 $this->deposits->release($deposit, $by, 'Booking cancelled');
             }
             $reservation->deposits()->where('status', DepositStatus::Scheduled)->update(['status' => DepositStatus::Released, 'settle_reason' => 'Booking cancelled']);
 
-            $reservation->update(['status' => ReservationStatus::Cancelled, 'cancelled_at' => now(), 'cancel_reason' => $reason !== null ? mb_substr($reason, 0, 255) : null]);
-            activity()->performedOn($reservation)->causedBy($by)->log('Booking cancelled'.($by === null ? ' online' : '').($reason ? ': '.$reason : ''));
-
-            return $quote;
+            $reservation->update(['status' => ReservationStatus::Cancelled, 'cancelled_at' => now(), 'cancel_reason' => $cancelReason !== null ? mb_substr($cancelReason, 0, 255) : null]);
+            activity()->performedOn($reservation)->causedBy($by)->log($log);
         });
     }
 
     /** Money in so far (not the deposit), less what already went back. */
-    private function paid(Reservation $reservation): int
+    public function paid(Reservation $reservation): int
     {
         $in = (int) $reservation->payments()->where('status', PaymentStatus::Succeeded)->where('purpose', '!=', 'deposit')->sum('amount_cents');
         $out = (int) $reservation->refunds()->whereIn('status', [RefundStatus::Pending, RefundStatus::Succeeded])->sum('amount_cents');
