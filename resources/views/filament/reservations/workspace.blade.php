@@ -73,6 +73,27 @@
         @endif
     </div>
 
+    {{-- Pickup gate (QA BUG-02): what still stops the car leaving; the Owner may go ahead with a reason. --}}
+    @php $pickupMissing = $this->pickupMissing(); @endphp
+    @if ($pickupMissing !== [])
+        <section class="drc-card flex flex-col gap-3 border-l-4 border-warning px-5 py-4" aria-labelledby="pickup-gate-title">
+            <h2 id="pickup-gate-title" class="text-admin-body font-semibold text-ink">Not ready for pickup</h2>
+            <ul class="flex flex-col gap-1 text-admin-body text-ink-secondary">
+                @foreach ($pickupMissing as $item)
+                    <li class="flex items-center gap-2"><x-filament::icon icon="heroicon-o-x-circle" class="size-4 text-error" />{{ $item }}</li>
+                @endforeach
+            </ul>
+            @if ($this->canOverridePickup())
+                <form wire:submit="startPickupAnyway" class="flex flex-col gap-2 border-t border-border pt-3">
+                    <label for="override-reason" class="text-admin-body font-medium text-ink">Owner only: why does the pickup go ahead anyway?</label>
+                    <textarea id="override-reason" wire:model="overrideReason" rows="2" maxlength="500" class="rounded-lg border border-border-strong bg-surface px-3 py-2 text-admin-body text-ink"></textarea>
+                    @error('overrideReason')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    <div><x-filament::button type="submit" color="danger">Start pickup anyway</x-filament::button></div>
+                </form>
+            @endif
+        </section>
+    @endif
+
     {{-- Tabs --}}
     <nav class="-mb-2 overflow-x-auto border-b border-border" aria-label="Booking sections">
         <ul class="flex gap-4">

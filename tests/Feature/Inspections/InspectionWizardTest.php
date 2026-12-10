@@ -28,7 +28,7 @@ beforeEach(function () {
     $this->actingAs($this->clerk);
     $this->car = Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'ford-mustang'), 'vehicleClass')
         ->create(['unit_number' => 'Unit 12', 'odometer' => 12480, 'body_type' => 'coupe']);
-    $this->reservation = reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', '2027-06-11 15:00')->reservation;
+    $this->reservation = readyForPickup(reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', '2027-06-11 15:00')->reservation);
 });
 
 function wizard(Inspection $inspection): Testable

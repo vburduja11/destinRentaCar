@@ -67,7 +67,7 @@ it('will not give away a similar car that its own class needs', function () {
 });
 
 it('offers similar cars at pickup only when the booked class has none ready', function () {
-    $inspection = app(Inspections::class)->start($this->a->fresh(), InspectionKind::Pickup, manager());
+    $inspection = app(Inspections::class)->start(readyForPickup($this->a->fresh()), InspectionKind::Pickup, manager());
     $this->actingAs(manager());
     $page = Livewire\Livewire::test(InspectionWizard::class, ['inspection' => $inspection->id]);
     expect($page->instance()->cars()->pluck('id')->all())->toBe([$this->mustangCar->id]);

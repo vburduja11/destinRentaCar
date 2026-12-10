@@ -7,6 +7,7 @@ use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Fleet\WebpImageStore;
 use App\Domain\Reservations\ReservationStatus;
+use App\Enums\StaffRole;
 use App\Models\Inspection;
 use App\Models\InspectionDamage;
 use App\Models\InspectionPhoto;
@@ -31,10 +32,13 @@ final class Inspections
 
     public const MAX_EDGE = 2000;
 
-    public function __construct(private readonly WebpImageStore $webp, private readonly Deposits $deposits) {}
+    public function __construct(private readonly WebpImageStore $webp, private readonly Deposits $deposits, private readonly PickupReadiness $readiness) {}
 
-    /** Starts the inspection, or returns the one already in progress. */
-    public function start(Reservation $reservation, InspectionKind $kind, User $by): Inspection
+    /**
+     * Starts the inspection, or returns the one already in progress. A pickup needs everything PickupReadiness
+     * lists; only the Owner may go ahead without it, with a written reason that is kept in the activity log.
+     */
+    public function start(Reservation $reservation, InspectionKind $kind, User $by, ?string $overrideReason = null): Inspection
     {
         $open = $reservation->inspections()->where('kind', $kind)->where('status', InspectionStatus::InProgress)->first();
         if ($open !== null) {
@@ -47,6 +51,10 @@ final class Inspections
         }
         if ($this->completed($reservation, $kind) !== null) {
             throw ValidationException::withMessages(['kind' => 'The '.strtolower($kind->label()).' inspection is already done.']);
+        }
+
+        if ($kind === InspectionKind::Pickup) {
+            $this->guardReady($reservation, $by, $overrideReason);
         }
 
         $vehicleId = $kind === InspectionKind::Return ? $pickup->vehicle_id : $reservation->vehicle_id;
@@ -71,6 +79,26 @@ final class Inspections
 
             return $inspection;
         });
+    }
+
+    private function guardReady(Reservation $reservation, User $by, ?string $overrideReason): void
+    {
+        $missing = $this->readiness->missing($reservation);
+        if ($missing === []) {
+            return;
+        }
+        if ($overrideReason === null) {
+            throw ValidationException::withMessages(['pickup' => 'Not ready for pickup: '.implode('; ', $missing).'.']);
+        }
+        if (! $by->hasRole(StaffRole::Owner->value)) {
+            throw ValidationException::withMessages(['overrideReason' => 'Only the owner can start a pickup anyway.']);
+        }
+        if (trim($overrideReason) === '') {
+            throw ValidationException::withMessages(['overrideReason' => 'Write why the pickup goes ahead anyway.']);
+        }
+        activity()->performedOn($reservation)->causedBy($by)
+            ->withProperties(['missing' => $missing, 'reason' => trim($overrideReason)])
+            ->log('Pickup started anyway');
     }
 
     public function completed(Reservation $reservation, InspectionKind $kind): ?Inspection

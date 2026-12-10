@@ -1,7 +1,10 @@
 <?php
 
 use App\Domain\Agreements\AgreementIssuer;
+use App\Domain\Agreements\AgreementStatus;
 use App\Domain\Delivery\Place;
+use App\Domain\Deposits\DepositStatus;
+use App\Domain\Drivers\DriverStatus;
 use App\Domain\Payments\Checkout;
 use App\Domain\Payments\FakePaymentGateway;
 use App\Domain\Payments\PaymentGateway;
@@ -19,6 +22,7 @@ use App\Models\Addon;
 use App\Models\AddonUnit;
 use App\Models\Agreement;
 use App\Models\Customer;
+use App\Models\Driver;
 use App\Models\Location;
 use App\Models\Reservation;
 use App\Models\ReservationHold;
@@ -232,4 +236,46 @@ function managedBooking(object $test, string $pickup = '2027-06-11 10:00', strin
     $test->gateway->pay($intent->id);
 
     return app(PaymentRecorder::class)->succeeded($test->gateway->retrievePaymentIntent($intent->id));
+}
+
+/**
+ * Makes a booking ready to hand over (QA BUG-02 gate): paid in full, every driver approved (a main driver is
+ * added when there is none), the agreement signed and a deposit hold placed. Pass what to leave undone.
+ *
+ * @param  list<'paid'|'drivers'|'signed'|'deposit'>  $skip
+ */
+function readyForPickup(Reservation $reservation, array $skip = []): Reservation
+{
+    if (! in_array('paid', $skip, true) && ($owed = $reservation->balanceCents()) > 0) {
+        $reservation->payments()->create([
+            'customer_id' => $reservation->customer_id, 'purpose' => 'booking', 'method' => 'card', 'status' => PaymentStatus::Succeeded,
+            'amount_cents' => $owed, 'idempotency_key' => 'res:'.$reservation->number.':ready:'.Str::random(6), 'paid_at' => now(),
+        ]);
+    }
+    if ($reservation->status === ReservationStatus::PendingPayment && ! in_array('paid', $skip, true)) {
+        $reservation->update(['status' => ReservationStatus::Confirmed]);
+    }
+    if (! in_array('drivers', $skip, true)) {
+        if ($reservation->drivers()->doesntExist()) {
+            $driver = Driver::create([
+                'customer_id' => $reservation->customer_id, 'name' => $reservation->customer?->name ?? 'Jordan A. Reyes', 'dob' => '1990-04-18',
+                'license_number' => 'D000-0000-0000', 'license_state' => 'Florida, USA', 'license_expires' => '2030-04-18', 'status' => DriverStatus::Approved,
+            ]);
+            $reservation->drivers()->attach($driver, ['role' => 'main']);
+        }
+        $reservation->drivers()->get()->each(fn (Driver $d) => $d->update(['status' => DriverStatus::Approved, 'reviewed_at' => now()]));
+    }
+    if (! in_array('signed', $skip, true)) {
+        $agreement = $reservation->agreements()->first() ?? app(AgreementIssuer::class)->issue($reservation);
+        $agreement->update(['status' => AgreementStatus::Signed, 'renter_signed_at' => now()]);
+    }
+    if (! in_array('deposit', $skip, true) && ! $reservation->deposits()->where('status', DepositStatus::Held)->exists()) {
+        $reservation->deposits()->create([
+            'attempt' => (int) $reservation->deposits()->max('attempt') + 1, 'status' => DepositStatus::Held, 'amount_cents' => 25000,
+            'idempotency_key' => 'res:'.$reservation->number.':deposit:ready:'.Str::random(6), 'stripe_payment_intent_id' => 'pi_fake_deposit_'.Str::random(10),
+            'placed_at' => now(), 'expires_at' => now()->addDays(6),
+        ]);
+    }
+
+    return $reservation->fresh();
 }

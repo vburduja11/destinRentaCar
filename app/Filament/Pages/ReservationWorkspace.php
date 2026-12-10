@@ -13,6 +13,7 @@ use App\Domain\Emails\EmailKind;
 use App\Domain\Emails\Emails;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
+use App\Domain\Inspections\PickupReadiness;
 use App\Domain\Manage\BookingChanges;
 use App\Domain\Manage\Cancellation;
 use App\Domain\Manage\CancelQuote;
@@ -24,6 +25,7 @@ use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Reservations\BookingStatus;
 use App\Domain\Reservations\ReservationStatus;
+use App\Enums\StaffRole;
 use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Models\AirportHandoff;
 use App\Models\BookingChange;
@@ -78,6 +80,9 @@ class ReservationWorkspace extends Page
     public string $cancelReason = '';
 
     public string $declineReason = '';
+
+    /** Owner only: why the pickup goes ahead with something missing (kept in the activity log). */
+    public string $overrideReason = '';
 
     public static function canAccess(): bool
     {
@@ -153,6 +158,28 @@ class ReservationWorkspace extends Page
         $r = $this->booking();
 
         return $r->status === ReservationStatus::Confirmed && $this->owed() === 0;
+    }
+
+    /** @return list<string> what still stops the car leaving (empty once ready or past pickup) */
+    public function pickupMissing(): array
+    {
+        $r = $this->booking();
+        if (! in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::PendingPayment], true)) {
+            return [];
+        }
+
+        return app(PickupReadiness::class)->missing($r);
+    }
+
+    public function canOverridePickup(): bool
+    {
+        return $this->user()->hasRole(StaffRole::Owner->value) && $this->pickupMissing() !== [];
+    }
+
+    public function startPickupAnyway(Inspections $inspections): void
+    {
+        abort_unless($this->canOverridePickup(), 403);
+        $this->startInspection($inspections, InspectionKind::Pickup, $this->overrideReason);
     }
 
     public function canCancel(): bool
@@ -486,12 +513,12 @@ class ReservationWorkspace extends Page
             ->latest('id')->limit(100)->get();
     }
 
-    private function startInspection(Inspections $inspections, InspectionKind $kind): void
+    private function startInspection(Inspections $inspections, InspectionKind $kind, ?string $overrideReason = null): void
     {
         $user = $this->user();
         abort_unless($user->can('inspections.view'), 403);
         try {
-            $inspection = $inspections->start($this->booking(), $kind, $user);
+            $inspection = $inspections->start($this->booking(), $kind, $user, $overrideReason);
         } catch (ValidationException $e) {
             Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
 

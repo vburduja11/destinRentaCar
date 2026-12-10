@@ -21,7 +21,7 @@ beforeEach(function () {
     $this->actingAs($this->clerk);
     $this->car = Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'ford-mustang'), 'vehicleClass')
         ->create(['unit_number' => 'Unit 12', 'plate' => 'MUS012', 'odometer' => 12480, 'body_type' => 'coupe', 'tank_gallons' => 16]);
-    $this->reservation = reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', LocalTime::now()->addHour()->utc()->toDateTimeString())->reservation;
+    $this->reservation = readyForPickup(reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', LocalTime::now()->addHour()->utc()->toDateTimeString())->reservation);
 });
 
 it('marks damage by tapping the diagram and signs the pickup on the iPad (1194)', function () {
