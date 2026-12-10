@@ -64,3 +64,15 @@ it('lays the fleet out on a phone without sideways scrolling (390)', function ()
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->assertNoJavaScriptErrors();
 });
+
+it('updates the top bar bell as soon as a car is marked ready, without a reload', function () {
+    Vehicle::query()->where('plate', 'MUS003')->update(['status' => VehicleStatus::Cleaning]);
+    $this->actingAs(counterStaff());
+
+    visit('/admin/vehicles')->resize(1440, 1024)
+        ->assertAttribute('[aria-haspopup="true"][aria-label^="Notifications"]', 'aria-label', 'Notifications: 1 item needs you')
+        ->click('Mark ready')
+        ->wait(1)
+        ->assertAttribute('[aria-haspopup="true"][aria-label^="Notifications"]', 'aria-label', 'Notifications: nothing needs you')
+        ->assertNoJavaScriptErrors();
+});

@@ -1,7 +1,7 @@
 {{-- Top bar bell (Figma 375:1286): the "Needs you" queues and cars to mark ready, with a count badge. --}}
 <div class="relative" wire:poll.60s x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false">
     <button type="button" class="drc-icon-btn relative" x-bind:aria-expanded="open" x-on:click="open = ! open" aria-haspopup="true"
-        aria-label="{{ $total > 0 ? 'Notifications: '.$total.' '.str('item')->plural($total).' need you' : 'Notifications: nothing needs you' }}">
+        aria-label="{{ $total > 0 ? 'Notifications: '.$total.' '.($total === 1 ? 'item needs' : 'items need').' you' : 'Notifications: nothing needs you' }}">
         <x-filament::icon icon="drc-bell" class="size-[22px]" />
         @if ($total > 0)
             <span data-bell-count="{{ $total }}" class="absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-error px-1 text-[11px] font-semibold leading-none text-white" aria-hidden="true">{{ $total > 99 ? '99+' : $total }}</span>
