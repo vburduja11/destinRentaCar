@@ -19,6 +19,7 @@ use App\Http\Controllers\SeoController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InfoPagesController;
 use App\Http\Controllers\Site\LandingPagesController;
+use App\Http\Controllers\Site\LegalPagesController;
 use App\Http\Controllers\Site\ShareCardController;
 use App\Http\Middleware\EnsureManageAccess;
 use App\Livewire\Booking\BookingFlow;
@@ -104,6 +105,6 @@ Route::middleware(EnsureManageAccess::class)->prefix('/my-booking/{number}')->gr
     Route::get('/deposit-card', DepositCard::class)->name('manage.deposit-card');
     Route::get('/documents/{kind}', RenterDocumentController::class)->name('manage.document');
 });
-Route::get('/legal/{page}', fn (string $page) => view('site.legal', ['page' => $page]))
+Route::get('/legal/{page}', [LegalPagesController::class, 'show'])
     ->whereIn('page', ['terms', 'privacy', 'cancellation'])
     ->name('legal');

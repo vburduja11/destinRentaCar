@@ -5,11 +5,11 @@ beforeEach(function () {
     setPolicy('business.phone', '(555) 010-0199');
 });
 
-it('shows legal pages without inventing terms', function (string $page, string $title) {
+it('shows the legal pages filled in, with no made-up prices', function (string $page, string $title) {
     $this->get("/legal/{$page}")
         ->assertOk()
         ->assertSee($title)
-        ->assertSee('being prepared')
+        ->assertDontSee('being prepared')
         ->assertDontSee('$XX');
 })->with([
     ['terms', 'Rental terms'],
