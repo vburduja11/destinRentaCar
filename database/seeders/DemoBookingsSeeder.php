@@ -8,11 +8,14 @@ use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\Refunds;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
+use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Inspections\Fuel;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
 use App\Domain\Manage\BookingChanges;
+use App\Domain\Manage\ChangeStatus;
+use App\Domain\Manage\PayLinks;
 use App\Domain\Payments\Checkout;
 use App\Domain\Payments\FakePaymentGateway;
 use App\Domain\Payments\PaymentGateway;
@@ -20,6 +23,7 @@ use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Payments\Renter;
 use App\Domain\Payments\StripePaymentGateway;
 use App\Domain\Reservations\HoldManager;
+use App\Domain\Reservations\PhoneBookings;
 use App\Domain\Reservations\ReservationStatus;
 use App\Domain\Reservations\TripRequest;
 use App\Enums\StaffRole;
@@ -35,6 +39,8 @@ use Illuminate\Database\Seeder;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Local only: fictional bookings at every stage, so each screen has something to show — trips that are
@@ -110,6 +116,34 @@ class DemoBookingsSeeder extends Seeder
                 $r = $this->book('Sam R. Ortiz', 'ford-transit-passenger-xl', $at(6, '10:00'), $at(9, '10:00'), driver: DriverStatus::Approved);
                 $this->clock($at(-1, '18:00'));
                 app(BookingChanges::class)->save(app(BookingChanges::class)->quoteDates($r->fresh(), CarbonImmutable::instance($r->pickup_at), CarbonImmutable::instance(LocalTime::toUtc($at(10, '10:00')))));
+
+                // A change asked for online and waiting for staff (as when rule 10 instant changes are off).
+                $r = $this->book('Casey M. Ward', 'toyota-camry', $at(12, '10:00'), $at(14, '10:00'), driver: DriverStatus::Approved, signedOnline: true);
+                $this->clock($at(0, '08:15'));
+                $q = app(BookingChanges::class)->quoteDates($r->fresh(), CarbonImmutable::instance($r->pickup_at), CarbonImmutable::instance(LocalTime::toUtc($at(15, '10:00'))));
+                $r->changes()->create(['kind' => 'dates', 'status' => ChangeStatus::Requested, 'payload' => $q->payload, 'quote' => $q->quote->toArray(),
+                    'old_total_cents' => $q->oldTotal(), 'new_total_cents' => $q->newTotal(), 'difference_cents' => $q->difference()]);
+
+                // Phone booking this morning: the car is kept, awaiting payment, pay link sent.
+                $this->clock($at(0, '08:40'));
+                $office = Place::location(Location::query()->where('code', 'office')->firstOrFail());
+                $phone = app(PhoneBookings::class)->book(
+                    TripRequest::fromLocal(VehicleClass::query()->where('slug', 'ford-transit-cargo')->firstOrFail(), $at(0, '16:30'), $at(4, '16:30'), $office, $office),
+                    new Renter('Kris D. Lane', 'kris.lane@example.com', '(555) 555-0164'), $this->staff);
+                Mail::fake();
+                app(PayLinks::class)->send($phone, $this->staff);
+
+                // Cars already assigned to tomorrow's pickups, so the calendar shows them on their units.
+                foreach (Reservation::query()->where('status', ReservationStatus::Confirmed)->whereNull('vehicle_id')->orderBy('pickup_at')->limit(3)->get() as $next) {
+                    $unit = Vehicle::query()->where('vehicle_class_id', $next->vehicle_class_id)->where('status', VehicleStatus::Available)->orderBy('id')->first();
+                    if ($unit !== null) {
+                        try {
+                            app(UnitAssignment::class)->assign($next, $unit, $this->staff);
+                        } catch (ValidationException) {
+                            // that unit is busy then; leave it for the counter
+                        }
+                    }
+                }
 
                 // Cancelled by staff, paid back in full.
                 $r = $this->book('Jamie T. Rivera', 'toyota-camry', $at(8, '10:00'), $at(11, '10:00'), driver: DriverStatus::Approved);

@@ -55,7 +55,7 @@
                         ]) as $label => $value)
                             <div class="grid grid-cols-[132px_minmax(0,1fr)] gap-3 border-border py-3 [&:not(:last-child)]:border-b">
                                 <dt class="text-ink-secondary">{{ $label }}</dt>
-                                <dd class="font-medium text-ink">{{ $value }}</dd>
+                                <dd class="font-medium text-ink">@if ($label === 'Booking')<x-booking-link :number="$r->number" />@else{{ $value }}@endif</dd>
                             </div>
                         @endforeach
                     </dl>

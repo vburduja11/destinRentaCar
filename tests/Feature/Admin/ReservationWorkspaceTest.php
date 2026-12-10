@@ -12,6 +12,7 @@ use App\Filament\Pages\Agreements;
 use App\Filament\Pages\CustomerProfile;
 use App\Filament\Pages\Customers;
 use App\Filament\Pages\ReservationWorkspace;
+use App\Filament\Pages\SignAtCounter;
 use App\Mail\PayLink;
 use App\Models\Driver;
 use App\Models\Location;
@@ -120,4 +121,13 @@ it('lists customers and shows a profile with masked ID details, logging a reveal
         ->call('reveal')->assertSee('O123456789012');
 
     expect(Activity::query()->where('description', 'ID details shown on the customer profile')->count())->toBe(1);
+});
+
+it('links back to the booking from its agreement, payments and deposits pages', function () {
+    $this->actingAs(manager());
+    $url = ReservationWorkspace::getUrl(['number' => $this->phone->number]);
+    $agreement = $this->phone->agreements()->sole();
+
+    Livewire::withQueryParams(['agreement' => $agreement->id])->test(Agreements::class)->assertSee($url, false);
+    $this->get(SignAtCounter::getUrl(['agreement' => $agreement->id]))->assertOk()->assertSee($url, false);
 });

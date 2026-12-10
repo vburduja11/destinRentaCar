@@ -6,7 +6,7 @@
     $rows = $this->rows();
     $th = 'px-5 py-4 text-eyebrow font-semibold uppercase tracking-[0.12em] text-ink-secondary';
     $td = 'px-5 py-3 text-admin-body text-ink align-middle';
-    $chip = 'h-9 rounded-full border-[1.5px] border-border-strong bg-surface ps-3.5 pe-8 text-label-s font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold';
+    $chip = 'h-9 w-auto max-w-52 shrink-0 rounded-full border-[1.5px] border-border-strong bg-surface ps-3.5 pe-8 text-label-s font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold';
     $toggle = 'inline-flex h-9 items-center rounded-full border-[1.5px] px-3.5 text-label-s font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold';
 @endphp
 <x-filament-panels::page>
@@ -29,7 +29,7 @@
     <div class="flex flex-wrap items-center gap-2">
         <label class="sr-only" for="f-search">Search these bookings</label>
         <input id="f-search" type="search" wire:model.live.debounce.300ms="search" placeholder="Booking #, name, email, phone"
-            class="h-9 w-60 rounded-full border-[1.5px] border-border-strong bg-surface px-3.5 text-label-s text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
+            class="h-9 w-52 rounded-full border-[1.5px] border-border-strong bg-surface px-3.5 text-label-s text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold">
         <label class="sr-only" for="f-place">Place</label>
         <select id="f-place" wire:model.live="place" class="{{ $chip }}">
             <option value="">Place: any</option>

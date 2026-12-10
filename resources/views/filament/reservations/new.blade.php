@@ -74,16 +74,16 @@
                     <section class="{{ $card }}" aria-labelledby="s2">
                         <h2 id="s2" class="text-h4 font-semibold text-ink">Car</h2>
                         @error('classId')<p class="{{ $err }} mt-2" role="alert">{{ $message }}</p>@enderror
-                        <ul class="mt-3 grid gap-3 md:grid-cols-2" role="radiogroup" aria-labelledby="s2">
+                        <div class="mt-3 grid gap-3 md:grid-cols-2" role="radiogroup" aria-labelledby="s2">
                             @foreach ($this->classes() as $row)
                                 @php($c = $row['class'])
-                                <li><button type="button" role="radio" aria-checked="{{ $classId === $c->id ? 'true' : 'false' }}" wire:click="$set('classId', {{ $c->id }})" @disabled($row['free'] < 1)
+                                <button type="button" role="radio" aria-checked="{{ $classId === $c->id ? 'true' : 'false' }}" wire:click="$set('classId', {{ $c->id }})" @disabled($row['free'] < 1)
                                     @class(['flex w-full items-center justify-between gap-3 rounded-2xl border-[1.5px] px-4 py-3.5 text-left disabled:opacity-50', 'border-gulf-deep bg-brand-soft' => $classId === $c->id, 'border-border hover:bg-subtle' => $classId !== $c->id])>
                                     <span><span class="block text-admin-body font-medium text-ink">{{ $c->displayName() }}</span><span class="block text-label-s text-ink-secondary">{{ $row['free'] > 0 ? $row['free'].' free' : 'None free for these dates' }}</span></span>
                                     <span class="text-admin-body tabular-nums text-ink">{{ Money::format((int) $c->daily_rate_cents) }}/day</span>
-                                </button></li>
+                                </button>
                             @endforeach
-                        </ul>
+                        </div>
                     </section>
                     @break
                 @case(3)

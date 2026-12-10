@@ -27,17 +27,17 @@ final class UnitAssignment
                 throw ValidationException::withMessages(['move' => 'Pick a '.$reservation->vehicleClass->displayName().': the booking is priced for that class.']);
             }
             if (in_array($vehicle->status, [VehicleStatus::Maintenance, VehicleStatus::OutOfService, VehicleStatus::Retired], true)) {
-                throw ValidationException::withMessages(['move' => 'Unit '.$vehicle->unit_number.' is '.strtolower($vehicle->status->label()).'.']);
+                throw ValidationException::withMessages(['move' => $vehicle->unit_number.' is '.strtolower($vehicle->status->label()).'.']);
             }
             $clash = Reservation::query()->holdingInventory()->where('vehicle_id', $vehicle->id)->whereKeyNot($reservation->id)
                 ->where('pickup_at', '<', $reservation->return_at)->where('return_at', '>', $reservation->pickup_at)->first();
             if ($clash !== null) {
-                throw ValidationException::withMessages(['move' => 'Unit '.$vehicle->unit_number.' is booked then (#'.$clash->number.').']);
+                throw ValidationException::withMessages(['move' => $vehicle->unit_number.' is booked then (#'.$clash->number.').']);
             }
 
             $from = $reservation->vehicle_id;
             $reservation->update(['vehicle_id' => $vehicle->id]);
-            activity()->performedOn($reservation)->causedBy($by)->withProperties(['from' => $from, 'to' => $vehicle->id])->log('Car assigned: Unit '.$vehicle->unit_number);
+            activity()->performedOn($reservation)->causedBy($by)->withProperties(['from' => $from, 'to' => $vehicle->id])->log('Car assigned: '.$vehicle->unit_number);
         });
     }
 }

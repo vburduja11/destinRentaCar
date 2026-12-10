@@ -62,7 +62,7 @@
                     @php($rows[] = ['label' => 'Not assigned yet', 'sub' => $items->first()->vehicleClass->name, 'vehicle' => null, 'class' => $classId, 'items' => $items, 'maintenance' => false])
                 @endforeach
                 @foreach ($lanes as $lane)
-                    @php($rows[] = ['label' => 'Unit '.$lane['vehicle']->unit_number, 'sub' => $lane['vehicle']->vehicleClass->name, 'vehicle' => $lane['vehicle'], 'class' => $lane['vehicle']->vehicle_class_id, 'items' => $lane['items'], 'maintenance' => in_array($lane['vehicle']->status->value, ['maintenance', 'out_of_service'], true)])
+                    @php($rows[] = ['label' => $lane['vehicle']->unit_number, 'sub' => $lane['vehicle']->vehicleClass->name, 'vehicle' => $lane['vehicle'], 'class' => $lane['vehicle']->vehicle_class_id, 'items' => $lane['items'], 'maintenance' => in_array($lane['vehicle']->status->value, ['maintenance', 'out_of_service'], true)])
                 @endforeach
 
                 @forelse ($rows as $row)

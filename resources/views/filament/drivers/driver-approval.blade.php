@@ -26,7 +26,7 @@
                     <h2 id="driver-name" class="text-h3 font-semibold text-ink">{{ $driver->name }}</h2>
                     <p class="text-admin-body text-ink-secondary">
                         {{ $trip?->pivot?->role === 'additional' ? 'Additional driver' : 'Main driver' }}
-                        @if ($trip) · <span class="font-medium text-ink">#{{ $trip->number }}</span> · pickup {{ $this->when($trip->pickup_at) }}@endif
+                        @if ($trip) · <x-booking-link :number="$trip->number" /> · pickup {{ $this->when($trip->pickup_at) }}@endif
                         @if ($driver->submitted_at) · uploaded {{ \App\Support\LocalTime::fromUtc($driver->submitted_at)->format('g:i A') }}@endif
                     </p>
                 </div>

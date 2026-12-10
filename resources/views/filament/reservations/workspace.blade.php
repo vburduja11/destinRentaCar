@@ -41,17 +41,17 @@
     </div>
 
     {{-- Progress --}}
-    <ol class="drc-card flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4" aria-label="Booking progress">
+    <ol class="drc-card flex items-center gap-2 overflow-x-auto px-5 py-4" aria-label="Booking progress">
         @foreach ($this->steps() as $i => $step)
-            <li class="flex items-center gap-3" @if ($step['state'] === 'current') aria-current="step" @endif>
-                @if ($i > 0)<span aria-hidden="true" @class(['h-0.5 w-10 lg:w-16', 'bg-ink' => $step['state'] === 'done', 'bg-border' => $step['state'] !== 'done'])></span>@endif
+            <li class="flex items-center gap-2 {{ $i > 0 ? 'flex-1' : '' }}" @if ($step['state'] === 'current') aria-current="step" @endif>
+                @if ($i > 0)<span aria-hidden="true" @class(['h-0.5 min-w-4 flex-1', 'bg-ink' => $step['state'] === 'done', 'bg-border' => $step['state'] !== 'done'])></span>@endif
                 <span @class(['flex size-7 items-center justify-center rounded-full',
                     'bg-ink text-white' => $step['state'] === 'done',
                     'border-2 border-warning bg-warning-bg' => $step['state'] === 'current',
                     'bg-subtle' => $step['state'] === 'todo'])>
                     @if ($step['state'] === 'done')<x-filament::icon icon="drc-check" class="size-4" />@endif
                 </span>
-                <span @class(['text-admin-body', 'font-medium text-ink' => $step['state'] === 'done', 'font-medium text-warning' => $step['state'] === 'current', 'text-ink-secondary' => $step['state'] === 'todo'])>
+                <span @class(['whitespace-nowrap text-admin-body', 'font-medium text-ink' => $step['state'] === 'done', 'font-medium text-warning' => $step['state'] === 'current', 'text-ink-secondary' => $step['state'] === 'todo'])>
                     {{ $step['label'] }}<span class="sr-only">{{ $step['state'] === 'done' ? ' (done)' : ($step['state'] === 'current' ? ' (next)' : '') }}</span>
                 </span>
             </li>
@@ -75,10 +75,10 @@
 
     {{-- Tabs --}}
     <nav class="-mb-2 overflow-x-auto border-b border-border" aria-label="Booking sections">
-        <ul class="flex gap-5">
+        <ul class="flex gap-4">
             @foreach (ReservationWorkspace::TABS as $key => $label)
                 <li><button type="button" wire:click="$set('tab', '{{ $key }}')" @if ($tab === $key) aria-current="page" @endif
-                    @class(['whitespace-nowrap border-b-2 pb-3 pt-1 text-admin-body font-medium', 'border-ink text-ink' => $tab === $key, 'border-transparent text-ink-secondary hover:text-ink' => $tab !== $key])>{{ $label }}</button></li>
+                    @class(['whitespace-nowrap border-b-2 pb-3 pt-1 text-label-l font-medium', 'border-ink text-ink' => $tab === $key, 'border-transparent text-ink-secondary hover:text-ink' => $tab !== $key])>{{ $label }}</button></li>
             @endforeach
         </ul>
     </nav>
@@ -115,7 +115,7 @@
                             <div class="{{ $row }}"><dt class="text-ink-secondary">Dates</dt><dd>{{ LocalTime::format($r->pickup_at, 'M j, g:i A') }} → {{ LocalTime::format($r->return_at, 'M j, g:i A') }} · {{ $r->days }} {{ str('day')->plural($r->days) }}</dd></div>
                             <div class="{{ $row }}"><dt class="text-ink-secondary">Pickup</dt><dd>{{ $place($r->pickupLocation, $r->pickup_address) }}</dd></div>
                             <div class="{{ $row }}"><dt class="text-ink-secondary">Return</dt><dd>{{ $place($r->returnLocation, $r->return_address) }}</dd></div>
-                            <div class="{{ $row }}"><dt class="text-ink-secondary">Car</dt><dd>{{ $r->vehicleClass->displayName() }}{{ $r->vehicle ? ' · Unit '.$r->vehicle->unit_number : '' }}</dd></div>
+                            <div class="{{ $row }}"><dt class="text-ink-secondary">Car</dt><dd>{{ $r->vehicleClass->displayName() }}{{ $r->vehicle ? ' · '.$r->vehicle->unit_number : '' }}</dd></div>
                         </dl>
                     </section>
                     @include('filament.reservations.parts.payments', ['r' => $r, 'owed' => $owed])

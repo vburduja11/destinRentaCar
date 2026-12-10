@@ -17,6 +17,7 @@ use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
@@ -126,11 +127,11 @@ class InspectionWizard extends Page
         return $i->kind->label().' inspection'.($i->vehicle ? ' · '.$i->vehicle->unit_number : '');
     }
 
-    public function getSubheading(): string
+    public function getSubheading(): HtmlString
     {
         $r = $this->inspection()->reservation;
 
-        return collect(['#'.$r->number, $r->customer?->name, $r->vehicleClass?->displayName()])->filter()->implode(' · ');
+        return new HtmlString(collect(['<a href="'.e(ReservationWorkspace::getUrl(['number' => $r->number])).'" class="font-medium text-ink underline decoration-border-strong underline-offset-4 hover:decoration-ink">#'.e($r->number).'</a>', e((string) $r->customer?->name), e((string) $r->vehicleClass?->displayName())])->filter()->implode(' · '));
     }
 
     public function getBreadcrumbs(): array

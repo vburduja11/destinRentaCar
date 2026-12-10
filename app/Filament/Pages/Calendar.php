@@ -173,6 +173,6 @@ class Calendar extends Page
 
             return;
         }
-        Notification::make()->success()->title('#'.$r->number.' is on Unit '.$v->unit_number)->send();
+        Notification::make()->success()->title('#'.$r->number.' is on '.$v->unit_number)->send();
     }
 }

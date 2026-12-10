@@ -48,7 +48,7 @@
                 <tbody>
                     @foreach ($recent as $i)
                         <tr wire:key="done-{{ $i->id }}" class="border-t border-border text-admin-body">
-                            <td class="px-5 py-3.5 font-medium text-ink">#{{ $i->reservation->number }}<span class="block text-label-s font-normal text-ink-secondary">{{ $i->reservation->customer?->name }}</span></td>
+                            <td class="px-5 py-3.5 font-medium text-ink"><x-booking-link :number="$i->reservation->number" /><span class="block text-label-s font-normal text-ink-secondary">{{ $i->reservation->customer?->name }}</span></td>
                             <td class="px-5 py-3.5 text-ink">{{ $i->kind->label() }}</td>
                             <td class="px-5 py-3.5 text-ink">{{ $i->vehicle?->unit_number }}</td>
                             <td class="px-5 py-3.5 text-ink-secondary">{{ LocalTime::format($i->completed_at, 'M j, g:i A') }}{{ $i->staff ? ' · '.$i->staff->name : '' }}</td>

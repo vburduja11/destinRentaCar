@@ -17,7 +17,7 @@
         @switch($tab)
             @case('vehicle')
                 <li class="{{ $item }}">
-                    <span class="flex-1 text-admin-body text-ink">{{ $r->vehicleClass->displayName() }}{{ $r->vehicle ? ' · Unit '.$r->vehicle->unit_number : ' · no car assigned yet (assigned at pickup)' }}</span>
+                    <span class="flex-1 text-admin-body text-ink">{{ $r->vehicleClass->displayName() }}{{ $r->vehicle ? ' · '.$r->vehicle->unit_number : ' · no car assigned yet (assigned at pickup)' }}</span>
                     @if ($r->vehicle)<a class="{{ $link }}" href="{{ route('filament.admin.resources.vehicles.view', $r->vehicle_id) }}">Open car</a>@endif
                 </li>
                 @break
