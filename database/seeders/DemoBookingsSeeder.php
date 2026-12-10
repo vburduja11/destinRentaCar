@@ -216,7 +216,7 @@ class DemoBookingsSeeder extends Seeder
         $inspections->saveCarAndMiles($inspection, $vehicleId, $miles, $fuel, UploadedFile::fake()->image('dashboard.jpg', 1200, 800));
         $inspections->saveQuickCheck($inspection, [], null);
         if ($damage) {
-            $inspections->addDamage($inspection, 'front', 0.32, 0.58, 'scratch', 'Front bumper', 'New scratch, about 4 inches', 25000, [UploadedFile::fake()->image('scratch.jpg', 1200, 800)]);
+            $inspections->addDamage($inspection, 'front', 32, 58, 'scratch', 'Front bumper', 'New scratch, about 4 inches', 25000, [UploadedFile::fake()->image('scratch.jpg', 1200, 800)]);
         }
         $inspections->damageDone($inspection);
         $inspections->saveCondition($inspection, [], 'good');

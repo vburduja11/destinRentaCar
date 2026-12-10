@@ -14,12 +14,14 @@ use App\Filament\Pages\Customers;
 use App\Filament\Pages\ReservationWorkspace;
 use App\Filament\Pages\SignAtCounter;
 use App\Mail\PayLink;
+use App\Models\Document;
 use App\Models\Driver;
 use App\Models\Location;
 use App\Support\LocalTime;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Spatie\Activitylog\Models\Activity;
 
@@ -130,4 +132,20 @@ it('links back to the booking from its agreement, payments and deposits pages', 
 
     Livewire::withQueryParams(['agreement' => $agreement->id])->test(Agreements::class)->assertSee($url, false);
     $this->get(SignAtCounter::getUrl(['agreement' => $agreement->id]))->assertOk()->assertSee($url, false);
+});
+
+it('lists the booking documents with view and download links, and regenerates a new version', function () {
+    Storage::fake('documents');
+    $this->actingAs(counterStaff());
+
+    $page = Livewire::test(ReservationWorkspace::class, ['number' => $this->phone->number])->set('tab', 'documents')
+        ->assertSee('Reservation Confirmation')->assertSee('Invoice & Payment Receipt')->assertSee('Not issued yet');
+
+    $page->call('issueDocument', 'invoice')->assertSee('INV-'.substr($this->phone->number, 4).'-1')->assertSee('v1');
+    $page->call('issueDocument', 'invoice')->assertSee('v2');
+
+    $doc = Document::where('kind', 'invoice')->latest('version')->first();
+    expect($doc->version)->toBe(2)->and($doc->created_by)->not->toBeNull();
+    $page->assertSee(route('admin.document', $doc), false);
+    expect(Activity::where('description', 'like', 'Invoice & Payment Receipt v2 issued%')->exists())->toBeTrue();
 });

@@ -70,7 +70,6 @@
                 @endforelse
                 @break
             @case('agreements')
-            @case('documents')
                 @forelse ($r->agreements()->orderBy('id')->get() as $a)
                     <li class="{{ $item }}">
                         <span class="flex-1 text-admin-body text-ink">Rental agreement {{ $a->number }} · v{{ $a->version }}</span>
@@ -78,8 +77,31 @@
                         <a class="{{ $link }}" href="{{ Agreements::getUrl(['agreement' => $a->id]) }}">Open</a>
                     </li>
                 @empty
-                    <li class="py-3 text-admin-body text-ink-secondary">No documents yet.</li>
+                    <li class="py-3 text-admin-body text-ink-secondary">No agreement yet.</li>
                 @endforelse
+                @break
+            @case('documents')
+                @foreach ($this->documentRows() as $row)
+                    <li class="{{ $item }}">
+                        <span class="flex min-w-0 flex-1 flex-col">
+                            <span class="text-admin-body font-medium text-ink">{{ $row['kind']->title() }}</span>
+                            <span class="text-label-s text-ink-secondary">
+                                @if ($row['latest'])
+                                    {{ $row['latest']->number }} · v{{ $row['latest']->version }} · {{ LocalTime::format($row['latest']->created_at, 'M j, g:i A') }}{{ $row['versions'] > 1 ? ' · '.$row['versions'].' versions kept' : '' }}
+                                @else
+                                    Not issued yet
+                                @endif
+                            </span>
+                        </span>
+                        @if ($row['latest'])
+                            <a class="{{ $link }}" href="{{ route('admin.document', $row['latest']) }}" target="_blank" rel="noopener">View<span class="sr-only"> {{ $row['kind']->title() }}</span></a>
+                            <a class="{{ $link }}" href="{{ route('admin.document', ['document' => $row['latest'], 'download' => 1]) }}">Download<span class="sr-only"> {{ $row['kind']->title() }}</span></a>
+                        @endif
+                        @can('reservations.edit')
+                            <button type="button" class="{{ $link }}" wire:click="issueDocument('{{ $row['kind']->value }}')" wire:loading.attr="disabled">{{ $row['latest'] ? 'Regenerate' : 'Create' }}<span class="sr-only"> {{ $row['kind']->title() }}</span></button>
+                        @endcan
+                    </li>
+                @endforeach
                 @break
             @case('emails')
                 @forelse ($this->activity()->filter(fn ($a) => str_contains(strtolower($a->description), 'sent') || str_contains(strtolower($a->description), 'email')) as $a)

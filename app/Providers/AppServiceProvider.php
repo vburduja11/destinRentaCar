@@ -48,5 +48,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Website building blocks from Figma: <x-site::logo>, <x-site::button>, <x-site::car-card>, ...
         Blade::anonymousComponentPath(resource_path('views/site/partials'), 'site');
+        // PDF building blocks (spec §6): <x-pdf::layout>, <x-pdf::parts.hero>
+        Blade::anonymousComponentPath(resource_path('views/pdf'), 'pdf');
     }
 }
