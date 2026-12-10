@@ -61,6 +61,12 @@ interface PaymentGateway
 
     public function retrieveRefund(string $id): RefundResult;
 
+    /** @return list<PaymentIntentResult> PaymentIntents created from $from to $to, both included (nightly reconcile). */
+    public function listPaymentIntents(\DateTimeInterface $from, \DateTimeInterface $to): array;
+
+    /** @return list<RefundResult> Refunds created from $from to $to, both included (nightly reconcile). */
+    public function listRefunds(\DateTimeInterface $from, \DateTimeInterface $to): array;
+
     /** @throws InvalidWebhook */
     public function webhookEvent(string $payload, string $signature): WebhookEvent;
 }

@@ -139,6 +139,32 @@ final class StripePaymentGateway implements PaymentGateway
         return $this->guard(fn () => $this->refundResult($this->stripe->refunds->retrieve($id)));
     }
 
+    public function listPaymentIntents(\DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        return $this->guard(function () use ($from, $to) {
+            $list = [];
+            $page = $this->stripe->paymentIntents->all(['created' => ['gte' => $from->getTimestamp(), 'lte' => $to->getTimestamp()], 'limit' => 100]);
+            foreach ($page->autoPagingIterator() as $intent) {
+                $list[] = $this->result($intent);
+            }
+
+            return $list;
+        });
+    }
+
+    public function listRefunds(\DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        return $this->guard(function () use ($from, $to) {
+            $list = [];
+            $page = $this->stripe->refunds->all(['created' => ['gte' => $from->getTimestamp(), 'lte' => $to->getTimestamp()], 'limit' => 100]);
+            foreach ($page->autoPagingIterator() as $refund) {
+                $list[] = $this->refundResult($refund);
+            }
+
+            return $list;
+        });
+    }
+
     /**
      * Creates and confirms a card PaymentIntent on a saved card. A decline (or "authentication
      * required" off session) comes back as the intent Stripe left behind, with its decline code.

@@ -49,6 +49,9 @@ final class FakePaymentGateway implements PaymentGateway
     /** @var array<string, RefundResult> keyed by idempotency key */
     private array $refundKeys = [];
 
+    /** @var array<string, int> intent or refund id => when this fake created it (unix time), for the list calls */
+    private array $createdAt = [];
+
     public function publishableKey(): ?string
     {
         return config('services.stripe.key') ?: null;
@@ -73,6 +76,7 @@ final class FakePaymentGateway implements PaymentGateway
 
         $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'metadata' => $metadata, 'manual_capture' => $manualCapture, 'customer' => $customerId, 'save_card' => $saveCard];
         $id = 'pi_fake_'.Str::lower(Str::random(16));
+        $this->createdAt[$id] = now()->getTimestamp();
 
         return $this->created[$idempotencyKey] = self::$intents[$id] = new PaymentIntentResult(
             id: $id,
@@ -94,6 +98,7 @@ final class FakePaymentGateway implements PaymentGateway
         }
         $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'metadata' => $metadata, 'manual_capture' => true, 'customer' => $customerId, 'payment_method' => $paymentMethodId, 'off_session' => $offSession];
         $id = 'pi_fake_'.Str::lower(Str::random(16));
+        $this->createdAt[$id] = now()->getTimestamp();
         $card = new CardDetails('visa', '4242', 12, 2030, 'credit');
 
         return $this->created[$idempotencyKey] = self::$intents[$id] = match ($this->nextHold) {
@@ -145,6 +150,7 @@ final class FakePaymentGateway implements PaymentGateway
         }
         $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'metadata' => $metadata, 'customer' => $customerId, 'payment_method' => $paymentMethodId, 'off_session' => $offSession];
         $id = 'pi_fake_'.Str::lower(Str::random(16));
+        $this->createdAt[$id] = now()->getTimestamp();
         $card = new CardDetails('visa', '4242', 12, 2030, 'credit');
 
         return $this->created[$idempotencyKey] = self::$intents[$id] = match ($this->nextCharge) {
@@ -165,6 +171,7 @@ final class FakePaymentGateway implements PaymentGateway
             return $this->refundKeys[$idempotencyKey];
         }
         $id = 're_fake_'.Str::lower(Str::random(16));
+        $this->createdAt[$id] = now()->getTimestamp();
         $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'payment_intent' => $paymentIntentId, 'metadata' => $metadata];
 
         return $this->refundKeys[$idempotencyKey] = $this->refunds[$id] = new RefundResult($id, $amountCents, 'succeeded');
@@ -173,6 +180,27 @@ final class FakePaymentGateway implements PaymentGateway
     public function retrieveRefund(string $id): RefundResult
     {
         return $this->refunds[$id] ?? throw new InvalidArgumentException("No such refund: {$id}");
+    }
+
+    /** Only what this fake created (Stripe lists one account; the static intents are shared by every fake). */
+    public function listPaymentIntents(\DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        return array_values(array_map(fn (string $id) => self::$intents[$id], array_filter(
+            array_keys($this->createdAt),
+            fn (string $id) => isset(self::$intents[$id]) && $this->createdAt[$id] >= $from->getTimestamp() && $this->createdAt[$id] <= $to->getTimestamp(),
+        )));
+    }
+
+    public function listRefunds(\DateTimeInterface $from, \DateTimeInterface $to): array
+    {
+        return array_values(array_filter($this->refunds,
+            fn (RefundResult $r) => ($this->createdAt[$r->id] ?? 0) >= $from->getTimestamp() && ($this->createdAt[$r->id] ?? 0) <= $to->getTimestamp()));
+    }
+
+    /** Test helper: count an intent made outside this fake (seedHold) as created now, for the list calls. */
+    public function track(string $id): void
+    {
+        $this->createdAt[$id] = now()->getTimestamp();
     }
 
     /** Test helper: the renter finishes 3-D Secure on the iPad. */

@@ -16,3 +16,5 @@ Schedule::command('data:prune')->dailyAt('03:30')->withoutOverlapping();
 // Notion I8: nightly encrypted backup, kept 30 days. Runs only when BACKUP_ARCHIVE_PASSWORD is set.
 Schedule::command('backup:run')->dailyAt('02:00')->withoutOverlapping()->when(fn () => filled(config('backup.backup.password')));
 Schedule::command('backup:clean')->dailyAt('02:45')->withoutOverlapping()->when(fn () => filled(config('backup.backup.password')));
+// Spec §10 (QA BUG-05): nightly Stripe vs admin check, after the night's holds and releases have settled.
+Schedule::command('stripe:reconcile')->dailyAt('04:00')->timezone('America/Chicago')->withoutOverlapping();
