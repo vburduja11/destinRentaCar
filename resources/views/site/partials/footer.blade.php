@@ -1,9 +1,13 @@
-{{-- 10 Footer, desktop (Figma 277:565). Social circles only for pages the business has set. --}}
-@props(['business'])
+{{--
+  10 Footer (Figma page 3:3 "Car type page · Desktop" footer, 543:2072). Desktop: brand with social circles,
+  then Cars, Locations, Explore, Legal, Booking; the newsletter; the legal line. Phones: newsletter + legal line
+  only (the mobile header and launcher carry the contact). Social circles only for pages the business has set.
+--}}
+@props(['business', 'newsletter' => true, 'phoneLegal' => true]) {{-- phoneLegal: false where the page already prints the legal line on phones (home) --}}
 <footer {{ $attributes->class('bg-deepest') }}>
-    <div class="mx-auto flex max-w-[1440px] flex-col gap-12 px-20 pb-10 pt-20">
-        <div class="flex items-start gap-16">
-            <div class="flex w-[380px] shrink-0 flex-col items-start gap-[18px]">
+    <div class="mx-auto flex max-w-[1440px] flex-col gap-8 px-5 pb-10 pt-8 lg:gap-12 lg:px-20 lg:pt-20">
+        <div class="hidden items-start gap-10 lg:flex">
+            <div class="flex w-[330px] shrink-0 flex-col items-start gap-[18px]">
                 <x-site::logo dark />
                 <p class="flex items-center gap-2.5 text-body-s text-[#cfdbdc]"><x-site-map-pin class="size-[18px] text-gulf" aria-hidden="true" />{{ $business->addressOneLine() }}</p>
                 @if ($business->phone())
@@ -11,6 +15,16 @@
                 @endif
                 @if ($business->email())
                     <a href="mailto:{{ $business->email() }}" class="flex items-center gap-2.5 text-body-s text-[#cfdbdc] hover:text-white"><x-site-message class="size-[18px] text-gulf" aria-hidden="true" />{{ $business->email() }}</a>
+                @endif
+                @if ($business->instagramUrl() || $business->facebookUrl())
+                    <div class="flex gap-2.5" aria-label="Follow us">
+                        @if ($business->instagramUrl())
+                            <a href="{{ $business->instagramUrl() }}" target="_blank" rel="noopener" class="flex size-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white hover:bg-white/20" aria-label="Instagram (opens in a new tab)"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
+                        @endif
+                        @if ($business->facebookUrl())
+                            <a href="{{ $business->facebookUrl() }}" target="_blank" rel="noopener" class="flex size-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-[20px] font-semibold text-white hover:bg-white/20" aria-label="Facebook (opens in a new tab)"><span aria-hidden="true">f</span></a>
+                        @endif
+                    </div>
                 @endif
             </div>
             @php
@@ -34,23 +48,12 @@
                     </ul>
                 </nav>
             @endforeach
-            @if ($business->instagramUrl() || $business->facebookUrl())
-                <div class="flex shrink-0 flex-col gap-3.5">
-                    <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf">Follow</p>
-                    <div class="flex gap-2.5">
-                        @if ($business->instagramUrl())
-                            <a href="{{ $business->instagramUrl() }}" target="_blank" rel="noopener" class="flex size-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white hover:bg-white/20" aria-label="Instagram (opens in a new tab)"><svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg></a>
-                        @endif
-                        @if ($business->facebookUrl())
-                            <a href="{{ $business->facebookUrl() }}" target="_blank" rel="noopener" class="flex size-10 items-center justify-center rounded-full border border-white/15 bg-white/10 text-[20px] font-semibold text-white hover:bg-white/20" aria-label="Facebook (opens in a new tab)"><span aria-hidden="true">f</span></a>
-                        @endif
-                    </div>
-                    <p class="text-caption font-medium text-[#a3b1b3]">{{ collect([$business->instagramUrl() ? 'Instagram' : null, $business->facebookUrl() ? 'Facebook' : null])->filter()->implode(' · ') }}</p>
-                </div>
-            @endif
         </div>
-        <div class="h-px w-full bg-white/10"></div>
-        <div class="flex justify-between text-caption font-medium text-[#a3b1b3]">
+        @if ($newsletter)
+            @include('site.partials.newsletter')
+        @endif
+        <div class="hidden h-px w-full bg-white/10 lg:block"></div>
+        <div @class(['flex-wrap justify-between gap-x-4 gap-y-1 text-caption font-medium text-[#a3b1b3]', 'flex' => $phoneLegal, 'hidden lg:flex' => ! $phoneLegal])>
             <p>© {{ now()->year }} {{ $business->name() }}</p>
             <p>Payments secured by Stripe</p>
         </div>

@@ -12,7 +12,7 @@ class SeoController
     public const AI_CRAWLERS = ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'Claude-SearchBot', 'PerplexityBot', 'Google-Extended', 'Applebot-Extended'];
 
     /** Never indexed: staff, a renter's own booking, signed links, Livewire and booking steps with a query string. */
-    public const DISALLOW = ['/admin', '/my-booking', '/booking/', '/book/return', '/book/phone', '/book?', '/livewire', '/*?*signature='];
+    public const DISALLOW = ['/admin', '/my-booking', '/booking/', '/book/return', '/book/phone', '/book?', '/livewire', '/newsletter/', '/*?*signature='];
 
     public function sitemap(PublicPages $pages): Response
     {

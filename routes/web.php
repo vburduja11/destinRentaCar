@@ -10,6 +10,8 @@ use App\Http\Controllers\Documents\RenterDocumentController;
 use App\Http\Controllers\Documents\StaffDocumentController;
 use App\Http\Controllers\LlmsController;
 use App\Http\Controllers\Manage\OpenBookingController;
+use App\Http\Controllers\NewsletterController;
+use App\Http\Controllers\NewsletterCsvController;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
 use App\Http\Controllers\ReportCsvController;
@@ -74,6 +76,14 @@ if (! app()->isProduction()) {
 // Old destinrentacar.com addresses (/en, /en/category/14, /en/single-car/…) move here for good.
 Route::get('/en/{path?}', fn (LandingPages $pages, ?string $path = null) => redirect($pages->oldPath('en/'.($path ?? '')), 301))
     ->where('path', '.*')->name('old-site');
+
+// Footer newsletter (Figma "Newsletter signup"): double opt-in; the email links are signed.
+Route::post('/newsletter', [NewsletterController::class, 'subscribe'])->middleware('throttle:6,1')->name('newsletter.subscribe');
+Route::middleware('signed')->group(function () {
+    Route::get('/newsletter/confirm/{token}', [NewsletterController::class, 'confirm'])->name('newsletter.confirm');
+    Route::get('/newsletter/unsubscribe/{token}', [NewsletterController::class, 'unsubscribe'])->name('newsletter.unsubscribe');
+});
+Route::get('/admin/newsletter.csv', NewsletterCsvController::class)->middleware('auth')->name('admin.newsletter.csv');
 
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');

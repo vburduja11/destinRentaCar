@@ -7,7 +7,7 @@
     $business = app(\App\Domain\Settings\BusinessIdentity::class);
     $label = $page['label'];
     $noun = $page['noun'];
-    $plural = \Illuminate\Support\Str::plural($noun);
+    $plural = ctype_upper($noun) ? $noun.'s' : \Illuminate\Support\Str::plural($noun); // SUV → SUVs
     $names = $classes->map(fn ($c) => $c->name)->join(', ', ' or ');
     $airportCodes = $airports->map(fn ($l) => strtoupper($l->code))->join(', ', ' and ');
     $golf = in_array('golf_car', $kinds, true);

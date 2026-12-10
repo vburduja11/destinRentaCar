@@ -608,9 +608,18 @@ Please confirm:
 - **Ford Mustang: a convertible?** The page address says "convertible", but no text claims it is one.
 - **Insurance and damage texts:** they are SAMPLE and need an attorney's review before they are shown as answers.
 
-### Not done
+### Figma
 
-There are no Figma frames yet for the new templates (car page, location page, cookie banner). They reuse the site's existing components and tokens, and should be added to Figma `KfFe8HpFEpr1L6obugOL0E` so the design file stays the source of truth.
+The new templates are designed in Figma `KfFe8HpFEpr1L6obugOL0E` and built from its components:
+- **Page 3:3 (info pages):** car type page and location page (VPS), desktop and mobile.
+- **Page 3:2, section "Components · Newsletter, cookie consent & landing pages":** the components *Newsletter signup* (desktop and mobile × default, error and success), *Cookie consent*, *Quick answer*, *Fact row*, *Landing car card* and *Last updated*.
+- **New footer** (brand, Cars, Locations, Explore, Legal, Booking and the newsletter) on every desktop page, plus a newsletter band at the end of each mobile page. The nav now reads Rent a car · Cars · Locations · How it works · FAQ · My booking.
+
+### Footer newsletter (Dec 11)
+
+- **Double opt-in:** the signup only sends a "Confirm your email" message by SMTP. Signed confirm and one-click unsubscribe links, rate limit 6 a minute, a hidden honeypot field, and the same answer whether or not the address is already on the list.
+- **Admin:** *Fleet & customers › Newsletter* (owner and manager) lists every signup and downloads a CSV of the confirmed addresses.
+- **Not built:** sending the newsletter itself. Export the CSV into your email tool, or ask for a send screen.
 
 ---
 

@@ -16,7 +16,7 @@
         $phone = $business->phone();
         $tel = $business->phoneE164();
         $nav = \Illuminate\Support\Facades\Blade::render('<x-site::nav :business="$business" />', ['business' => $business]);
-        $footer = \Illuminate\Support\Facades\Blade::render('<x-site::footer :business="$business" class="hidden lg:block" />', ['business' => $business]);
+        $footer = \Illuminate\Support\Facades\Blade::render('<x-site::footer :business="$business" :newsletter="false" class="hidden lg:block" />', ['business' => $business]);
     } catch (\Throwable) {
         $business = null;
         $name = 'Destin Rent A Car';

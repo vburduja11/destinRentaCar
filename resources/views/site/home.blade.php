@@ -31,7 +31,7 @@
             @include('site.home.mobile.more')
         </div>
     </main>
-    <x-site::footer :business="$business" class="hidden lg:block" />
+    <x-site::footer :business="$business" :phone-legal="false" />
     <x-site::contact-launcher :business="$business" class="max-lg:hidden" />
     @include('site.home.mobile.nav')
     @include('site.home.mobile.sheets')
