@@ -9,10 +9,13 @@ use App\Domain\Emails\Emails;
 use App\Domain\Manage\PayLinks;
 use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Reservations\ReservationStatus;
+use App\Domain\Reservations\StaffEdits;
 use App\Domain\Settings\BusinessIdentity;
+use App\Jobs\ProcessStripeEvent;
 use App\Mail\BookingEmail;
 use App\Models\Driver;
 use App\Models\EmailLog;
+use App\Models\StripeEvent;
 use App\Support\LocalTime;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Collection;
@@ -149,4 +152,60 @@ it('shows the website logo at the top of every HTML email, linked, not attached'
 
     expect(EmailLog::where('kind', 'c01')->first()->html)->toContain('src="'.asset('images/email-logo.png').'"')->toContain('alt="Destin Rent A Car"')
         ->and(collect(EmailLog::where('kind', 'c01')->first()->attachments)->filter(fn ($n) => str_ends_with($n, '.png')))->toBeEmpty();
+});
+
+/* QA BUG-09: the three staff alerts (S03 payment failed, S04 deposit expiring, S05 dispute opened). */
+
+it('tells owners and managers when an off-session charge is declined (S03)', function () {
+    $r = managedBooking($this);
+    $this->gateway->nextCharge = 'declined';
+
+    app(StaffEdits::class)->addCharge($r, 'Lost key fob', 8500, $this->manager);
+
+    $s03 = emailsSent(EmailKind::StaffPaymentFailed);
+    expect($s03)->toHaveCount(2)
+        ->and($s03->pluck('to.0.address')->all())->toEqualCanonicalizing(['owner@example.com', 'manager@example.com'])
+        ->and($s03->first()->message->subject)->toBe('Charge failed on #'.$r->number.' · $85.00')
+        ->and($s03->first()->message->rows)->toContain(['Card', 'Visa •• 4242'])->toContain(['Reason', 'card_declined'])
+        ->and($s03->first()->message->intro)->toBe('A charge added in the workspace was declined. Send the renter a pay link.')
+        ->and($s03->first()->message->buttonLabel)->toBe('Open payments');
+    expect(EmailLog::where('kind', 's03')->first()->html)->toContain('Charge failed')->not->toContain('4242424242424242');
+});
+
+it('warns once when a deposit hold will lapse while the car is out (S04)', function () {
+    $r = managedBooking($this);
+    setPolicy('money.deposit_default_cents', 25000);
+    setPolicy('money.long_rental_deposit', null);
+    $deposit = app(Deposits::class)->place($r->fresh(), $this->manager);
+    $r->update(['status' => ReservationStatus::CheckedOut]);
+    $deposit->update(['expires_at' => now()->addHours(12)]);
+
+    app(Deposits::class)->runDue();
+    app(Deposits::class)->runDue();
+
+    $s04 = emailsSent(EmailKind::StaffDepositExpiring);
+    expect($s04)->toHaveCount(2)
+        ->and($s04->first()->message->subject)->toBe('Deposit hold expiring on #'.$r->number)
+        ->and($s04->first()->message->heading)->toBe('Hold expires '.LocalTime::format(now()->addHours(12), 'M j, g:i A'))
+        ->and($s04->first()->message->rows)->toContain(['Hold', '$250.00'])->toContain(['Card', 'Visa •• 4242']);
+    expect(EmailLog::where('kind', 's04')->count())->toBe(2);   // one per staff member, once
+});
+
+it('tells owners and managers about a dispute with the deadline (S05)', function () {
+    $r = managedBooking($this);
+    $pi = $r->payments()->first()->stripe_payment_intent_id;
+    $event = StripeEvent::create(['stripe_id' => 'evt_dispute_1', 'type' => 'charge.dispute.created', 'object_id' => 'dp_1', 'payload' => [
+        'data' => ['object' => ['id' => 'dp_1', 'payment_intent' => $pi, 'amount' => 32250, 'reason' => 'product_not_received',
+            'evidence_details' => ['due_by' => LocalTime::toUtc('2027-06-20 22:59')->getTimestamp()]]],
+    ]]);
+
+    ProcessStripeEvent::dispatchSync($event->id);
+    ProcessStripeEvent::dispatchSync($event->id);   // a repeat changes nothing
+
+    $s05 = emailsSent(EmailKind::StaffDisputeOpened);
+    expect($s05)->toHaveCount(2)
+        ->and($s05->first()->message->subject)->toBe('Dispute opened on #'.$r->number)
+        ->and($s05->first()->message->heading)->toBe('Dispute · $322.50')
+        ->and($s05->first()->message->rows)->toBe([['Booking', '#'.$r->number], ['Reason', 'Product not received'], ['Respond by', 'Jun 20, 2027']]);
+    expect(emailsSent(EmailKind::StaffDisputeOpened)->pluck('to.0.address')->all())->not->toContain('counter@example.com');
 });
