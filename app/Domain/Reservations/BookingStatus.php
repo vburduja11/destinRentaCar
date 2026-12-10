@@ -30,6 +30,23 @@ final readonly class BookingStatus
         };
     }
 
+    /**
+     * The three checks before a car goes out (Figma A01 next-up card, A02 counter cards).
+     *
+     * @return array{paid: bool, license: string, signed: bool} license: ok, review or none
+     */
+    public static function checks(Reservation $r): array
+    {
+        $drivers = $r->drivers()->get();
+        $agreement = $r->agreements()->where('status', '!=', AgreementStatus::Voided)->latest('id')->first();
+
+        return [
+            'paid' => $r->status !== ReservationStatus::PendingPayment && $r->balanceCents() <= 0,
+            'license' => $drivers->isEmpty() ? 'none' : ($drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'ok' : 'review'),
+            'signed' => $agreement?->status === AgreementStatus::Signed,
+        ];
+    }
+
     private static function beforePickup(Reservation $r): self
     {
         if ($r->balanceCents() > 0) {

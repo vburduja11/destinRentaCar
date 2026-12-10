@@ -72,6 +72,10 @@ class ReservationWorkspace extends Page
     {
         $this->number = $number;
         $this->booking();
+        // From the counter's "Take payment" (?pay=1): open the payment dialog straight away.
+        if (request()->boolean('pay') && $this->owed() > 0 && Auth::user()?->can('reservations.edit')) {
+            $this->payHere(app(BalancePayments::class));
+        }
     }
 
     public function booking(): Reservation
