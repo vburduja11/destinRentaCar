@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Agreements\AgreementSigning;
+use App\Domain\Fleet\CarReady;
 use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Inspections\Fuel;
@@ -182,6 +183,26 @@ class InspectionWizard extends Page
 
         return Reservation::query()->with('vehicle')->where('vehicle_class_id', $r->vehicle_class_id)->whereKeyNot($r->id)
             ->where('status', ReservationStatus::CheckedOut)->whereNotNull('vehicle_id')->orderBy('return_at')->get();
+    }
+
+    /** @return Collection<int, Vehicle> cars of the booked class still being cleaned (one tap from Ready) */
+    public function carsCleaning(): Collection
+    {
+        return Vehicle::query()->with('vehicleClass')->where('vehicle_class_id', $this->inspection()->reservation->vehicle_class_id)
+            ->where('status', VehicleStatus::Cleaning)->orderBy('unit_number')->get();
+    }
+
+    public function markReady(int $vehicleId): void
+    {
+        $car = Vehicle::query()->findOrFail($vehicleId);
+        try {
+            app(CarReady::class)->mark($car, auth()->user());
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title('Not marked ready')->body((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title($car->label().' is ready')->send();
     }
 
     public function goTo(int $step): void

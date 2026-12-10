@@ -52,6 +52,10 @@
                         @empty
                             <div class="flex flex-col gap-1 text-admin-body text-ink-secondary">
                                 <p class="font-medium text-ink">No {{ $inspection->reservation->vehicleClass->name }} is ready yet, and no similar one is free.</p>
+                                @foreach ($this->carsCleaning() as $dirty)
+                                    <p class="flex flex-wrap items-center gap-3">{{ $dirty->plateLine() }} is being cleaned.
+                                        <x-filament::button size="sm" icon="heroicon-o-check-circle" wire:click="markReady({{ $dirty->id }})" wire:loading.attr="disabled">Mark ready</x-filament::button></p>
+                                @endforeach
                                 @foreach ($this->carsOut() as $out)
                                     <p>{{ $out->vehicle->plateLine() }} is still out on <a href="{{ \App\Filament\Pages\ReservationWorkspace::getUrl(['number' => $out->number]) }}" class="font-semibold text-gulf-deep hover:underline">#{{ $out->number }}</a>, due back {{ \App\Support\LocalTime::format($out->return_at, 'M j, g:i A') }}{{ $out->return_at->isPast() ? ' (late)' : '' }}.</p>
                                 @endforeach

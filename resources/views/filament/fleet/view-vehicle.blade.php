@@ -22,6 +22,12 @@
                     <x-status-badge :tone="$car->status->tone()" :label="$car->status->label()" />
                 </div>
                 <p class="text-admin-body text-ink-secondary">{{ $car->factsLine() }}</p>
+                @if ($car->status === \App\Domain\Fleet\VehicleStatus::Cleaning)
+                    <div class="flex flex-wrap items-center gap-3 rounded-[14px] bg-warning-bg px-4 py-3">
+                        <p class="flex-1 text-admin-body text-ink">Cleaned and checked? Put it back in the fleet.</p>
+                        <x-filament::button size="lg" icon="heroicon-o-check-circle" wire:click="markReady" wire:loading.attr="disabled">Mark ready</x-filament::button>
+                    </div>
+                @endif
                 @if ($this->canManage())
                     <div class="flex flex-wrap items-center gap-2">
                         {{ $this->blockDatesAction }}

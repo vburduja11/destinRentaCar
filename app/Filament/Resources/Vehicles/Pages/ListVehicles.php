@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Vehicles\Pages;
 
+use App\Domain\Fleet\CarReady;
 use App\Domain\Fleet\FleetSummary;
 use App\Domain\Fleet\VehicleCategory;
 use App\Domain\Fleet\VehicleStatus;
@@ -10,10 +11,12 @@ use App\Filament\Resources\Vehicles\VehicleResource;
 use App\Models\Vehicle;
 use App\Models\VehicleClass;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\IconPosition;
 use Filament\Support\Enums\Size;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 
 /** Figma A09: card grid with class chips and status chips. */
@@ -92,5 +95,18 @@ class ListVehicles extends Page
                 ->url(VehicleResource::getUrl('create'))
                 ->visible(fn () => VehicleResource::canCreate()),
         ];
+    }
+
+    public function markReady(int $vehicleId): void
+    {
+        $car = Vehicle::query()->findOrFail($vehicleId);
+        try {
+            app(CarReady::class)->mark($car, auth()->user());
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title('Not marked ready')->body((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title($car->label().' is ready')->send();
     }
 }
