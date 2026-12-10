@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Deposits\DepositStatus;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
@@ -53,7 +54,7 @@ it('starts the pickup when everything is done', function () {
 it('refuses a booking that is not paid in full', function () {
     $r = ($this->booking)(['paid']);
 
-    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('Paid in full ($322.50 still owed)')
+    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('Not paid in full ($322.50 still owed)')
         ->and(Inspection::count())->toBe(0);
 });
 
@@ -61,13 +62,13 @@ it('refuses a booking still awaiting payment', function () {
     $r = ($this->booking)();
     $r->update(['status' => ReservationStatus::PendingPayment]);
 
-    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('Paid in full');
+    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('Not paid in full');
 });
 
 it('refuses a booking with no driver', function () {
     $r = ($this->booking)(['drivers']);
 
-    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('A driver with an approved license (no driver yet)');
+    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('No driver with an approved license yet');
 });
 
 it('rule 23: an unapproved license is checked at the counter first', function () {
@@ -75,7 +76,7 @@ it('rule 23: an unapproved license is checked at the counter first', function ()
     $r = ($this->booking)();
     $r->drivers()->first()->update(['status' => DriverStatus::Pending]);
 
-    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('License approved for Jordan A. Reyes (check it now in Driver approval)');
+    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('License not approved for Jordan A. Reyes (check it now in Driver approval)');
 });
 
 it('rule 23: an unapproved license blocks the pickup when the owner chose so', function () {
@@ -83,19 +84,19 @@ it('rule 23: an unapproved license blocks the pickup when the owner chose so', f
     $r = ($this->booking)();
     $r->drivers()->first()->update(['status' => DriverStatus::NeedsPhoto]);
 
-    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('License approved for Jordan A. Reyes (no pickup until approved)');
+    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('License not approved for Jordan A. Reyes (no pickup until approved)');
 });
 
 it('refuses an unsigned agreement', function () {
     $r = ($this->booking)(['signed']);
 
-    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('Agreement signed');
+    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('Agreement not signed yet');
 });
 
 it('rule 5 at pickup: refuses until the deposit hold is placed', function () {
     $r = ($this->booking)(['deposit']);
 
-    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('Deposit hold placed');
+    expect(refusal(fn () => startPickup($r, counterStaff())))->toContain('Deposit hold not placed yet');
 });
 
 it('rule 5 at booking: no deposit check at pickup', function () {
@@ -108,7 +109,7 @@ it('lists every missing step in one message', function () {
     $r = reservationWithAgreement('DRC-10459', 'Sam R. Ortiz')->reservation;
 
     expect(refusal(fn () => startPickup($r, counterStaff())))
-        ->toBe('Not ready for pickup: Paid in full ($322.50 still owed); A driver with an approved license (no driver yet); Agreement signed; Deposit hold placed.');
+        ->toBe('Not ready for pickup: Not paid in full ($322.50 still owed); No driver with an approved license yet; Agreement not signed yet; Deposit hold not placed yet.');
 });
 
 it('lets the owner go ahead anyway with a written reason, logged', function () {
@@ -122,7 +123,7 @@ it('lets the owner go ahead anyway with a written reason, logged', function () {
         ->and($log->causer_id)->toBe($owner->id)
         ->and($log->subject_id)->toBe($r->id)
         ->and($log->properties['reason'])->toBe('Renter signs the paper copy, tablet broken')
-        ->and($log->properties['missing'])->toBe(['Agreement signed']);
+        ->and($log->properties['missing'])->toBe(['Agreement not signed yet']);
 });
 
 it('refuses the override without a reason', function () {
@@ -156,9 +157,34 @@ it('refuses the workspace Start pickup too, and offers the owner the override', 
 
     Livewire::actingAs(owner())->test(ReservationWorkspace::class, ['number' => $r->number])
         ->assertSee('Not ready for pickup')
-        ->assertSee('Agreement signed')
+        ->assertSee('Agreement not signed yet')
         ->assertSee('Start pickup anyway')
         ->set('overrideReason', 'Signed on paper, scanned later')
         ->call('startPickupAnyway');
     expect(Inspection::count())->toBe(1);
+});
+
+it('fixes the deposit from the workspace: "Place deposit hold" puts it on and clears the gate', function () {
+    $r = ($this->booking)(['deposit']);
+    $r->customer->update(['stripe_customer_id' => 'cus_fake_jordan']);
+    $r->update(['deposit_payment_method_id' => 'pm_fake_visa']);   // a deposit card saved on Manage My Booking
+
+    Livewire::actingAs(counterStaff())->test(ReservationWorkspace::class, ['number' => $r->number])
+        ->assertSee('Deposit hold not placed yet')
+        ->assertSee('Place deposit hold')
+        ->call('placeDeposit')
+        ->assertNotified('Deposit on hold · #'.$r->number)
+        ->assertDontSee('Not ready for pickup');
+
+    expect($r->deposits()->where('status', DepositStatus::Held)->exists())->toBeTrue();
+});
+
+it('gives every missing step its own fix: take payment, check the license, sign the agreement', function () {
+    $r = ($this->booking)(['paid', 'signed']);
+    $r->drivers()->update(['status' => DriverStatus::Pending]);
+
+    Livewire::actingAs(counterStaff())->test(ReservationWorkspace::class, ['number' => $r->number])
+        ->assertSee('Not paid in full')->assertSee('Take payment')
+        ->assertSee('License not approved for '.$r->drivers()->first()->name)->assertSee('Check license')
+        ->assertSee('Agreement not signed yet')->assertSee('Sign at the counter');
 });

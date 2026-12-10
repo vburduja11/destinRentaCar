@@ -129,10 +129,10 @@ it('rule 23: the waiting message and the pickup gate follow the rule', function 
     setPolicy('drivers.approval_target_hours', 2);
     setPolicy('drivers.unapproved_at_pickup', 'block_pickup');
     expect(app(DriverReview::class)->waitingMessage())->toBe('Usually within 2 hours.')
-        ->and(app(PickupReadiness::class)->missing($r))->toContain('License approved for Jordan A. Reyes (no pickup until approved)');
+        ->and(app(PickupReadiness::class)->missing($r))->toContain('License not approved for Jordan A. Reyes (no pickup until approved)');
 
     setPolicy('drivers.unapproved_at_pickup', 'check_at_counter');
-    expect(app(PickupReadiness::class)->missing($r))->toContain('License approved for Jordan A. Reyes (check it now in Driver approval)');
+    expect(app(PickupReadiness::class)->missing($r))->toContain('License not approved for Jordan A. Reyes (check it now in Driver approval)');
 });
 
 it('rule 24: a rejected driver gets the refund the rule sets', function () {

@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Domain\Agreements\AgreementStatus;
 use App\Domain\Delivery\AirportHandoffs;
 use App\Domain\Deposits\DepositCards;
+use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\DepositStatus;
 use App\Domain\Documents\DocumentKind;
 use App\Domain\Documents\Documents;
@@ -164,7 +165,7 @@ class ReservationWorkspace extends Page
         return $r->status === ReservationStatus::Confirmed && $this->owed() === 0;
     }
 
-    /** @return list<string> what still stops the car leaving (empty once ready or past pickup) */
+    /** @return array<string, string> what still stops the car leaving (empty once ready or past pickup) */
     public function pickupMissing(): array
     {
         $r = $this->booking();
@@ -172,7 +173,27 @@ class ReservationWorkspace extends Page
             return [];
         }
 
-        return app(PickupReadiness::class)->missing($r);
+        return app(PickupReadiness::class)->steps($r);
+    }
+
+    /** "Place deposit hold" from the not-ready list: the same hold as Payments & Deposits › Place deposit. */
+    public function placeDeposit(Deposits $deposits): void
+    {
+        abort_unless($this->user()->can('payments.view'), 403);
+        $r = $this->booking();
+        try {
+            $deposit = $deposits->place($r, $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->danger()->title('Deposit not placed')->body((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        $card = $deposit->card();
+        match ($deposit->status) {
+            DepositStatus::Held => Notification::make()->success()->title('Deposit on hold · #'.$r->number)->body(Money::format($deposit->amount_cents).($card ? ' on '.ucfirst($card->brand).' •• '.$card->last4 : '').'.')->send(),
+            DepositStatus::NeedsAction => Notification::make()->warning()->title('The bank wants the renter to confirm')->body('Open Payments & Deposits and press "Confirm on this iPad" with the renter.')->send(),
+            default => Notification::make()->danger()->title('The card was declined')->body('Ask for another card. Code: '.$deposit->failure_code)->send(),
+        };
     }
 
     public function canOverridePickup(): bool

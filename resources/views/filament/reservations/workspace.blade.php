@@ -125,8 +125,23 @@
         <section class="drc-card flex flex-col gap-3 border-l-4 border-warning px-5 py-4" aria-labelledby="pickup-gate-title">
             <h2 id="pickup-gate-title" class="text-admin-body font-semibold text-ink">Not ready for pickup</h2>
             <ul class="flex flex-col gap-1 text-admin-body text-ink-secondary">
-                @foreach ($pickupMissing as $item)
-                    <li class="flex items-center gap-2"><x-filament::icon icon="heroicon-o-x-circle" class="size-4 text-error" />{{ $item }}</li>
+                @foreach ($pickupMissing as $key => $item)
+                    @php
+                        $agreementId = $key === 'agreement' ? $this->booking()->agreements()->where('status', '!=', \App\Domain\Agreements\AgreementStatus::Voided)->value('id') : null;
+                        $fixLink = match (true) {
+                            $key === 'paid' => ['Take payment', ReservationWorkspace::getUrl(['number' => $this->booking()->number, 'pay' => 1])],
+                            str_starts_with($key, 'license:') => ['Check license', \App\Filament\Pages\DriverApproval::getUrl(['driver' => (int) substr($key, 8)])],
+                            $key === 'agreement' && $agreementId !== null => ['Sign at the counter', \App\Filament\Pages\SignAtCounter::getUrl(['agreement' => $agreementId])],
+                            default => null,
+                        };
+                    @endphp
+                    <li class="flex flex-wrap items-center gap-x-3 gap-y-1"><span class="flex items-center gap-2"><x-filament::icon icon="heroicon-o-x-circle" class="size-4 text-error" />{{ $item }}</span>
+                        @if ($key === 'deposit' && $item === 'Deposit hold not placed yet')
+                            <x-filament::button size="sm" color="gray" icon="drc-lock" wire:click="placeDeposit" wire:loading.attr="disabled">Place deposit hold</x-filament::button>
+                        @elseif ($fixLink)
+                            <a href="{{ $fixLink[1] }}" class="text-admin-body font-semibold text-gulf-deep hover:underline">{{ $fixLink[0] }}</a>
+                        @endif
+                    </li>
                 @endforeach
             </ul>
             @if ($this->canOverridePickup())

@@ -23,34 +23,44 @@ final class PickupReadiness
     /** @return list<string> what is still missing, in the order staff fix it; empty when the car can go */
     public function missing(Reservation $reservation): array
     {
+        return array_values($this->steps($reservation));
+    }
+
+    /**
+     * The same, keyed by what fixes it: paid, driver, license:{id}, agreement, deposit.
+     *
+     * @return array<string, string>
+     */
+    public function steps(Reservation $reservation): array
+    {
         $missing = [];
 
         $owed = $reservation->balanceCents();
         if ($reservation->status === ReservationStatus::PendingPayment || $owed > 0) {
-            $missing[] = 'Paid in full ('.Money::format(max(0, $owed)).' still owed)';
+            $missing['paid'] = 'Not paid in full ('.Money::format(max(0, $owed)).' still owed)';
         }
 
         $drivers = $reservation->drivers()->get();
         if ($drivers->isEmpty()) {
-            $missing[] = 'A driver with an approved license (no driver yet)';
+            $missing['driver'] = 'No driver with an approved license yet';
         }
         $blocked = $this->policy->get('drivers.unapproved_at_pickup') === 'block_pickup';
         foreach ($drivers->reject(fn (Driver $d) => $d->status === DriverStatus::Approved) as $driver) {
-            $missing[] = $blocked
-                ? "License approved for {$driver->name} (no pickup until approved)"
-                : "License approved for {$driver->name} (check it now in Driver approval)";
+            $missing['license:'.$driver->id] = $blocked
+                ? "License not approved for {$driver->name} (no pickup until approved)"
+                : "License not approved for {$driver->name} (check it now in Driver approval)";
         }
 
         $agreement = $reservation->agreements()->where('status', '!=', AgreementStatus::Voided)->first();
         if ($agreement?->status !== AgreementStatus::Signed) {
-            $missing[] = 'Agreement signed';
+            $missing['agreement'] = 'Agreement not signed yet';
         }
 
         if ($this->planner->placedAtPickup($reservation)
             && ! $reservation->deposits()->where('status', DepositStatus::Held)->exists()) {
-            $missing[] = $this->planner->amountFor($reservation) === null
-                ? 'Deposit hold placed (set the deposit amount in rule 4 first)'
-                : 'Deposit hold placed';
+            $missing['deposit'] = $this->planner->amountFor($reservation) === null
+                ? 'Deposit hold not placed yet (set the deposit amount in rule 4 first)'
+                : 'Deposit hold not placed yet';
         }
 
         return $missing;
