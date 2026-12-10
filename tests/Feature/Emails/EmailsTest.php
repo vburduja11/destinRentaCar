@@ -13,7 +13,6 @@ use App\Domain\Settings\BusinessIdentity;
 use App\Mail\BookingEmail;
 use App\Models\Driver;
 use App\Models\EmailLog;
-use App\Models\Reservation;
 use App\Support\LocalTime;
 use Illuminate\Mail\MailManager;
 use Illuminate\Support\Collection;

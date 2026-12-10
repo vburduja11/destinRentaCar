@@ -16,19 +16,19 @@
         </a>
     </div>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <div class="flex flex-col gap-1 rounded-[24px] bg-brand-soft px-5 py-5"><span class="text-[40px] font-semibold leading-none text-gulf-deep">{{ Money::format($summary['revenue']) }}</span><span class="text-admin-body text-ink-secondary">Revenue</span></div>
         <div class="flex flex-col gap-1 rounded-[24px] bg-info-bg px-5 py-5"><span class="text-[40px] font-semibold leading-none text-info">{{ number_format($summary['bookings']) }}</span><span class="text-admin-body text-ink-secondary">Bookings</span></div>
         <div class="flex flex-col gap-1 rounded-[24px] bg-brand-soft/60 px-5 py-5"><span class="text-[40px] font-semibold leading-none text-ink">{{ $summary['average_days'] !== null ? rtrim(rtrim(number_format($summary['average_days'], 1), '0'), '.').' days' : '—' }}</span><span class="text-admin-body text-ink-secondary">Average trip</span></div>
         <div class="flex flex-col gap-1 rounded-[24px] bg-subtle px-5 py-5"><span class="text-[40px] font-semibold leading-none text-ink">{{ $summary['utilisation'] !== null ? $summary['utilisation'].'%' : '—' }}</span><span class="text-admin-body text-ink-secondary">Fleet utilisation</span></div>
     </div>
 
-    <div class="grid gap-4 xl:grid-cols-[1fr_370px]">
+    <div class="grid gap-4 lg:grid-cols-[1fr_370px]">
         <section class="drc-card flex flex-col gap-4 p-5" aria-labelledby="rev-month">
             <h2 id="rev-month" class="text-h4 font-semibold text-ink">Revenue by month</h2>
             <ol class="flex h-56 items-end gap-3" aria-label="Revenue by month">
                 @foreach ($months as $m)
-                    <li class="flex h-full flex-1 flex-col justify-end gap-2 text-center">
+                    <li class="flex h-full max-w-28 flex-1 flex-col justify-end gap-2 text-center">
                         <span class="sr-only">{{ $m['label'] }}: {{ Money::format($m['cents']) }}</span>
                         <span @class(['block w-full rounded-t-lg', 'bg-ink' => $loop->last, 'bg-brand-soft' => ! $loop->last]) style="height: {{ max(2, round(100 * $m['cents'] / $max)) }}%" title="{{ Money::format($m['cents']) }}" aria-hidden="true"></span>
                         <span class="text-label-s text-ink-secondary" aria-hidden="true">{{ $m['label'] }}</span>
@@ -45,7 +45,7 @@
                     @php($pct = (int) round(100 * $summary['by_source'][$key] / $total))
                     <li class="flex flex-col gap-2">
                         <span class="flex justify-between text-admin-body text-ink"><span>{{ $label }}</span><span class="text-ink-secondary">{{ $summary['bookings'] > 0 ? $pct.'%' : '—' }}</span></span>
-                        <span class="block h-2 rounded-full bg-subtle" role="presentation"><span class="block h-2 rounded-full {{ $tones[$key] }}" style="width: {{ $summary['bookings'] > 0 ? max(2, $pct) : 0 }}%"></span></span>
+                        <span class="block h-2 rounded-full bg-subtle" role="presentation"><span class="block h-2 rounded-full {{ $tones[$key] }}" style="width: {{ $pct > 0 ? max(2, $pct) : 0 }}%"></span></span>
                     </li>
                 @endforeach
             </ul>

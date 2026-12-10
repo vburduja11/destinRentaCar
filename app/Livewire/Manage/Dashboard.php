@@ -6,6 +6,8 @@ use App\Domain\Agreements\AgreementSigning;
 use App\Domain\Deposits\DepositPlanner;
 use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\RefundStatus;
+use App\Domain\Documents\DocumentKind;
+use App\Domain\Documents\Documents;
 use App\Domain\Manage\BookingChanges;
 use App\Domain\Manage\Cancellation;
 use App\Domain\Manage\ChangeStatus;
@@ -70,6 +72,7 @@ class Dashboard extends Component
             'agreementUrl' => $agreement !== null && ! $agreement->isSigned() && $signing->signsOnline($r) ? URL::signedRoute('booking.agreement', $r->number) : null,
             'canDropOff' => $dropOff->canMark($r),
             'airportReturn' => $dropOff->isAirportReturn($r),
+            'documents' => array_map(fn (string $k) => DocumentKind::from($k), array_keys(app(Documents::class)->forRenter($r))),
             'handoff' => AirportHandoff::query()->firstWhere('reservation_id', $r->id),
             'driverFee' => $policy->get('drivers.additional_driver_fee_cents'),
             'driverPer' => $policy->get('drivers.additional_driver_fee_per'),

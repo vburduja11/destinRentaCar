@@ -72,6 +72,8 @@ class DemoBookingsSeeder extends Seeder
             return;
         }
         $this->gateway = $gateway;
+        // Emails go through the real steps and are kept in the email log (with their PDFs), but are not delivered.
+        Mail::fake();
         Vehicle::query()->where('status', '!=', VehicleStatus::Maintenance)->update(['status' => VehicleStatus::Available]);
 
         $today = LocalTime::now()->startOfDay();
@@ -130,7 +132,6 @@ class DemoBookingsSeeder extends Seeder
                 $phone = app(PhoneBookings::class)->book(
                     TripRequest::fromLocal(VehicleClass::query()->where('slug', 'ford-transit-cargo')->firstOrFail(), $at(0, '16:30'), $at(4, '16:30'), $office, $office),
                     new Renter('Kris D. Lane', 'kris.lane@example.com', '(555) 555-0164'), $this->staff);
-                Mail::fake();
                 app(PayLinks::class)->send($phone, $this->staff);
 
                 // Cars already assigned to tomorrow's pickups, so the calendar shows them on their units.

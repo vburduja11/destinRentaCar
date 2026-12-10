@@ -253,16 +253,20 @@
             <section class="{{ $box }}" aria-labelledby="m-docs">
                 <h2 id="m-docs" class="text-h4 font-semibold text-ink">Documents</h2>
                 <ul class="flex flex-col gap-4">
+                    @foreach ($documents as $kind)
+                        <li class="flex items-center gap-3">
+                            <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary"><x-site-file class="size-4" aria-hidden="true" /></span>
+                            <p class="flex-1 text-body-m font-medium text-ink">{{ $kind->title() }}</p>
+                            <a href="{{ route('manage.document', ['number' => $r->number, 'kind' => $kind->value, 'download' => 1]) }}" class="text-label-m font-semibold text-gulf-deep hover:underline">Download<span class="sr-only"> {{ $kind->title() }} (PDF)</span></a>
+                        </li>
+                    @endforeach
+                    @unless ($agreement?->isSigned())
                     <li class="flex items-center gap-3">
                         <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary"><x-site-file class="size-4" aria-hidden="true" /></span>
                         <div class="flex-1"><p class="text-body-m font-medium text-ink">Rental agreement</p><p class="text-caption text-ink-secondary">{{ $agreement?->isSigned() ? 'Signed '.LocalTime::format($agreement->renter_signed_at ?? $agreement->clerk_signed_at ?? $agreement->updated_at, 'M j, Y') : ($agreementUrl ? 'Not signed yet' : 'Signs at pickup') }}</p></div>
                         @if ($agreementUrl)<a href="{{ $agreementUrl }}" class="text-label-m font-semibold text-gulf-deep hover:underline">Sign</a>@endif
                     </li>
-                    <li class="flex items-center gap-3">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary"><x-site-receipt class="size-4" aria-hidden="true" /></span>
-                        <div class="flex-1"><p class="text-body-m font-medium text-ink">Receipts</p><p class="text-caption text-ink-secondary">{{ $card ? 'Paid with '.$card->label() : 'Listed under Payments' }}</p></div>
-                        <a href="#payments" class="text-label-m font-semibold text-gulf-deep hover:underline">View</a>
-                    </li>
+                    @endunless
                 </ul>
             </section>
 

@@ -50,3 +50,12 @@ it('does not hand renters documents that do not apply yet', function () {
 it('needs manage access for renter downloads', function () {
     $this->get(route('manage.document', [$this->r->number, 'confirmation']))->assertRedirect();
 });
+
+it('lists the renter\'s documents in Manage My Booking with download links', function () {
+    app(ManageAccess::class)->grant($this->r);
+
+    $this->get(route('manage.dashboard', ['number' => $this->r->number]))->assertOk()
+        ->assertSee('Reservation Confirmation')->assertSee('Invoice & Payment Receipt')
+        ->assertSee(route('manage.document', ['number' => $this->r->number, 'kind' => 'confirmation', 'download' => 1]), false)
+        ->assertDontSee(route('manage.document', ['number' => $this->r->number, 'kind' => 'refund', 'download' => 1]), false);
+});
