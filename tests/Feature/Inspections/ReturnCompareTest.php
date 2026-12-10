@@ -3,6 +3,7 @@
 use App\Domain\Inspections\Fuel;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\InspectionStatus;
+use App\Domain\Inspections\ReturnCharges;
 use App\Domain\Inspections\ReturnCompare;
 use App\Filament\Pages\ReturnCompare as ReturnComparePage;
 use App\Models\Inspection;
@@ -78,23 +79,35 @@ it('prices fuel, miles and cleaning from the rules when they are set', function 
     expect(collect(app(ReturnCompare::class)->for($this->return)->charges)->keyBy('key')['fuel']->amountCents)->toBe(8 * 1200);
 });
 
-it('adds the ticked charges to the booking once, as return lines', function () {
+it('adds the ticked charges to the booking once, as return lines, with 7% tax on cleaning but not damage', function () {
     setPolicy('money.cleaning_fee_cents', 7500);
 
     Livewire::test(ReturnComparePage::class, ['inspection' => $this->return->id])
         ->assertSee('Return compare · Unit 3')->assertSee('12,480 → 12,912')->assertSee('432 driven')->assertSee('F → 1/2')
         ->assertSee('1 new damage')
         ->set('selected', ['damage-2', 'cleaning', 'fuel'])
+        ->assertSee('Sales tax 7% on refuel, miles and cleaning')->assertSee('$5.25')
         ->call('addCharges')
         ->assertHasNoErrors();
 
     $lines = ReservationLine::query()->orderBy('id')->get();
-    expect($lines->pluck('kind')->all())->toBe(['damage', 'cleaning'])
-        ->and($lines->pluck('amount_cents')->all())->toBe([18000, 7500])
+    expect($lines->pluck('kind')->all())->toBe(['damage', 'cleaning', 'tax'])
+        ->and($lines->pluck('amount_cents')->all())->toBe([18000, 7500, 525])
+        ->and($lines[2]->label)->toBe('Sales tax 7%')
         ->and($lines->pluck('stage')->unique()->all())->toBe(['return'])
         ->and($lines[0]->inspection_id)->toBe($this->return->id);
 
     Livewire::test(ReturnComparePage::class, ['inspection' => $this->return->id])
         ->assertSee('Charges added')->call('addCharges');
-    expect(ReservationLine::count())->toBe(2);
+    expect(ReservationLine::count())->toBe(3);
+});
+
+it('adds 7% sales tax on refuel, miles and cleaning, but not on damage (rule 27)', function () {
+    setPolicy('money.sales_tax_bps', 700);
+    setPolicy('money.return_charges_taxed', ['fuel', 'mileage', 'cleaning', 'late_return']);
+    $charges = app(ReturnCharges::class);
+
+    // Spec sample: refuel $24.75 + 12 miles $3.00 + cleaning $45.00 → $72.75 taxed; $180 damage untaxed.
+    expect($charges->taxOn([['fuel', 2475], ['mileage', 300], ['cleaning', 4500], ['damage', 18000]]))->toBe(509)
+        ->and($charges->taxLabel())->toBe('Sales tax 7%');
 });

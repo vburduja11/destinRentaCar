@@ -164,7 +164,8 @@ final class PolicyCatalog
                 'How much is the security deposit hold?',
                 'One amount for every car for now. Each vehicle class can set its own amount once the fleet is set up.',
                 'The hold amount on the Payment step, the deposit hold receipt and the counter screen.',
-                [new RuleField('money.deposit_default_cents', 'Deposit hold', T::Money)]),
+                [new RuleField('money.deposit_default_cents', 'Deposit hold', T::Money, 25000,
+                    help: '$250 for every car, the usual amount for local rentals (owner, Dec 9). A class can set its own.')]),
 
             new Rule(5, G::Money, 'When the hold is placed',
                 'When do we place the deposit hold on the card?',
@@ -188,7 +189,7 @@ final class PolicyCatalog
                 'What happens to the hold on trips longer than about 7 days?',
                 'A card hold expires after about 7 days. Longer trips need a plan.',
                 'What staff are asked to do before a long trip\'s hold expires, and what long-trip customers are told.',
-                [new RuleField('money.long_rental_deposit', 'Plan for long trips', T::Choice, options: [
+                [new RuleField('money.long_rental_deposit', 'Plan for long trips', T::Choice, 'reauthorize', help: 'Renewed by itself about a day before the hold expires (owner, Dec 9).', options: [
                     'reauthorize' => 'Place a new hold before the old one expires',
                     'charge_and_refund' => 'Charge the deposit, refund it after return',
                     'no_deposit' => 'No deposit on long trips',
@@ -424,10 +425,18 @@ final class PolicyCatalog
                 'The paper form shows the Florida rental car surcharge at $2.00 a day. Confirm every amount with the accountant.',
                 'The tax and surcharge lines in every quote, receipt and invoice.',
                 [
-                    new RuleField('money.sales_tax_bps', 'Sales tax (state + county)', T::Percent),
+                    new RuleField('money.sales_tax_bps', 'Sales tax (state + county)', T::Percent, 700,
+                        help: 'Florida 6% plus the 1% Walton County surtax for Miramar Beach: 7% (owner, Dec 9).'),
                     new RuleField('money.fl_rental_surcharge_cents_per_day', 'Florida rental car surcharge per day', T::Money, 200),
                     new RuleField('money.vehicle_license_fee_cents', 'Vehicle License Recovery Fee', T::Money, required: false),
                     new RuleField('money.vehicle_license_fee_per', 'Recovery fee is charged', T::Choice, options: $day, required: false),
+                    new RuleField('money.return_charges_taxed', 'Return charges with sales tax', T::MultiChoice, ['fuel', 'mileage', 'cleaning', 'late_return'], options: [
+                        'fuel' => 'Refuel',
+                        'mileage' => 'Extra miles',
+                        'cleaning' => 'Cleaning',
+                        'late_return' => 'Late return',
+                        'damage' => 'Damage repair',
+                    ], help: 'Refuel, extra miles, cleaning and late fees are part of the rental. Damage repair is a reimbursement, so no tax (owner, Dec 9; confirm with the accountant).', required: false),
                 ]),
         ];
 

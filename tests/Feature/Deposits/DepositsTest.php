@@ -194,6 +194,7 @@ it('renews a hold about to expire on a long trip when rule 6 says so, else flags
     $deposit = $this->deposits->place($this->reservation, $this->clerk);
     $this->reservation->update(['status' => ReservationStatus::CheckedOut]);
     $this->travel(6 * 24 + 1)->hours();
+    setPolicy('money.long_rental_deposit', 'charge_and_refund');
 
     $this->artisan('deposits:run')->expectsOutputToContain('flagged 1')->assertSuccessful();
     expect($deposit->fresh()->expiry_alerted_at)->not->toBeNull();

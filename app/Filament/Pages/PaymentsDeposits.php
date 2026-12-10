@@ -26,7 +26,7 @@ use Livewire\Attributes\Url;
 /**
  * Figma A12 "Payments & deposits — deposits held" (396:4521). Tabs Payments, Deposits held (by expiry),
  * Refunds, Failed. Card data stays with Stripe: brand, last 4 and expiry only.
- * Placing a hold: all staff. Keeping, releasing and refunds: Owner and Manager (counter staff wait for the owner).
+ * Placing and releasing a hold: all staff. Keeping part of it and refunds: Owner and Manager (owner, Dec 9).
  */
 class PaymentsDeposits extends Page
 {
@@ -265,7 +265,7 @@ class PaymentsDeposits extends Page
 
     public function release(int $depositId, Deposits $deposits): void
     {
-        abort_unless($this->staff()->can('deposits.settle'), 403);
+        abort_unless($this->staff()->can('deposits.release'), 403);
         $deposit = Deposit::query()->findOrFail($depositId);
         $deposits->release($deposit, $this->staff());
         Notification::make()->success()->title('Deposit released · #'.$deposit->reservation->number)->body(Money::format($deposit->amount_cents).' goes back to the card.')->send();
