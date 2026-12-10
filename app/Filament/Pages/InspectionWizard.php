@@ -3,13 +3,16 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Agreements\AgreementSigning;
+use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Inspections\Fuel;
 use App\Domain\Inspections\InspectionChecklist;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
 use App\Domain\Reservations\AvailabilityService;
+use App\Domain\Reservations\ReservationStatus;
 use App\Models\Inspection;
+use App\Models\Reservation;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Support\LocalTime;
@@ -163,8 +166,22 @@ class InspectionWizard extends Page
 
         // None of the booked class ready: offer similar cars (price stays as booked).
         return Vehicle::query()->with('vehicleClass')->where('status', VehicleStatus::Available)->orderBy('unit_number')->get()
+            ->filter(fn (Vehicle $v) => UnitAssignment::similar($r->vehicleClass, $v->vehicleClass))
             ->filter(fn (Vehicle $v) => app(AvailabilityService::class)
                 ->availableUnits($v->vehicleClass, $r->pickup_at, $r->return_at, ignoreReservationId: $r->id) > 0)->values();
+    }
+
+    /**
+     * When no car can be offered: which cars of the booked class are still out, and on which booking.
+     *
+     * @return Collection<int, Reservation>
+     */
+    public function carsOut(): Collection
+    {
+        $r = $this->inspection()->reservation;
+
+        return Reservation::query()->with('vehicle')->where('vehicle_class_id', $r->vehicle_class_id)->whereKeyNot($r->id)
+            ->where('status', ReservationStatus::CheckedOut)->whereNotNull('vehicle_id')->orderBy('return_at')->get();
     }
 
     public function goTo(int $step): void

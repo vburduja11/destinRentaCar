@@ -7,6 +7,7 @@ use App\Domain\Reservations\ReservationStatus;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleClass;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -47,6 +48,12 @@ final class UnitAssignment
         });
     }
 
+    /** A car of $other may stand in for $booked: the same kind of vehicle (VehicleCategory::kind). */
+    public static function similar(VehicleClass $booked, VehicleClass $other): bool
+    {
+        return $booked->category->kind() === $other->category->kind();
+    }
+
     /** True when no car of the booking's own class is in service and free for its dates (so a similar car may be given). */
     public function bookedClassFull(Reservation $reservation): bool
     {
@@ -59,6 +66,9 @@ final class UnitAssignment
 
     private function guardSimilar(Reservation $reservation, Vehicle $vehicle): void
     {
+        if (! self::similar($reservation->vehicleClass, $vehicle->vehicleClass)) {
+            throw ValidationException::withMessages(['move' => 'A '.$vehicle->vehicleClass->category->singular().' is not similar to a '.$reservation->vehicleClass->category->singular().'.']);
+        }
         if (! $this->bookedClassFull($reservation)) {
             throw ValidationException::withMessages(['move' => 'A '.$reservation->vehicleClass->displayName().' is free then: give that one.']);
         }

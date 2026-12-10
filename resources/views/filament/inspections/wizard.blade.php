@@ -46,11 +46,17 @@
                         @forelse ($this->cars() as $car)
                             <button type="button" wire:click="$set('vehicleId', {{ $car->id }})" aria-pressed="{{ $vehicleId === $car->id ? 'true' : 'false' }}" @disabled($isReturn && $vehicleId !== $car->id)
                                 class="{{ $choice }} h-14 min-w-36 flex-col !items-start {{ $vehicleId === $car->id ? $on : $off }} disabled:opacity-50">
-                                <span class="text-ink">{{ $car->vehicleClass->name }}</span>
+                                <span class="text-ink">{{ $car->vehicleClass->name }}@if ($car->vehicle_class_id !== $inspection->reservation->vehicle_class_id) <span class="text-caption font-medium text-gulf-deep">· similar, price as booked</span>@endif</span>
                                 <span class="text-caption text-ink-secondary">{{ $car->plateLine() }}{{ $car->odometer ? ' · '.number_format($car->odometer).' mi' : '' }}</span>
                             </button>
                         @empty
-                            <p class="text-admin-body text-ink-secondary">No {{ $inspection->reservation->vehicleClass->displayName() }} is ready. Mark one as Ready in Fleet.</p>
+                            <div class="flex flex-col gap-1 text-admin-body text-ink-secondary">
+                                <p class="font-medium text-ink">No {{ $inspection->reservation->vehicleClass->name }} is ready yet, and no similar one is free.</p>
+                                @foreach ($this->carsOut() as $out)
+                                    <p>{{ $out->vehicle->plateLine() }} is still out on <a href="{{ \App\Filament\Pages\ReservationWorkspace::getUrl(['number' => $out->number]) }}" class="font-semibold text-gulf-deep hover:underline">#{{ $out->number }}</a>, due back {{ \App\Support\LocalTime::format($out->return_at, 'M j, g:i A') }}{{ $out->return_at->isPast() ? ' (late)' : '' }}.</p>
+                                @endforeach
+                                <p>Check it in when it is back, or mark a car Ready in Fleet.</p>
+                            </div>
                         @endforelse
                     </div>
                     {!! $err('vehicleId') !!}
