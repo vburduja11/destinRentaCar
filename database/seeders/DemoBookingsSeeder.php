@@ -18,6 +18,7 @@ use App\Domain\Payments\FakePaymentGateway;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Payments\Renter;
+use App\Domain\Payments\StripePaymentGateway;
 use App\Domain\Reservations\HoldManager;
 use App\Domain\Reservations\ReservationStatus;
 use App\Domain\Reservations\TripRequest;
@@ -38,26 +39,33 @@ use Illuminate\Support\Facades\DB;
 /**
  * Local only: fictional bookings at every stage, so each screen has something to show — trips that are
  * done, out today, due back, picking up tomorrow, upcoming, changed online, cancelled. Everything goes
- * through the real booking, inspection and deposit code, against the in-memory payment fake (never
- * Stripe), with the clock moved to when each step would have happened.
+ * through the real booking, inspection and deposit code, with the clock moved to when each step would
+ * have happened.
  *
- * Money actions on these sample bookings (refund, capture) only work with the fake: their payment IDs
- * are not in the Stripe sandbox.
+ * With Stripe TEST keys, payments are real test-mode payments on Stripe's test Visa, so capture,
+ * release and refund work on them in the admin. Without keys, the in-memory fake is used.
  */
 class DemoBookingsSeeder extends Seeder
 {
-    private FakePaymentGateway $gateway;
+    private PaymentGateway $gateway;
 
     private User $staff;
 
-    public function run(): void
+    public function run(PaymentGateway $gateway): void
     {
         if (! app()->environment('local') || Reservation::query()->exists() || ! Vehicle::query()->exists()) {
             return;
         }
         $this->staff = User::role(StaffRole::Manager->value)->first() ?? User::query()->firstOrFail();
-        $this->gateway = new FakePaymentGateway;
-        app()->instance(PaymentGateway::class, $this->gateway);
+        $usable = match (true) {
+            $gateway instanceof StripePaymentGateway => $gateway->isTestMode(),   // never with live keys
+            $gateway instanceof FakePaymentGateway => true,
+            default => false,
+        };
+        if (! $usable) {
+            return;
+        }
+        $this->gateway = $gateway;
         Vehicle::query()->where('status', '!=', VehicleStatus::Maintenance)->update(['status' => VehicleStatus::Available]);
 
         $today = LocalTime::now()->startOfDay();
@@ -132,7 +140,11 @@ class DemoBookingsSeeder extends Seeder
         $hold->update(['driver_id' => $draft->id]);
 
         $intent = app(Checkout::class)->start($hold->fresh(), new Renter($name, $email, '(555) 010-'.str_pad((string) random_int(100, 999), 4, '0', STR_PAD_LEFT)));
-        $this->gateway->pay($intent->id);
+        if ($this->gateway instanceof StripePaymentGateway) {
+            $this->gateway->payWithTestCard($intent->id);
+        } elseif ($this->gateway instanceof FakePaymentGateway) {
+            $this->gateway->pay($intent->id);
+        }
         $reservation = app(PaymentRecorder::class)->succeeded($this->gateway->retrievePaymentIntent($intent->id));
         $draft->update(['status' => $driver]);
 

@@ -39,6 +39,9 @@ return [
         'api_version' => env('STRIPE_API_VERSION', '2026-11-18.endive'),
         // Optional card-only payment method configuration (pmc_…) from the Stripe Dashboard.
         'payment_method_configuration' => env('STRIPE_PAYMENT_METHOD_CONFIGURATION'),
+        // Deposit holds past 7 days (Stripe "extended authorization") need Stripe to enable it on the
+        // account. Off: holds last about 7 days and long trips renew them (rule 6).
+        'extended_authorization' => (bool) env('STRIPE_EXTENDED_AUTHORIZATION', false),
     ],
 
     'slack' => [

@@ -11,6 +11,7 @@ use App\Domain\Manage\ChangeQuote;
 use App\Domain\Payments\SavedCard;
 use App\Domain\Reservations\AvailabilityService;
 use App\Domain\Settings\Policy;
+use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Livewire\Manage\Concerns\LoadsBooking;
 use App\Livewire\Manage\Concerns\SavesChanges;
 use App\Models\Addon;
@@ -38,6 +39,7 @@ use Livewire\WithFileUploads;
 class AddDriverExtras extends Component
 {
     use LoadsBooking, SavesChanges, WithFileUploads;
+    use ShowsGatewayErrors;
 
     /** "extras": open without the driver form (from "Add extras"). */
     #[Url(except: '')]

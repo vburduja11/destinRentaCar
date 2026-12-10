@@ -6,6 +6,7 @@ use App\Domain\Manage\Cancellation;
 use App\Domain\Payments\SavedCard;
 use App\Domain\Settings\BusinessIdentity;
 use App\Domain\Settings\Policy;
+use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Livewire\Manage\Concerns\LoadsBooking;
 use App\Support\Money;
 use Illuminate\Contracts\View\View;
@@ -19,6 +20,10 @@ use Livewire\Component;
 #[Title('Cancel your booking')]
 class CancelBooking extends Component
 {
+    use ShowsGatewayErrors;
+
+    protected string $gatewayErrorField = 'cancel';
+
     use LoadsBooking;
 
     public const REASONS = ['Plans changed', 'Found another car', 'Flight changed or cancelled', 'Weather', 'Booked by mistake', 'Other'];

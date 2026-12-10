@@ -9,6 +9,7 @@ use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\ReturnCharges;
 use App\Domain\Inspections\ReturnCompare as Compare;
 use App\Domain\Inspections\ReturnComparison;
+use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Models\Deposit;
 use App\Models\Inspection;
 use App\Models\User;
@@ -21,6 +22,8 @@ use Livewire\Attributes\Locked;
 /** Figma A07b "iPad · Inspection — return compare" (388:2937). */
 class ReturnCompare extends Page
 {
+    use ShowsGatewayErrors;
+
     protected static ?string $slug = 'inspections/{inspection}/compare';
 
     protected static bool $shouldRegisterNavigation = false;

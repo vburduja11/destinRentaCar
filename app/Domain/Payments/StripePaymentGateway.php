@@ -3,6 +3,7 @@
 namespace App\Domain\Payments;
 
 use Stripe\Charge;
+use Stripe\Exception\ApiErrorException;
 use Stripe\Exception\CardException;
 use Stripe\PaymentIntent;
 use Stripe\PaymentMethod;
@@ -20,6 +21,7 @@ final class StripePaymentGateway implements PaymentGateway
         private readonly ?string $publishableKey,
         private readonly string $webhookSecret,
         private readonly ?string $paymentMethodConfiguration = null,
+        private readonly bool $extendedAuthorization = false,
     ) {}
 
     /** Every payment method type Stripe lets us exclude, except card (API 2026-11-18). */
@@ -39,10 +41,10 @@ final class StripePaymentGateway implements PaymentGateway
 
     public function createCustomer(string $name, string $email, ?string $phone, string $idempotencyKey): string
     {
-        return $this->stripe->customers->create(
+        return $this->guard(fn () => $this->stripe->customers->create(
             array_filter(['name' => $name, 'email' => $email, 'phone' => $phone]),
             ['idempotency_key' => $idempotencyKey],
-        )->id;
+        )->id);
     }
 
     public function createPaymentIntent(
@@ -74,16 +76,16 @@ final class StripePaymentGateway implements PaymentGateway
         if ($saveCard) {
             $params['setup_future_usage'] = 'off_session';
         }
-        if ($manualCapture) {
+        if ($manualCapture && $this->extendedAuthorization) {
             $params['payment_method_options'] = ['card' => ['request_extended_authorization' => 'if_available']];
         }
 
-        return $this->result($this->stripe->paymentIntents->create($params, ['idempotency_key' => $idempotencyKey]));
+        return $this->guard(fn () => $this->result($this->stripe->paymentIntents->create($params, ['idempotency_key' => $idempotencyKey])));
     }
 
     public function retrievePaymentIntent(string $id): PaymentIntentResult
     {
-        return $this->result($this->stripe->paymentIntents->retrieve($id, ['expand' => ['payment_method', 'latest_charge']]));
+        return $this->guard(fn () => $this->result($this->stripe->paymentIntents->retrieve($id, ['expand' => ['payment_method', 'latest_charge']])));
     }
 
     public function placeHold(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = [], bool $offSession = false): PaymentIntentResult
@@ -95,20 +97,19 @@ final class StripePaymentGateway implements PaymentGateway
             'payment_method' => $paymentMethodId,
             'metadata' => $metadata,
             'off_session' => $offSession,
-            'payment_method_options' => ['card' => ['request_extended_authorization' => 'if_available']],
-        ], $idempotencyKey);
+        ] + ($this->extendedAuthorization ? ['payment_method_options' => ['card' => ['request_extended_authorization' => 'if_available']]] : []), $idempotencyKey);
     }
 
     public function capture(string $paymentIntentId, int $amountCents, string $idempotencyKey): PaymentIntentResult
     {
-        $this->stripe->paymentIntents->capture($paymentIntentId, ['amount_to_capture' => $amountCents], ['idempotency_key' => $idempotencyKey]);
+        $this->guard(fn () => $this->stripe->paymentIntents->capture($paymentIntentId, ['amount_to_capture' => $amountCents], ['idempotency_key' => $idempotencyKey]));
 
         return $this->retrievePaymentIntent($paymentIntentId);
     }
 
     public function cancel(string $paymentIntentId, string $idempotencyKey): PaymentIntentResult
     {
-        $this->stripe->paymentIntents->cancel($paymentIntentId, [], ['idempotency_key' => $idempotencyKey]);
+        $this->guard(fn () => $this->stripe->paymentIntents->cancel($paymentIntentId, [], ['idempotency_key' => $idempotencyKey]));
 
         return $this->retrievePaymentIntent($paymentIntentId);
     }
@@ -127,15 +128,15 @@ final class StripePaymentGateway implements PaymentGateway
 
     public function refund(string $paymentIntentId, int $amountCents, string $idempotencyKey, array $metadata = []): RefundResult
     {
-        return $this->refundResult($this->stripe->refunds->create(
+        return $this->guard(fn () => $this->refundResult($this->stripe->refunds->create(
             ['payment_intent' => $paymentIntentId, 'amount' => $amountCents, 'metadata' => $metadata],
             ['idempotency_key' => $idempotencyKey],
-        ));
+        )));
     }
 
     public function retrieveRefund(string $id): RefundResult
     {
-        return $this->refundResult($this->stripe->refunds->retrieve($id));
+        return $this->guard(fn () => $this->refundResult($this->stripe->refunds->retrieve($id)));
     }
 
     /**
@@ -159,7 +160,10 @@ final class StripePaymentGateway implements PaymentGateway
 
         try {
             $intent = $this->stripe->paymentIntents->create($params, ['idempotency_key' => $idempotencyKey]);
-        } catch (CardException $e) {
+        } catch (ApiErrorException $e) {
+            if (! $e instanceof CardException) {
+                throw GatewayError::from($e, $e->getStripeCode());
+            }
             $failed = $e->getError()?->payment_intent;
             if ($failed === null) {
                 throw $e;
@@ -176,6 +180,41 @@ final class StripePaymentGateway implements PaymentGateway
         }
 
         return $this->retrievePaymentIntent($intent->id);
+    }
+
+    /**
+     * Stripe trouble (not a decline) becomes a GatewayError with a message people can act on.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $call
+     * @return T
+     */
+    private function guard(callable $call): mixed
+    {
+        try {
+            return $call();
+        } catch (ApiErrorException $e) {
+            throw GatewayError::from($e, $e->getStripeCode());
+        }
+    }
+
+    /** Stripe TEST keys (sk_test_…): local demo data may use Stripe's test cards. */
+    public function isTestMode(): bool
+    {
+        return str_starts_with((string) $this->stripe->getApiKey(), 'sk_test_');
+    }
+
+    /**
+     * Local demo data only: pays an intent with Stripe's test Visa (pm_card_visa), as a renter would in
+     * the Payment Element. Refuses live keys.
+     */
+    public function payWithTestCard(string $paymentIntentId): void
+    {
+        if (! $this->isTestMode()) {
+            throw new \LogicException('Test cards only work with Stripe test keys.');
+        }
+        $this->guard(fn () => $this->stripe->paymentIntents->confirm($paymentIntentId, ['payment_method' => 'pm_card_visa', 'return_url' => url('/')]));
     }
 
     private function refundResult(Refund $refund): RefundResult

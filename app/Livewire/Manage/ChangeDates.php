@@ -6,6 +6,7 @@ use App\Domain\Manage\BookingChanges;
 use App\Domain\Manage\ChangeQuote;
 use App\Domain\Payments\SavedCard;
 use App\Domain\Reservations\ReservationStatus;
+use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Livewire\Manage\Concerns\LoadsBooking;
 use App\Livewire\Manage\Concerns\SavesChanges;
 use App\Support\LocalTime;
@@ -27,6 +28,7 @@ use Livewire\Component;
 class ChangeDates extends Component
 {
     use LoadsBooking, SavesChanges;
+    use ShowsGatewayErrors;
 
     #[Url(except: false)]
     public bool $extend = false;

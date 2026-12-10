@@ -8,6 +8,7 @@ use App\Domain\Deposits\Refunds;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Reservations\ReservationStatus;
+use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Models\Deposit;
 use App\Models\Payment;
 use App\Models\Refund;
@@ -30,6 +31,8 @@ use Livewire\Attributes\Url;
  */
 class PaymentsDeposits extends Page
 {
+    use ShowsGatewayErrors;
+
     protected static string|\BackedEnum|null $navigationIcon = 'drc-payments';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Money';
