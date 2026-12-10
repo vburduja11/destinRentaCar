@@ -207,6 +207,74 @@
 /* FAQ page: search box glows while typing, topic pill slides. */
 .drc-topic { transition: background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), box-shadow 180ms var(--ease-standard); }
 
+/* Error pages (Figma "Website — Error pages"): one car scene per status, one tap action each. Loops are
+   ambient decoration; under reduced motion the global rule lands every animation on its last frame. */
+@keyframes drc-err-away { to { transform: translateX(420px); } }
+@keyframes drc-err-flash { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0.25; } }
+@keyframes drc-err-dip { 0% { transform: translateX(-14px); } 60% { transform: rotate(1.5deg); } 100% { transform: none; } }
+@keyframes drc-err-honk { 0% { opacity: 0; transform: scale(0.6); } 50% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes drc-err-inch { from { transform: none; } to { transform: translateX(4px); } }
+@keyframes drc-err-go { to { transform: translateX(640px); } }
+@keyframes drc-err-rise { 0% { transform: translateY(0) scale(0.6); opacity: 0.9; } 100% { transform: translateY(-44px) scale(1.5); opacity: 0; } }
+@keyframes drc-err-lift { from { transform: none; } to { transform: translateY(-18px); } }
+@keyframes drc-err-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes drc-err-needle { 0% { transform: rotate(-60deg); } 80% { transform: rotate(52deg); } 100% { transform: rotate(42deg); } }
+@keyframes drc-err-needle-back { from { transform: rotate(42deg); } to { transform: rotate(-50deg); } }
+@keyframes drc-err-drop { to { transform: translateY(40px); opacity: 0; } }
+@keyframes drc-err-coin { 0% { transform: translateY(-24px); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(46px); opacity: 0; } }
+
+.drc-err-scene svg { display: block; width: 100%; height: auto; }
+.drc-err-scene .drc-wheel, .drc-err-scene [class*='drc-err-'] { transform-box: fill-box; }
+.drc-err-sun { transform-origin: center; animation: drc-glow 6s var(--ease-in-out) infinite; }
+.drc-err-scene .drc-err-sea { transform-box: view-box; animation: drc-wave 7s linear infinite; }
+/* 404 */
+.drc-err-stuck { transform-origin: 50% 90%; animation: drc-wobble 500ms linear infinite; }
+.drc-err-spin { animation: drc-spin 300ms linear infinite; }
+.drc-err-puff { transform-origin: center; animation: drc-puff 900ms ease-out infinite; }
+.is-pushing .drc-err-stuck { animation-duration: 240ms; }
+.is-free .drc-err-car { animation: drc-err-away 900ms var(--ease-tide-out) both; }
+.is-back .drc-err-car { animation: drc-roll-in 1400ms var(--ease-tide-out) both; }
+.is-free .drc-err-stuck, .is-back .drc-err-stuck { animation: none; }
+.is-back .drc-err-spin { animation-iteration-count: 3; }
+.is-free .drc-err-puff, .is-back .drc-err-puff { animation: none; opacity: 0; }
+.drc-err-mound { transition: opacity 400ms var(--ease-standard), transform 400ms var(--ease-standard); transform-origin: 50% 100%; }
+.is-free .drc-err-mound, .is-back .drc-err-mound { opacity: 0; transform: scaleY(0.3); }
+/* 403 */
+.drc-err-stop { transform-origin: 90% 100%; animation: drc-err-dip 400ms var(--ease-pop) both; }
+.drc-err-lamp-a { animation: drc-err-flash 1s steps(1) infinite; }
+.drc-err-lamp-b { animation: drc-err-flash 1s steps(1) 500ms infinite; }
+.drc-err-honk { opacity: 0; transform-origin: 0 50%; }
+.is-honking .drc-err-honk { animation: drc-err-honk 250ms var(--ease-pop) 3; }
+/* 419 */
+.drc-err-scene .drc-err-needle { transform-box: view-box; transform-origin: 0 0; animation: drc-err-needle 1300ms var(--ease-tide-out) both; }
+.drc-err-flag { transform-origin: 0 100%; animation: drc-pop-soft 250ms var(--ease-pop) 1300ms both; }
+.drc-err-coin { opacity: 0; }
+.is-paid .drc-err-coin { animation: drc-err-coin 500ms ease-in both; }
+.drc-err-scene.is-paid .drc-err-needle { animation: drc-err-needle-back 900ms var(--ease-tide-out) 400ms both; }
+.is-paid .drc-err-flag { animation: drc-err-drop 400ms var(--ease-standard) 400ms both; }
+/* 429 */
+.drc-err-brake { animation: drc-err-flash 1.2s steps(1) infinite; }
+.drc-err-jam { animation: drc-err-inch 2s var(--ease-in-out) infinite alternate; }
+.drc-err-red { animation: drc-glow 1.6s var(--ease-in-out) infinite; }
+.is-green .drc-err-red { fill: #3a4a4d; animation: none; }
+.is-green .drc-err-green { fill: #00d1a8; transform-origin: center; animation: drc-pop 250ms var(--ease-pop) both; }
+.is-green .drc-err-jam { animation: drc-err-go 1200ms var(--ease-tide-out) both; }
+.is-green .drc-err-brake { animation: none; opacity: 0.3; }
+/* 500 */
+.drc-err-steam circle { transform-box: fill-box; transform-origin: center; animation: drc-err-rise 1.6s ease-out infinite; }
+.drc-err-blink { animation: drc-err-flash 1s steps(1) infinite; }
+.drc-err-hood { transform-origin: 0 100%; transition: transform 400ms var(--ease-tide-out); }
+.drc-err-wrench { transform-origin: 20% 50%; }
+.is-fixing .drc-err-wrench { animation: drc-spin 600ms var(--ease-in-out) 3; }
+.is-fixed .drc-err-hood { transform: rotate(43deg); }
+.is-fixing .drc-err-steam, .is-fixed .drc-err-steam { opacity: 0; transition: opacity 400ms var(--ease-standard) 1s; }
+.is-fixed .drc-err-blink { animation: none; opacity: 0.4; }
+/* 503 */
+.drc-err-lift { animation: drc-err-lift 3s var(--ease-in-out) infinite alternate; }
+.is-raised .drc-err-lift { animation: none; transform: translateY(-30px); transition: transform 600ms var(--ease-tide-out); }
+.drc-err-gear { transform-origin: center; animation: drc-spin 4s linear infinite; }
+.drc-err-sway { transform-origin: 50% 0; animation: drc-err-sway 3s var(--ease-in-out) infinite alternate; }
+
 @media (prefers-reduced-motion: reduce) {
     .drc-reveal { opacity: 1; transform: none; }
     .drc-road, .drc-road-car, .drc-step-disc { transform: none; opacity: 1; }
@@ -222,4 +290,11 @@
     .drc-trip-fill, .drc-trip-car { transition: none; }
     .drc-orbit { animation: none; }
     .drc-point, .is-in .drc-point { animation: none; opacity: 1; }
+    /* Error scenes: still pictures; actions jump to their end state. */
+    .drc-err-scene * { animation: none !important; transition: none !important; }
+    .drc-err-scene .drc-err-needle { transform: rotate(42deg); }
+    .drc-err-scene.is-paid .drc-err-needle { transform: rotate(-50deg); }
+    .is-paid .drc-err-flag { opacity: 0; }
+    .is-free .drc-err-car { transform: none; }
+    .is-green .drc-err-jam { transform: translateX(640px); }
 }
