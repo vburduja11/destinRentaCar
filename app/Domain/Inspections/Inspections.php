@@ -3,6 +3,9 @@
 namespace App\Domain\Inspections;
 
 use App\Domain\Deposits\Deposits;
+use App\Domain\Documents\DocumentFacts;
+use App\Domain\Documents\DocumentKind;
+use App\Domain\Documents\Documents;
 use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Fleet\WebpImageStore;
@@ -261,6 +264,13 @@ final class Inspections
             }
             activity()->performedOn($reservation)->causedBy($staff)->log($inspection->kind->label().' inspection finished');
         });
+
+        // The agreement was signed before a car was given: issue a new version of its PDF that names the car.
+        $agreement = $inspection->kind === InspectionKind::Pickup ? (new DocumentFacts($inspection->reservation->fresh() ?? $inspection->reservation))->agreement() : null;
+        if ($agreement !== null && $agreement->isSigned()) {
+            app(Documents::class)->issue(DocumentKind::Agreement, $inspection->reservation->fresh() ?? $inspection->reservation, $agreement, $staff);
+            activity()->performedOn($inspection->reservation)->causedBy($staff)->log('Agreement PDF updated with the car: '.$inspection->vehicle?->label());
+        }
     }
 
     public function storePhoto(Inspection $inspection, string $kind, UploadedFile $file, ?InspectionDamage $damage = null): InspectionPhoto

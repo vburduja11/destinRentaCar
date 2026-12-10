@@ -52,6 +52,7 @@ use Tests\TestCase;
 */
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    ->beforeEach(fn () => Storage::fake('documents'))   // issued PDFs never land in the real storage folder
     ->in('Feature', 'Browser');
 
 pest()->extend(TestCase::class)
