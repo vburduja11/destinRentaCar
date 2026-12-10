@@ -10,6 +10,7 @@ use App\Domain\Drivers\DriverStatus;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Manage\PayLinks;
 use App\Domain\Settings\BusinessIdentity;
+use App\Domain\Site\Seo\SiteFacts;
 use App\Filament\Pages\DriverApproval;
 use App\Filament\Pages\PaymentsDeposits;
 use App\Filament\Pages\ReservationWorkspace;
@@ -221,7 +222,20 @@ final class EmailBuilder
                 ['Hold released', (string) Money::format(max(0, (int) $d?->amount_cents - $kept))], ['Kept for charges', (string) Money::format($kept)]],
             buttonLabel: 'View release notice', buttonUrl: $manage, note: 'When the hold drops off depends on your bank.', pill: 'Complete', tone: 'ok',
             documents: $d !== null ? [['kind' => DocumentKind::DepositRelease, 'source' => $d]] : [],
+            // Review request (SEO part 5): only once the owner adds the Google review link in Business details.
+            secondaryLabel: $this->reviewUrl() ? 'Leave us a Google review' : null,
+            secondaryUrl: $this->reviewUrl(),
         );
+    }
+
+    private function reviewUrl(): ?string
+    {
+        $url = app(SiteFacts::class)->text('business.google_review_url');
+        if ($url === null || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+
+        return $url.(str_contains($url, '?') ? '&' : '?').'utm_source=email&utm_medium=email&utm_campaign=trip_complete';
     }
 
     private function charges(Reservation $r, DocumentFacts $f, string $manage): EmailMessage

@@ -7,6 +7,7 @@ import registerBooking from './site/booking';
 import registerPayment from './site/payment';
 import registerChangeAuth from './site/change-auth';
 import registerErrorPages from './site/errors';
+import registerAnalytics from './site/analytics';
 import signaturePad from './signature-pad';
 
 // Website pages use Livewire's bundled Alpine (booking steps are Livewire), so there is one Alpine.
@@ -18,5 +19,6 @@ registerBooking(Alpine, Livewire);
 registerPayment(Alpine);
 registerChangeAuth(Alpine);
 registerErrorPages(Alpine);
+registerAnalytics(Alpine);
 Alpine.data('signaturePad', signaturePad);
 Livewire.start();

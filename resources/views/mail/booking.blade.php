@@ -68,6 +68,9 @@
                 </td></tr></table>
             @endif
 
+            @if ($m->secondaryLabel && $m->secondaryUrl)
+                <p style="margin:0 0 20px;font-size:15px;line-height:22px;color:#44555A">Enjoyed the trip? <a href="{{ $m->secondaryUrl }}" style="color:#0E6B5C;font-weight:600">{{ $m->secondaryLabel }}</a></p>
+            @endif
             @if ($m->note)
                 <p style="margin:0;font-size:14px;line-height:21px;color:#44555A">{{ $m->note }}</p>
             @endif

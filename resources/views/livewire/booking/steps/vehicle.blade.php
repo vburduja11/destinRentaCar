@@ -118,7 +118,7 @@
                             @elseif ($isChosen)
                                 <button type="button" wire:click="select('{{ $c->slug }}')" class="drc-press flex h-12 w-full items-center justify-center gap-2 rounded-full bg-gulf text-button-m font-semibold text-ink" aria-label="{{ $c->displayName() }} selected, continue"><x-site-check class="drc-check-pop size-5" aria-hidden="true" />Selected</button>
                             @else
-                                <x-site::button type="button" wire:click="select('{{ $c->slug }}')" wire:loading.attr="disabled" class="w-full" aria-label="Select this car: {{ $c->displayName() }}">Select this car</x-site::button>
+                                <x-site::button type="button" wire:click="select('{{ $c->slug }}')" data-track="select_item" data-track-item-id="{{ $c->slug }}" data-track-price="{{ $c->daily_rate_cents ? $c->daily_rate_cents / 100 : '' }}" wire:loading.attr="disabled" class="w-full" aria-label="Select this car: {{ $c->displayName() }}">Select this car</x-site::button>
                             @endif
                         </div>
                     </div>

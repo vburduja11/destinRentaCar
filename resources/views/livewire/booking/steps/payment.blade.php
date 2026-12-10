@@ -6,7 +6,8 @@
     $deposit = $this->depositCents();
     $airport = in_array($pickupPlace, ['vps', 'ecp', 'dts'], true);
 @endphp
-<div class="flex flex-col gap-5">
+{{-- Analytics (SEO part 6): checkout started, once per step render; no-op without GA4 consent. --}}
+<div class="flex flex-col gap-5" x-data x-init="window.drcTrack?.('begin_checkout', { currency: 'USD', value: {{ ($hold?->total_cents ?? 0) / 100 }} })">
     <div class="flex flex-col gap-1.5">
         <p class="hidden text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep lg:block">Step {{ $stepNumber }} of 8 · Payment</p>
         <h1 class="text-[32px] font-semibold leading-9 tracking-[-0.03em] text-ink lg:text-[48px] lg:leading-[52px]">Pay for your rental</h1>

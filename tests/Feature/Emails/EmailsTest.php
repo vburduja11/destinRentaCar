@@ -4,6 +4,7 @@ use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\Refunds;
 use App\Domain\Drivers\DriverReview;
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Emails\EmailBuilder;
 use App\Domain\Emails\EmailKind;
 use App\Domain\Emails\Emails;
 use App\Domain\Manage\PayLinks;
@@ -208,4 +209,21 @@ it('tells owners and managers about a dispute with the deadline (S05)', function
         ->and($s05->first()->message->heading)->toBe('Dispute · $322.50')
         ->and($s05->first()->message->rows)->toBe([['Booking', '#'.$r->number], ['Reason', 'Product not received'], ['Respond by', 'Jun 20, 2027']]);
     expect(emailsSent(EmailKind::StaffDisputeOpened)->pluck('to.0.address')->all())->not->toContain('counter@example.com');
+});
+
+it('asks for a Google review in the trip complete email once the owner adds the review link', function () {
+    $r = managedBooking($this);
+    setPolicy('money.deposit_default_cents', 25000);
+    $deposit = app(Deposits::class)->place($r->fresh(), $this->manager);
+    $r->update(['status' => ReservationStatus::Returned]);
+    app(Deposits::class)->settle($deposit->fresh(), $this->manager);
+    expect(emailsSent(EmailKind::TripComplete)->first()->message->secondaryUrl)->toBeNull();
+
+    setPolicy('business.google_review_url', 'https://g.page/r/destin-review/review');
+    $message = app(EmailBuilder::class)->build(EmailKind::TripComplete, $r->fresh());
+    $html = view('mail.booking', ['m' => $message, 'staff' => false, 'business' => app(BusinessIdentity::class)])->render();
+
+    expect($message->secondaryLabel)->toBe('Leave us a Google review')
+        ->and($message->secondaryUrl)->toBe('https://g.page/r/destin-review/review?utm_source=email&utm_medium=email&utm_campaign=trip_complete')
+        ->and($html)->toContain('href="https://g.page/r/destin-review/review?utm_source=email&amp;utm_medium=email&amp;utm_campaign=trip_complete"');
 });

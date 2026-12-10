@@ -33,5 +33,7 @@ final class EmailMessage
         public readonly bool $calendar = false,
         public readonly array $sections = [],
         public readonly array $steps = [],
+        public readonly ?string $secondaryLabel = null,
+        public readonly ?string $secondaryUrl = null,
     ) {}
 }

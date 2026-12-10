@@ -17,7 +17,8 @@
 <div class="min-h-dvh bg-bg">
     @include('site.booking.parts.stepper', ['current' => 8, 'signed' => $agreement?->isSigned() ?? false])
 
-    <main id="main" class="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 pb-20 pt-6 lg:pt-10">
+    {{-- Analytics (SEO part 6): the purchase and its value; GA4 drops repeats of the same transaction_id. --}}
+    <main id="main" class="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 pb-20 pt-6 lg:pt-10" data-track-view="purchase" data-track-transaction-id="{{ $reservation->number }}" data-track-value="{{ ($payment?->amount_cents ?? $reservation->total_cents ?? 0) / 100 }}" data-track-currency="USD">
         <section class="drc-step-in relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-[28px] bg-surface px-6 py-10 text-center shadow-md" aria-labelledby="done-title">
             {{-- Booked celebration (D7 signature moment): sand, sea and sun confetti; the car drives across behind the title. Decorative. --}}
             <div data-moment="booked" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
