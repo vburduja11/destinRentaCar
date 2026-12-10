@@ -5,6 +5,7 @@ use App\Filament\Clusters\Settings\Resources\Staff\StaffResource;
 use Database\Seeders\RoleSeeder;
 use Filament\Auth\Pages\Login;
 use Filament\Facades\Filament;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use PragmaRX\Google2FA\Google2FA;
@@ -23,6 +24,9 @@ it('sends staff without an authenticator to set one up once it is required', fun
     // Decided when the app starts (routes), the way production starts with DRC_MFA_REQUIRED on.
     putenv('DRC_MFA_REQUIRED=true');
     $_ENV['DRC_MFA_REQUIRED'] = $_SERVER['DRC_MFA_REQUIRED'] = 'true';
+    // Dotenv may overwrite values it loaded itself earlier (CI's .env has false): start a fresh env repository.
+    $resetEnv = fn () => (new ReflectionProperty(Env::class, 'repository'))->setValue(null, null);
+    $resetEnv();
     try {
         $this->refreshApplication();
         $this->seed(RoleSeeder::class);
@@ -33,6 +37,7 @@ it('sends staff without an authenticator to set one up once it is required', fun
     } finally {
         putenv('DRC_MFA_REQUIRED');
         unset($_ENV['DRC_MFA_REQUIRED'], $_SERVER['DRC_MFA_REQUIRED']);
+        $resetEnv();
     }
 });
 
