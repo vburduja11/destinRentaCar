@@ -28,6 +28,7 @@ use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Reservations\BookingStatus;
 use App\Domain\Reservations\ReservationStatus;
+use App\Domain\Reservations\StaffEdits;
 use App\Enums\StaffRole;
 use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Models\AirportHandoff;
@@ -388,6 +389,75 @@ class ReservationWorkspace extends Page
         }
 
         return $rows;
+    }
+
+    /** Edit group (QA BUG-08) */
+    public string $editPickup = '';
+
+    public string $editReturn = '';
+
+    public string $chargeLabel = '';
+
+    public string $chargeAmount = '';
+
+    public function changeDates(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $this->validate(['editPickup' => ['required', 'date'], 'editReturn' => ['required', 'date', 'after:editPickup']], [], ['editPickup' => 'pickup', 'editReturn' => 'return']);
+        $this->edit(fn () => $edits->changeDates($this->booking(), LocalTime::toUtc($this->editPickup), LocalTime::toUtc($this->editReturn), $this->user()), 'dates',
+            fn ($change) => 'Dates changed'.((int) $change->difference_cents === 0 ? '' : ((int) $change->difference_cents > 0 ? ' · charged ' : ' · refunded ').Money::format(abs((int) $change->difference_cents))));
+    }
+
+    public function extendTrip(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $this->validate(['editReturn' => ['required', 'date']], [], ['editReturn' => 'return']);
+        $this->edit(fn () => $edits->extend($this->booking(), LocalTime::toUtc($this->editReturn), $this->user()), 'dates',
+            fn ($change) => 'Trip extended · charged '.Money::format(max(0, (int) $change->difference_cents)));
+    }
+
+    public function addCharge(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $cents = preg_match('/^\s*\$?\s*(\d{1,6})(?:\.(\d{1,2}))?\s*$/', $this->chargeAmount, $m) === 1 ? (int) $m[1] * 100 + (int) str_pad($m[2] ?? '0', 2, '0') : 0;
+        $this->edit(fn () => $edits->addCharge($this->booking(), $this->chargeLabel, $cents, $this->user()), 'chargeAmount', function ($payment) {
+            $done = $payment->status === PaymentStatus::Succeeded;
+            $title = $done ? 'Charged '.Money::format((int) $payment->amount_cents).' · '.trim($this->chargeLabel) : 'The card was declined. The charge is owed: send a pay link.';
+            $this->reset('chargeLabel', 'chargeAmount');
+
+            return $title;
+        });
+    }
+
+    public function resendConfirmation(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $this->edit(fn () => $edits->resendConfirmation($this->booking(), $this->user()), 'email', fn () => 'Confirmation sent to '.$this->booking()->customer?->email);
+    }
+
+    public function markNoShow(StaffEdits $edits): void
+    {
+        $this->authorizeEdit();
+        $this->edit(fn () => $edits->markNoShow($this->booking(), $this->user()), 'noShow', fn (int $refund) => 'Marked no-show · '.Money::format($refund).' refunded (rule 10)');
+    }
+
+    /**
+     * @param  \Closure(): mixed  $run
+     * @param  \Closure(mixed): string  $done  the success title
+     */
+    private function edit(\Closure $run, string $field, \Closure $done): void
+    {
+        try {
+            $result = $run();
+        } catch (ValidationException $e) {
+            $message = (string) collect($e->errors())->flatten()->first();
+            $this->addError(array_key_first($e->errors()) ?? $field, $message);
+            Notification::make()->warning()->title($message)->send();
+
+            return;
+        }
+        $this->resetErrorBag();
+        Notification::make()->success()->title($done($result))->send();
     }
 
     /** Rule 19: "Record cash" for the full amount owed, only while the Owner has turned cash on. */

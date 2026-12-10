@@ -77,11 +77,11 @@ final class Cancellation
 
     /**
      * Refund (across the card payments), release every deposit hold and mark the booking cancelled.
-     * Also used by rule 24 (a rejected driver).
+     * Also used by rule 24 (a rejected driver) and a no-show (rule 10).
      */
-    public function close(Reservation $reservation, int $refundCents, string $refundReason, ?User $by, string $log, ?string $cancelReason = null): void
+    public function close(Reservation $reservation, int $refundCents, string $refundReason, ?User $by, string $log, ?string $cancelReason = null, ReservationStatus $status = ReservationStatus::Cancelled): void
     {
-        DB::transaction(function () use ($reservation, $refundCents, $refundReason, $by, $log, $cancelReason) {
+        DB::transaction(function () use ($reservation, $refundCents, $refundReason, $by, $log, $cancelReason, $status) {
             if ($refundCents > 0) {
                 $this->refunds->refundBooking($reservation, $refundCents, $refundReason, $by);
             }
@@ -90,7 +90,7 @@ final class Cancellation
             }
             $reservation->deposits()->where('status', DepositStatus::Scheduled)->update(['status' => DepositStatus::Released, 'settle_reason' => 'Booking cancelled']);
 
-            $reservation->update(['status' => ReservationStatus::Cancelled, 'cancelled_at' => now(), 'cancel_reason' => $cancelReason !== null ? mb_substr($cancelReason, 0, 255) : null]);
+            $reservation->update(['status' => $status, 'cancelled_at' => now(), 'cancel_reason' => $cancelReason !== null ? mb_substr($cancelReason, 0, 255) : null]);
             activity()->performedOn($reservation)->causedBy($by)->log($log);
         });
     }

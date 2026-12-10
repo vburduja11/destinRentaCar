@@ -81,6 +81,44 @@
         @endif
     </div>
 
+    {{-- Edit (QA BUG-08): staff changes, each re-priced and paid or refunded in full when saved. --}}
+    @if ($canEdit)
+        @php $field = 'h-11 rounded-lg border border-border-strong bg-surface px-3 text-admin-body text-ink'; $lbl = 'flex flex-col gap-1 text-label-m font-medium text-ink-secondary'; @endphp
+        <details class="drc-card group px-5 py-4" @if ($errors->hasAny(['editPickup', 'editReturn', 'dates', 'chargeLabel', 'chargeAmount', 'noShow'])) open @endif>
+            <summary class="flex cursor-pointer list-none items-center gap-2 text-admin-body font-semibold text-ink"><x-filament::icon icon="heroicon-o-pencil-square" class="size-5" />Edit<x-filament::icon icon="heroicon-o-chevron-down" class="size-4 transition group-open:rotate-180 motion-reduce:transition-none" /></summary>
+            <div class="mt-4 grid gap-5 lg:grid-cols-2">
+                <form wire:submit="changeDates" class="flex flex-col gap-2" aria-labelledby="edit-dates">
+                    <h3 id="edit-dates" class="text-admin-body font-semibold text-ink">Change dates</h3>
+                    <div class="flex flex-wrap gap-3">
+                        <label class="{{ $lbl }}">Pickup<input type="datetime-local" wire:model="editPickup" class="{{ $field }}"></label>
+                        <label class="{{ $lbl }}">Return<input type="datetime-local" wire:model="editReturn" class="{{ $field }}"></label>
+                    </div>
+                    @error('dates')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    <div class="flex flex-wrap gap-2">
+                        <x-filament::button type="submit" color="gray">Save new dates</x-filament::button>
+                        <x-filament::button type="button" color="gray" wire:click="extendTrip">Extend · keep pickup</x-filament::button>
+                    </div>
+                    <p class="text-label-s text-ink-secondary">Re-priced now. More is charged in full on the saved card; less is refunded.</p>
+                </form>
+                <form wire:submit="addCharge" class="flex flex-col gap-2" aria-labelledby="edit-charge">
+                    <h3 id="edit-charge" class="text-admin-body font-semibold text-ink">Add charge</h3>
+                    <div class="flex flex-wrap gap-3">
+                        <label class="{{ $lbl }} min-w-48 flex-1">What for<input type="text" wire:model="chargeLabel" maxlength="200" class="{{ $field }}"></label>
+                        <label class="{{ $lbl }} w-32">Amount ($)<input type="text" inputmode="decimal" wire:model="chargeAmount" class="{{ $field }}"></label>
+                    </div>
+                    @error('chargeLabel')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    @error('chargeAmount')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    <div><x-filament::button type="submit" color="gray">Add and charge the saved card</x-filament::button></div>
+                </form>
+                <div class="flex flex-wrap items-center gap-2 lg:col-span-2">
+                    <button type="button" class="{{ $act }}" wire:click="resendConfirmation"><x-filament::icon icon="heroicon-o-envelope" class="size-5" />Resend confirmation</button>
+                    <button type="button" class="{{ $act }} text-error" wire:click="markNoShow" wire:confirm="Mark this booking as a no-show? Rule 10's no-show refund is sent and the deposit hold is released." @disabled($r->status !== ReservationStatus::Confirmed || $r->pickup_at->isFuture())><x-filament::icon icon="heroicon-o-user-minus" class="size-5" />Mark no-show</button>
+                    @error('noShow')<p class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                </div>
+            </div>
+        </details>
+    @endif
+
     {{-- Pickup gate (QA BUG-02): what still stops the car leaving; the Owner may go ahead with a reason. --}}
     @php $pickupMissing = $this->pickupMissing(); @endphp
     @if ($pickupMissing !== [])
