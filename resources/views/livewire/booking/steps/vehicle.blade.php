@@ -90,9 +90,10 @@
         @foreach ($sorted as $i => $row)
             @php $c = $row['class']; $isChosen = $chosen === $c->slug; $isFree = $row['free'] > 0; @endphp
             <li wire:key="class-{{ $c->id }}" class="drc-step-in" style="animation-delay: {{ min($i, 5) * 60 }}ms">
-                <article class="drc-car-card drc-selectable group/card relative flex h-full flex-col overflow-hidden rounded-[24px] border-[1.5px] bg-surface shadow-sm {{ $isChosen ? 'border-gulf shadow-[0_0_0_4px_rgb(0_209_168/0.15)]' : 'border-transparent' }} {{ $isFree ? '' : 'opacity-70' }}">
-                    <div class="relative h-[172px] bg-gradient-to-b from-subtle to-brand-soft/40 lg:h-[180px]">
-                        @if ($c->photoPath())<x-site::photo :path="$c->photoPath()" :alt="$c->photoAlt()" width="695" height="443" loading="lazy" class="drc-car-photo absolute inset-x-6 top-4 h-[calc(100%-16px)] w-[calc(100%-48px)] rounded-t-xl object-cover" />@elseif ($c->imageUrl())<img src="{{ $c->imageUrl() }}" alt="{{ $c->photoAlt() }}" width="695" height="443" loading="lazy" class="drc-car-photo absolute inset-x-6 top-4 h-[calc(100%-16px)] w-[calc(100%-48px)] rounded-t-xl object-cover">@endif
+                <article class="drc-car-card drc-selectable group/card relative flex h-full flex-col overflow-hidden rounded-[24px] border-[1.5px] bg-surface shadow-sm {{ $isChosen ? 'border-gulf shadow-[0_0_0_4px_rgb(0_209_168/0.15)]' : 'border-transparent' }}">
+                    {{-- A booked car: only the photo fades, so the text keeps AA contrast; the "Booked" badge says why. --}}
+                    <div @class(['relative h-[172px] bg-gradient-to-b from-subtle to-brand-soft/40 lg:h-[180px]', '[&_img]:opacity-50 [&_img]:grayscale' => ! $isFree])>
+                        @if ($c->photoPath())<x-site::photo :path="$c->photoPath()" :alt="$c->photoAlt()" width="695" height="443" :loading="$i < 2 ? 'eager' : 'lazy'" :fetchpriority="$i === 0 ? 'high' : 'auto'" class="drc-car-photo absolute inset-x-6 top-4 h-[calc(100%-16px)] w-[calc(100%-48px)] rounded-t-xl object-cover" />@elseif ($c->imageUrl())<img src="{{ $c->imageUrl() }}" alt="{{ $c->photoAlt() }}" width="695" height="443" loading="lazy" class="drc-car-photo absolute inset-x-6 top-4 h-[calc(100%-16px)] w-[calc(100%-48px)] rounded-t-xl object-cover">@endif
                         <p class="absolute left-4 top-3.5 rounded-full bg-surface/90 px-2.5 py-1 text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">{{ $c->category->singular() }}</p>
                         @unless ($isFree)<p class="absolute right-3.5 top-3.5 rounded-full bg-ink px-2.5 py-1 text-caption font-medium text-white">Booked</p>@endunless
                     </div>

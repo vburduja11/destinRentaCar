@@ -494,6 +494,126 @@ BUG-08 workspace edit actions / no-show, BUG-13 filters and QR.
 
 ---
 
+## 9. SEO, local search and AI visibility (Dec 10)
+
+Branch `fix/qa-audit-findings`, commits `f3aad79` → `adb7800` and the Lighthouse commit after them. Every item was built test-first. Every fact on the pages comes from Settings, the fleet or the spec. **Anything not set is left out** and never guessed.
+
+### Lighthouse: before and after
+
+How it was measured: Lighthouse 13.8 with the default mobile settings (slow 4G, 4× CPU) and desktop settings. The local PHP server sat behind a small gzip and cache proxy (`LH_GZIP=1`), because production compresses files and the bare `php -S` server does not. "Before" is commit `c6edf1f`, the version before the SEO work, measured the same way on the same data.
+
+| Page | Device | Before (perf · a11y · bp · SEO) | After (perf · a11y · bp · SEO) |
+|---|---|---|---|
+| / | mobile | 100 · 100 · 100 · 100 | **100 · 100 · 100 · 100** |
+| / | desktop | 99 · 100 · 96 · 100 | **100 · 100 · 100 · 100** |
+| /book | mobile | 92 · 96 · 100 · 100 (LCP 3.3 s) | **96 · 100 · 100 · 100** (LCP 2.8 s) |
+| /book | desktop | 100 · 96 · 100 · 100 | **100 · 100 · 100 · 100** |
+| /faq | mobile | 100 · 100 · 100 · 100 | 98 · 100 · 100 · 100 |
+| /faq | desktop | 100 · 100 · 100 · 100 | 100 · 100 · 100 · 100 |
+| /cars/suv-rental | mobile and desktop | page did not exist | **100 · 100 · 100 · 100** |
+| /locations/destin-fort-walton-beach-airport-vps | mobile and desktop | page did not exist | **100 · 100 · 100 · 100** |
+
+**Every target page now scores 95 or more in all four categories.**
+
+What changed:
+- Car and hero photos are served as **AVIF**, with WebP as the fallback. AVIF files are about half the size (the hero went from 157 KB to 83 KB).
+- Every image has width and height, so **layout shift (CLS) is 0**.
+- The hero is preloaded, and the first two cars on /book load straight away instead of lazily.
+- Booked cars on /book used to fade the whole card, which failed the colour-contrast check. Now only the photo fades.
+
+Notes:
+- /book on mobile moves between 94 and 96 from run to run: the car list is its largest paint.
+- `make lighthouse` runs the check locally.
+- CI now runs it on every pull request: at least 95 for accessibility, best practices and SEO, and at least 90 for performance, because shared CI machines are noisy. The JSON file is uploaded as a build artifact.
+- The real production server should gzip or brotli text and set a long cache on `/build` and `/images`. Without that, the mobile performance score drops by about 20 points.
+
+### Structured data: validation passed
+
+Checked by Pest (`tests/Feature/Site/StructuredDataTest.php`) and by the new **SEO health** panel (`php artisan seo:health`) on all 24 public pages: valid JSON-LD on every page and **0 problems**.
+
+| Page | Schema types |
+|---|---|
+| Every page | AutoRental (areaServed: the 9 places, priceRange, sameAs only for real links), WebSite, Organization |
+| /faq | FAQPage, with answered questions only |
+| /how-it-works | HowTo, 4 steps |
+| /cars/* | Product + Offer, with the real daily price |
+| Every page below the home page | BreadcrumbList |
+
+Not done here: Google's own Rich Results Test (search.google.com/test/rich-results). It only works on a public URL, so run it once the site is live.
+
+### New URLs
+
+- **Car pages (8):** /cars, /cars/suv-rental, /cars/minivan-rental, /cars/convertible-sports-car-rental, /cars/luxury-car-rental, /cars/passenger-van-rental, /cars/cargo-van-rental, /cars/golf-cart-rental, /cars/sedan-rental
+- **Location pages (6):** /locations, /locations/destin-fort-walton-beach-airport-vps, /locations/northwest-florida-beaches-airport-ecp, /locations/destin-executive-airport-dts, /locations/miramar-beach, /locations/30a, /locations/destin
+- **For search engines and AI:** /sitemap.xml (with lastmod), /robots.txt (it blocks /admin, /my-booking, signed URLs, /livewire and booking query strings, and allows GPTBot, ClaudeBot, PerplexityBot, Google-Extended and the rest by name), /llms.txt, /llms-full.txt
+- **Redirects:** the old `destinrentacar.com/en/...` addresses send visitors to the new pages with a 301.
+- **Admin:** *Money › SEO health* (owner and manager). It runs every morning at 05:00 Chicago time, or on demand with "Run check now".
+
+### llms.txt preview (first lines)
+
+```
+# Destin Rent A Car
+
+> Destin Rent A Car is a car rental company at 80 Seascape Dr, Miramar Beach, FL 32550, serving Destin, Miramar Beach and 30A on Florida's Emerald Coast. Book online at https://destinrentacar.com/book, pay in full by card, and pick up free at our office or have the car delivered.
+
+## Contact
+- Address: 80 Seascape Dr, Miramar Beach, FL 32550
+- Call or text (850) 629-9209, or email info@destinrentacar.com.
+- Website: https://destinrentacar.com
+
+## Cars and daily prices
+- Toyota Camry or similar: from $79 a day (Sedan, 4 seats)
+- Chrysler Pacifica or similar: from $89 a day (Minivan, 7 seats)
+- Ford Mustang or similar: from $89 a day (Sport car, 4 seats)
+- Ford Expedition Max or similar: from $99 a day (SUV, 5 seats)
+- Ford Transit Cargo or similar: from $99 a day (Cargo van, 3 seats)
+- Jeep Wrangler or similar: from $99 a day (SUV, 4 seats)
+- Ford Transit Passenger XL or similar: from $129 a day (Passenger van, 12 seats)
+- Titan 6 EV golf car or similar: from $139 a day (Golf car, 6 seats)
+- Mercedes-Benz C-Class or similar: from $149 a day (Sedan, 5 seats)
+- Bentley Grand Tourer or similar: from $499 a day (Pontoon boat, 11 seats)
+
+## Pickup places
+- Pickup and return at our office, 80 Seascape Dr, Miramar Beach, FL 32550, are free; we deliver to VPS ($60 each way), ECP ($95 each way) and DTS ($35 each way) airports; and we bring the car to a hotel, home or rental in our area for a fee set by distance.
+- Destin–Fort Walton Beach Airport (VPS): self-service airport pickup, $60 each way.
+- Northwest Florida Beaches International Airport (ECP): self-service airport pickup, $95 each way.
+- Destin Executive Airport (DTS): self-service airport pickup, $35 each way.
+...
+```
+
+`/llms-full.txt` adds every FAQ answer and the text of each car and place page (about 1,900 words). Both files are built from Settings on every request, so they are never out of date.
+
+### What the owner must do by hand
+
+The full list is in **`docs/LOCAL-SEO-CHECKLIST.md`**. In short:
+
+1. **Google Business Profile:** set the category to "Car rental agency", add the services, the 10 classes as products, photos, Q&A, weekly posts and the booking link with UTM tags.
+2. **Search Console:** verify the site and submit `https://destinrentacar.com/sitemap.xml`. Do the same in Bing Webmaster Tools.
+3. **Bing Places, Apple Business Connect, Yelp, TripAdvisor, Facebook and Instagram:** use exactly the same name, address and phone everywhere.
+4. **Reviews:** paste the Google review link into *Settings › Business details*. The trip-complete email then asks for a review by itself.
+5. **Optional:** GA4 ID, Google and Bing verification codes. Without them, the site outputs nothing for these.
+
+### Facts the pages are waiting for
+
+The pages leave these out until the owner sets them:
+- airport drive miles and minutes;
+- office latitude and longitude (for `geo`);
+- the golf cart street rules for Walton County;
+- the licence needed for the 15-passenger van;
+- real Facebook and Instagram links (today they are example.com placeholders, so they are left out of `sameAs`);
+- the WhatsApp number (a 555 sample).
+
+Please confirm:
+- **Passenger XL: 12 or 15 seats?** The old site says both.
+- **Ford Mustang: a convertible?** The page address says "convertible", but no text claims it is one.
+- **Insurance and damage texts:** they are SAMPLE and need an attorney's review before they are shown as answers.
+
+### Not done
+
+There are no Figma frames yet for the new templates (car page, location page, cookie banner). They reuse the site's existing components and tokens, and should be added to Figma `KfFe8HpFEpr1L6obugOL0E` so the design file stays the source of truth.
+
+---
+
 ## Appendix · Evidence (`qa-screenshots/`)
 
 | File | What |

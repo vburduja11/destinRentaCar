@@ -83,6 +83,27 @@ jobs:
       - name: Pest browser tests
         run: vendor/bin/pest --testsuite=Browser
 
+      - name: Lighthouse (home, /book, a car page, a place page; mobile and desktop)
+        env:
+          APP_URL: http://127.0.0.1:8010
+          APP_ENV: local
+        run: |
+          php artisan migrate:fresh --force
+          for seeder in SettingsSeeder FleetCatalogSeeder ZipCodeSeeder SamplePricesSeeder AirportHandoffSampleSeeder; do
+            php artisan db:seed --class="Database\\Seeders\\$seeder" --force
+          done
+          (cd public && php -S 127.0.0.1:8010 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php > /tmp/php-server.log 2>&1 &)
+          sleep 2
+          LH_GZIP=1 LH_MIN=95 LH_MIN_PERF=90 LH_OUT=lighthouse.json node scripts/lighthouse-ci.mjs
+
+      - name: Upload Lighthouse results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse
+          path: lighthouse.json
+          if-no-files-found: ignore
+
       - name: Upload browser screenshots on failure
         if: failure()
         uses: actions/upload-artifact@v4
