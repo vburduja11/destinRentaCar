@@ -8,6 +8,7 @@ use App\Domain\Deposits\DepositStatus;
 use App\Domain\Documents\DocumentKind;
 use App\Domain\Documents\Documents;
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Drivers\MainDriverIntake;
 use App\Domain\Emails\EmailKind;
 use App\Domain\Emails\Emails;
 use App\Domain\Inspections\InspectionKind;
@@ -44,6 +45,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -53,6 +56,7 @@ use Spatie\Activitylog\Models\Activity;
 class ReservationWorkspace extends Page
 {
     use ShowsGatewayErrors;
+    use WithFileUploads;
 
     protected static ?string $slug = 'reservations/{number}';
 
@@ -230,6 +234,42 @@ class ReservationWorkspace extends Page
         }
 
         return ['airport' => $handoffs->isAirport($r), 'gates' => $handoffs->gates($r), 'record' => $record];
+    }
+
+    /**
+     * Drivers tab, phone or walk-in booking with no driver yet: the renter’s license typed in at the counter.
+     *
+     * @var array<string, string>
+     */
+    public array $intake = MainDriverIntake::EMPTY;
+
+    public ?TemporaryUploadedFile $intakeLicense = null;
+
+    public ?TemporaryUploadedFile $intakeInsurance = null;
+
+    public function addMainDriver(MainDriverIntake $intake): void
+    {
+        abort_unless($this->user()->can('reservations.edit'), 403);
+        $r = $this->booking();
+        if (! $intake->needsLicense($r)) {
+            $this->addError('intake', 'This booking already has its main driver.');
+
+            return;
+        }
+        [$rules, $messages, $names] = $intake->rules($r, 'intake', 'intakeLicense', 'intakeInsurance');
+        $this->withValidator($intake->ageCheck($r, 'intake', $this->intake))->validate($rules, $messages, $names);
+        /** @var TemporaryUploadedFile $license */
+        $license = $this->intakeLicense;
+        try {
+            $driver = $intake->submit($r, $this->intake, $license, $this->intakeInsurance, $this->user());
+        } catch (ValidationException $e) {
+            $this->addError('intake', (string) collect($e->errors())->flatten()->first());
+
+            return;
+        }
+        $this->intake = MainDriverIntake::EMPTY;
+        $this->intakeLicense = $this->intakeInsurance = null;
+        Notification::make()->success()->title('License added for '.$driver->name)->body('Check it in Driver approval before pickup.')->send();
     }
 
     /** Drivers tab: the driver whose full ID details are open (after a logged "Show ID details"). */

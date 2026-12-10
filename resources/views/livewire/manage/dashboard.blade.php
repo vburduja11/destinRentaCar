@@ -40,6 +40,7 @@
         $canChange ? ['clock', 'Extend rental', 'Add days to your trip', route('manage.dates', ['number' => $r->number, 'extend' => 1]), true] : null,
         $canChange ? ['plus', 'Add extras', 'Seats, beach gear and more', route('manage.add', ['number' => $r->number, 'only' => 'extras']), true] : null,
         $canChange ? ['user', 'Add a driver', $perDay, route('manage.add', $r->number), true] : null,
+        $drivers->isEmpty() && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true) ? ['upload', 'Send your license', 'License and insurance card, checked by our team', route('manage.license', $r->number), true] : null,
         $needsPhoto ? ['upload', 'Upload license photo', \Illuminate\Support\Str::before($needsPhoto->name, ' ').'’s photo needs replacing', route('manage.photo', [$r->number, $needsPhoto->public_id]), true] : null,
         $agreementUrl ? ['sign', 'Sign agreement online', 'Or sign at pickup', $agreementUrl, true] : null,
         $cancel->blocked === null ? ['close', 'Cancel booking', null, route('manage.cancel', $r->number), false] : null,

@@ -76,7 +76,49 @@
                         </li>
                     @endif
                 @empty
-                    <li class="py-3 text-admin-body text-ink-secondary">No driver details sent yet.</li>
+                    <li class="flex flex-col gap-4 py-3">
+                        <p class="text-admin-body text-ink-secondary">No driver yet. The renter can send the license and insurance card from Manage My Booking, or add them here at the counter.</p>
+                        @can('reservations.edit')
+                            @php($in = 'h-10 rounded-lg border border-border bg-surface px-3 text-label-m text-ink')
+                            @php($lab = 'flex flex-col gap-1 text-label-s font-medium text-ink')
+                            <form wire:submit="addMainDriver" class="flex flex-col gap-4 rounded-2xl bg-subtle p-4" aria-labelledby="intake-title">
+                                <h3 id="intake-title" class="text-h5 font-semibold text-ink">Add the renter’s license</h3>
+                                <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                                    @foreach ([
+                                        'name' => ['Legal name', 'text'], 'dob' => ['Date of birth', 'date'], 'number' => ['License number', 'text'],
+                                        'state' => ['State or country', 'select'], 'expires' => ['License expires', 'date'], 'address' => ['Home address', 'text'],
+                                        'insurer' => ['Insurance company', 'text'], 'policy' => ['Policy number', 'text'], 'insuranceExpires' => ['Insurance ends', 'date'],
+                                    ] as $key => [$text, $type])
+                                        <label class="{{ $lab }}">{{ $text }}
+                                            @if ($type === 'select')
+                                                <select wire:model="intake.{{ $key }}" class="{{ $in }}" @error('intake.'.$key) aria-invalid="true" @enderror>
+                                                    <option value="">Choose…</option>
+                                                    @foreach (App\Domain\Drivers\MainDriverIntake::stateOptions() as $opt)
+                                                        <option>{{ $opt }}</option>
+                                                    @endforeach
+                                                </select>
+                                            @else
+                                                <input type="{{ $type }}" wire:model="intake.{{ $key }}" class="{{ $in }}" autocomplete="off" @error('intake.'.$key) aria-invalid="true" @enderror>
+                                            @endif
+                                            @error('intake.'.$key)<span class="text-label-s text-error" role="alert">{{ $message }}</span>@enderror
+                                        </label>
+                                    @endforeach
+                                </div>
+                                <div class="grid gap-3 sm:grid-cols-2">
+                                    @foreach (['intakeLicense' => 'Photo of the driver’s license', 'intakeInsurance' => 'Photo of the insurance card'] as $model => $text)
+                                        <label class="{{ $lab }}">{{ $text }}
+                                            <input type="file" accept="image/*" capture="environment" wire:model="{{ $model }}" class="text-label-m text-ink file:mr-3 file:rounded-full file:border-0 file:bg-surface file:px-4 file:py-2 file:text-label-m file:font-medium">
+                                            <span wire:loading wire:target="{{ $model }}" class="text-label-s text-ink-secondary">Uploading…</span>
+                                            @error($model)<span class="text-label-s text-error" role="alert">{{ $message }}</span>@enderror
+                                        </label>
+                                    @endforeach
+                                </div>
+                                @error('intake')<p class="text-label-s text-error" role="alert">{{ $message }}</p>@enderror
+                                <p class="text-label-s text-ink-secondary">Take the photos with the iPad camera or choose a file. They are converted to WebP and stored encrypted; the driver then waits for the usual check in Driver approval.</p>
+                                <button type="submit" wire:loading.attr="disabled" class="h-10 w-fit rounded-full bg-ink px-5 text-label-m font-semibold text-white hover:opacity-90">Add license</button>
+                            </form>
+                        @endcan
+                    </li>
                 @endforelse
                 @break
             @case('extras')
