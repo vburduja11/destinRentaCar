@@ -172,3 +172,20 @@ it('finishes the return: the booking is returned and the car goes to cleaning wi
         ->and($this->car->fresh()->odometer)->toBe(12912)
         ->and($this->car->fresh()->status)->toBe(VehicleStatus::Cleaning);
 });
+
+it('finishes a self-service drop-off without the renter, but never a pickup', function () {
+    $pickup = app(Inspections::class)->start($this->reservation, InspectionKind::Pickup, $this->clerk);
+    $pickup->update(['step' => 5]);
+    wizard($pickup)->set('renterAbsent', true)->call('finish')->assertHasErrors('signature');
+
+    pickupThroughSign($this);
+    $return = app(Inspections::class)->start($this->reservation, InspectionKind::Return, $this->clerk);
+    wizard($return)->set('odometer', '12912')->set('fuel', 'F')->photo('dashboardPhoto', 'dash.jpg')->call('saveCarAndMiles')
+        ->call('allGood')->call('saveDamage')->call('saveCondition')
+        ->assertSee('Renter not present (self-service drop-off)')
+        ->set('renterAbsent', true)->call('finish')->assertHasNoErrors();
+
+    expect($return->fresh()->renter_absent)->toBeTrue()
+        ->and($return->fresh()->renter_signature)->toBeNull()
+        ->and($this->reservation->fresh()->status)->toBe(ReservationStatus::Returned);
+});

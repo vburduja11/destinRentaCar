@@ -2,8 +2,11 @@
 
 namespace App\Domain\Payments;
 
+use Stripe\Charge;
+use Stripe\Exception\CardException;
 use Stripe\PaymentIntent;
 use Stripe\PaymentMethod;
+use Stripe\Refund;
 use Stripe\StripeClient;
 
 /**
@@ -80,7 +83,104 @@ final class StripePaymentGateway implements PaymentGateway
 
     public function retrievePaymentIntent(string $id): PaymentIntentResult
     {
-        return $this->result($this->stripe->paymentIntents->retrieve($id, ['expand' => ['payment_method']]));
+        return $this->result($this->stripe->paymentIntents->retrieve($id, ['expand' => ['payment_method', 'latest_charge']]));
+    }
+
+    public function placeHold(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = [], bool $offSession = false): PaymentIntentResult
+    {
+        return $this->confirmOnSavedCard([
+            'amount' => $amountCents,
+            'capture_method' => 'manual',
+            'customer' => $customerId,
+            'payment_method' => $paymentMethodId,
+            'metadata' => $metadata,
+            'off_session' => $offSession,
+            'payment_method_options' => ['card' => ['request_extended_authorization' => 'if_available']],
+        ], $idempotencyKey);
+    }
+
+    public function capture(string $paymentIntentId, int $amountCents, string $idempotencyKey): PaymentIntentResult
+    {
+        $this->stripe->paymentIntents->capture($paymentIntentId, ['amount_to_capture' => $amountCents], ['idempotency_key' => $idempotencyKey]);
+
+        return $this->retrievePaymentIntent($paymentIntentId);
+    }
+
+    public function cancel(string $paymentIntentId, string $idempotencyKey): PaymentIntentResult
+    {
+        $this->stripe->paymentIntents->cancel($paymentIntentId, [], ['idempotency_key' => $idempotencyKey]);
+
+        return $this->retrievePaymentIntent($paymentIntentId);
+    }
+
+    public function chargeSavedCard(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = []): PaymentIntentResult
+    {
+        return $this->confirmOnSavedCard([
+            'amount' => $amountCents,
+            'capture_method' => 'automatic',
+            'customer' => $customerId,
+            'payment_method' => $paymentMethodId,
+            'metadata' => $metadata,
+            'off_session' => true,
+        ], $idempotencyKey);
+    }
+
+    public function refund(string $paymentIntentId, int $amountCents, string $idempotencyKey, array $metadata = []): RefundResult
+    {
+        return $this->refundResult($this->stripe->refunds->create(
+            ['payment_intent' => $paymentIntentId, 'amount' => $amountCents, 'metadata' => $metadata],
+            ['idempotency_key' => $idempotencyKey],
+        ));
+    }
+
+    public function retrieveRefund(string $id): RefundResult
+    {
+        return $this->refundResult($this->stripe->refunds->retrieve($id));
+    }
+
+    /**
+     * Creates and confirms a card PaymentIntent on a saved card. A decline (or "authentication
+     * required" off session) comes back as the intent Stripe left behind, with its decline code.
+     *
+     * @param  array<string, mixed>  $params
+     */
+    private function confirmOnSavedCard(array $params, string $idempotencyKey): PaymentIntentResult
+    {
+        // Card only, as at booking; no redirects, so no return URL is needed for a saved card.
+        $params += ['currency' => 'usd', 'confirm' => true, 'automatic_payment_methods' => ['enabled' => true, 'allow_redirects' => 'never']];
+        if ($this->paymentMethodConfiguration !== null) {
+            $params['payment_method_configuration'] = $this->paymentMethodConfiguration;
+        } else {
+            $params['excluded_payment_method_types'] = self::NOT_CARD;
+        }
+        if (! $params['off_session']) {
+            unset($params['off_session']);
+        }
+
+        try {
+            $intent = $this->stripe->paymentIntents->create($params, ['idempotency_key' => $idempotencyKey]);
+        } catch (CardException $e) {
+            $failed = $e->getError()?->payment_intent;
+            if ($failed === null) {
+                throw $e;
+            }
+
+            return new PaymentIntentResult(
+                id: (string) $failed->id,
+                amountCents: (int) $failed->amount,
+                status: (string) $failed->status,
+                clientSecret: $failed->client_secret,
+                declineCode: $e->getDeclineCode() ?? $e->getStripeCode(),
+                paymentMethodId: (string) $params['payment_method'],
+            );
+        }
+
+        return $this->retrievePaymentIntent($intent->id);
+    }
+
+    private function refundResult(Refund $refund): RefundResult
+    {
+        return new RefundResult((string) $refund->id, (int) $refund->amount, (string) $refund->status, $refund->failure_reason ?? null);
     }
 
     public function webhookEvent(string $payload, string $signature): WebhookEvent
@@ -103,6 +203,12 @@ final class StripePaymentGateway implements PaymentGateway
             );
         }
 
+        $charge = $intent->latest_charge;
+        $captureBefore = null;
+        if ($charge instanceof Charge && isset($charge->payment_method_details->card->capture_before)) {
+            $captureBefore = (new \DateTimeImmutable)->setTimestamp((int) $charge->payment_method_details->card->capture_before);
+        }
+
         return new PaymentIntentResult(
             id: $intent->id,
             amountCents: (int) $intent->amount,
@@ -111,6 +217,8 @@ final class StripePaymentGateway implements PaymentGateway
             declineCode: $error === null ? null : ($error->decline_code ?? $error->code ?? null),
             card: $card,
             paymentMethodId: $method instanceof PaymentMethod ? $method->id : (is_string($method) ? $method : null),
+            captureBefore: $captureBefore,
+            amountReceivedCents: (int) $intent->amount_received,
         );
     }
 }

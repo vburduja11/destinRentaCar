@@ -2,13 +2,17 @@
 
 namespace App\Filament\Pages;
 
+use App\Domain\Deposits\Deposits;
+use App\Domain\Deposits\DepositStatus;
 use App\Domain\Inspections\ChargeLine;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\ReturnCharges;
 use App\Domain\Inspections\ReturnCompare as Compare;
 use App\Domain\Inspections\ReturnComparison;
+use App\Models\Deposit;
 use App\Models\Inspection;
 use App\Models\User;
+use App\Support\Money;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
@@ -80,5 +84,26 @@ class ReturnCompare extends Page
 
         Notification::make()->success()->title($count === 0 ? 'No charges added' : $count.' '.str('charge')->plural($count).' added to #'.$this->comparison()->return->reservation->number)
             ->body($count === 0 ? 'Nothing was ticked.' : 'They are settled from the deposit with the return.')->send();
+    }
+
+    /** The deposit on this booking: held, settled, or none. */
+    public function deposit(): ?Deposit
+    {
+        return app(Deposits::class)->current($this->comparison()->return->reservation);
+    }
+
+    /** Settle now instead of waiting for rule 7: keep what is owed, release the rest. */
+    public function settleDeposit(Deposits $deposits): void
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User && $user->can('deposits.settle'), 403);
+        $deposit = $this->deposit();
+        if ($deposit === null || $deposit->status !== DepositStatus::Held) {
+            return;
+        }
+
+        $deposit = $deposits->settle($deposit, $user);
+        Notification::make()->success()->title('Deposit settled')
+            ->body('Kept '.Money::format($deposit->kept_cents).', released '.Money::format($deposit->amount_cents - $deposit->kept_cents).'.')->send();
     }
 }

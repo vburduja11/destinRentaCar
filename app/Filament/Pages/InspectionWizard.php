@@ -77,6 +77,9 @@ class InspectionWizard extends Page
     /** @var list<list<array{0: float|int, 1: float|int}>> */
     public array $signature = [];
 
+    /** Return only: an airport self-service drop-off has nobody to sign. */
+    public bool $renterAbsent = false;
+
     public static function canAccess(): bool
     {
         return Auth::user()?->can('inspections.view') ?? false;
@@ -246,12 +249,15 @@ class InspectionWizard extends Page
 
     public function finish(Inspections $inspections): void
     {
-        $this->validate(['signature' => ['required', 'array', AgreementSigning::signatureRule()]], ['signature.required' => 'The renter signs in the box.']);
+        $inspection = $this->inspection();
+        $absent = $this->renterAbsent && $inspection->kind === InspectionKind::Return;
+        if (! $absent) {
+            $this->validate(['signature' => ['required', 'array', AgreementSigning::signatureRule()]], ['signature.required' => 'The renter signs in the box.']);
+        }
         $staff = Auth::user();
         abort_unless($staff instanceof User, 403);
-        $inspection = $this->inspection();
 
-        $this->run(fn () => $inspections->finish($inspection, $this->signature, $staff));
+        $this->run(fn () => $inspections->finish($inspection, $absent ? [] : $this->signature, $staff, $absent));
         if ($this->getErrorBag()->isNotEmpty()) {
             return;
         }

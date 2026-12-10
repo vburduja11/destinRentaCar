@@ -50,6 +50,7 @@ class Inspection extends Model
             'checks' => 'array',
             'conditions' => 'array',
             'renter_signature' => 'array',
+            'renter_absent' => 'boolean',
             'completed_at' => 'datetime',
         ];
     }

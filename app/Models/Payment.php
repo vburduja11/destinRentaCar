@@ -7,6 +7,7 @@ use App\Domain\Payments\PaymentStatus;
 use App\Models\Concerns\LogsFleetActivity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -63,6 +64,24 @@ class Payment extends Model
     public function hold(): BelongsTo
     {
         return $this->belongsTo(ReservationHold::class, 'reservation_hold_id');
+    }
+
+    /** @return HasMany<Refund, $this> */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
+    }
+
+    /** What the payment was for, as staff read it. */
+    public function purposeLabel(): string
+    {
+        return match ($this->purpose) {
+            'booking' => 'Booking',
+            'balance' => 'Balance',
+            'deposit_kept' => 'Kept from deposit',
+            'extra_charge' => 'Return charges',
+            default => str($this->purpose)->replace('_', ' ')->ucfirst()->toString(),
+        };
     }
 
     /** @return BelongsTo<Customer, $this> */

@@ -78,4 +78,28 @@
             </div>
         @endif
     </section>
+
+    {{-- The deposit: settled here or by itself when rule 7's release time comes. --}}
+    @php($deposit = $this->deposit())
+    <section class="drc-card flex flex-wrap items-center gap-4 p-4" aria-labelledby="deposit-title">
+        <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-subtle text-ink"><x-filament::icon icon="drc-lock" class="size-5" /></span>
+        <div class="min-w-0 flex-1">
+            <h2 id="deposit-title" class="text-label-m font-medium text-ink">Deposit</h2>
+            @if ($deposit === null)
+                <p class="text-label-s text-ink-secondary">No deposit hold on this booking.</p>
+            @elseif ($deposit->status === \App\Domain\Deposits\DepositStatus::Held)
+                @php($owed = max(0, $c->return->reservation->balanceCents()))
+                <p class="text-label-s text-ink-secondary">Hold {{ Money::format($deposit->amount_cents) }} on {{ ucfirst((string) $deposit->card_brand) }} •• {{ $deposit->card_last4 }}.
+                    Settling keeps {{ Money::format(min($owed, $deposit->amount_cents)) }} and releases {{ Money::format($deposit->amount_cents - min($owed, $deposit->amount_cents)) }}{{ $owed > $deposit->amount_cents ? '; '.Money::format($owed - $deposit->amount_cents).' more goes on the saved card' : '' }}.
+                    {{ $deposit->release_at ? 'Settles by itself '.LocalTime::format($deposit->release_at, 'M j, g:i A').'.' : '' }}</p>
+            @else
+                <p class="text-label-s text-ink-secondary">{{ $deposit->status->label() }} · kept {{ Money::format($deposit->kept_cents) }}, released {{ Money::format($deposit->amount_cents - $deposit->kept_cents) }}.</p>
+            @endif
+        </div>
+        @if ($deposit?->status === \App\Domain\Deposits\DepositStatus::Held && auth()->user()?->can('deposits.settle'))
+            <x-filament::button size="lg" color="gray" wire:click="settleDeposit" wire:confirm="Settle the deposit now?">Settle deposit now</x-filament::button>
+        @elseif ($deposit)
+            <x-status-badge :tone="$deposit->status->tone()" :label="$deposit->status->label()" />
+        @endif
+    </section>
 </x-filament-panels::page>

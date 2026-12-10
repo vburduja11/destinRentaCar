@@ -2,6 +2,7 @@
 
 namespace App\Domain\Inspections;
 
+use App\Domain\Deposits\Deposits;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Fleet\WebpImageStore;
 use App\Domain\Reservations\ReservationStatus;
@@ -29,7 +30,7 @@ final class Inspections
 
     public const MAX_EDGE = 2000;
 
-    public function __construct(private readonly WebpImageStore $webp) {}
+    public function __construct(private readonly WebpImageStore $webp, private readonly Deposits $deposits) {}
 
     /** Starts the inspection, or returns the one already in progress. */
     public function start(Reservation $reservation, InspectionKind $kind, User $by): Inspection
@@ -195,15 +196,23 @@ final class Inspections
      *
      * @param  list<list<array{0: float|int, 1: float|int}>>  $signature
      */
-    public function finish(Inspection $inspection, array $signature, User $staff): void
+    public function finish(Inspection $inspection, array $signature, User $staff, bool $renterAbsent = false): void
     {
         $this->guardOpen($inspection);
+        // Only a self-service drop-off may finish without the renter; a pickup always has them there.
+        $renterAbsent = $renterAbsent && $inspection->kind === InspectionKind::Return;
+        if ($signature === [] && ! $renterAbsent) {
+            throw ValidationException::withMessages(['signature' => 'Ask the renter to sign.']);
+        }
         if ($inspection->step < 5 || $inspection->odometer === null || $inspection->fuel === null || $inspection->vehicle_id === null) {
             throw ValidationException::withMessages(['signature' => 'Finish the earlier steps first.']);
         }
 
-        DB::transaction(function () use ($inspection, $signature, $staff) {
-            $inspection->update(['renter_signature' => $signature, 'staff_id' => $staff->id, 'status' => InspectionStatus::Completed, 'completed_at' => now()]);
+        DB::transaction(function () use ($inspection, $signature, $staff, $renterAbsent) {
+            $inspection->update([
+                'renter_signature' => $renterAbsent ? null : $signature, 'renter_absent' => $renterAbsent,
+                'staff_id' => $staff->id, 'status' => InspectionStatus::Completed, 'completed_at' => now(),
+            ]);
             $vehicle = $inspection->vehicle;
             $reservation = $inspection->reservation;
 
@@ -212,6 +221,7 @@ final class Inspections
                 $vehicle?->update(['status' => VehicleStatus::Rented, 'odometer' => max((int) $vehicle->odometer, (int) $inspection->odometer)]);
             } else {
                 $reservation->update(['status' => ReservationStatus::Returned]);
+                $this->deposits->scheduleRelease($reservation, now());
                 $vehicle?->update(['status' => VehicleStatus::Cleaning, 'odometer' => max((int) $vehicle->odometer, (int) $inspection->odometer)]);
             }
             activity()->performedOn($reservation)->causedBy($staff)->log($inspection->kind->label().' inspection finished');

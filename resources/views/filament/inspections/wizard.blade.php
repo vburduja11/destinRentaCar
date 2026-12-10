@@ -249,6 +249,12 @@
                         <button type="button" x-on:click="clear()" class="text-label-s font-medium text-gulf-deep hover:underline">Clear</button>
                     </div>
                     {!! $err('signature') !!}
+                    @if ($isReturn)
+                        <label class="flex items-start gap-3 rounded-[14px] bg-subtle px-3 py-2.5 text-label-s text-ink">
+                            <input type="checkbox" wire:model.live="renterAbsent" class="mt-0.5 size-5 rounded border-border-strong text-ink accent-ink focus:ring-gold">
+                            <span>Renter not present (self-service drop-off)<span class="block text-ink-secondary">The return is recorded without a signature.</span></span>
+                        </label>
+                    @endif
                     <x-filament::button size="xl" wire:click="finish" icon="drc-arrow-right" icon-position="after" class="w-full">Finish inspection</x-filament::button>
                 </section>
             </div>

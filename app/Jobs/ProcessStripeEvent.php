@@ -2,8 +2,11 @@
 
 namespace App\Jobs;
 
+use App\Domain\Deposits\Deposits;
+use App\Domain\Deposits\Refunds;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
+use App\Models\Deposit;
 use App\Models\StripeEvent;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -11,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Handles one saved Stripe webhook. Reads the PaymentIntent back from Stripe rather than trusting
- * the event body. Deposits, refunds and disputes are handled from Phase 10; until then they are kept.
+ * the event body. Disputes are kept for Phase 12 (flag and gather documents).
  */
 class ProcessStripeEvent implements ShouldQueue
 {
@@ -24,16 +27,21 @@ class ProcessStripeEvent implements ShouldQueue
 
     public function __construct(public int $eventId) {}
 
-    public function handle(PaymentGateway $gateway, PaymentRecorder $recorder): void
+    public function handle(PaymentGateway $gateway, PaymentRecorder $recorder, Deposits $deposits, Refunds $refunds): void
     {
         $event = StripeEvent::find($this->eventId);
         if ($event === null || $event->processed_at !== null) {
             return;
         }
+        $id = (string) $event->object_id;
+        $deposit = str_starts_with($event->type, 'payment_intent.') ? Deposit::query()->firstWhere('stripe_payment_intent_id', $id) : null;
 
-        match ($event->type) {
-            'payment_intent.succeeded' => $recorder->succeeded($gateway->retrievePaymentIntent((string) $event->object_id)),
-            'payment_intent.payment_failed' => $recorder->failed($gateway->retrievePaymentIntent((string) $event->object_id)),
+        match (true) {
+            // A deposit hold: placed, 3-D Secure finished, released or expired at the bank.
+            $deposit !== null => $deposits->refresh($deposit),
+            $event->type === 'payment_intent.succeeded' => $recorder->succeeded($gateway->retrievePaymentIntent($id)),
+            $event->type === 'payment_intent.payment_failed' => $recorder->failed($gateway->retrievePaymentIntent($id)),
+            in_array($event->type, ['refund.created', 'refund.updated', 'refund.failed'], true) => $refunds->refresh($id),
             default => null,
         };
 

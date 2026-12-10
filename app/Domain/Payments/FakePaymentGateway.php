@@ -20,8 +20,31 @@ final class FakePaymentGateway implements PaymentGateway
     /** @var array<string, string> idempotency key => customer id */
     public array $customers = [];
 
-    /** @var array<string, PaymentIntentResult> keyed by intent id */
-    private array $intents = [];
+    /**
+     * Keyed by intent id. Shared by every fake in the process, like Stripe's own records: the browser-test
+     * server builds a new gateway per request, and must still find a hold the test placed. Ids are random.
+     *
+     * @var array<string, PaymentIntentResult>
+     */
+    private static array $intents = [];
+
+    /** What the next hold does: held, declined (card_declined) or requires_action (3-D Secure). */
+    public string $nextHold = 'held';
+
+    /** What the next saved-card charge does: succeeded or declined. */
+    public string $nextCharge = 'succeeded';
+
+    /** @var array<string, int> intent id => amount kept */
+    public array $captures = [];
+
+    /** @var list<string> intent ids released */
+    public array $canceled = [];
+
+    /** @var array<string, RefundResult> keyed by refund id */
+    public array $refunds = [];
+
+    /** @var array<string, RefundResult> keyed by idempotency key */
+    private array $refundKeys = [];
 
     public function publishableKey(): ?string
     {
@@ -48,7 +71,7 @@ final class FakePaymentGateway implements PaymentGateway
         $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'metadata' => $metadata, 'manual_capture' => $manualCapture, 'customer' => $customerId, 'save_card' => $saveCard];
         $id = 'pi_fake_'.Str::lower(Str::random(16));
 
-        return $this->created[$idempotencyKey] = $this->intents[$id] = new PaymentIntentResult(
+        return $this->created[$idempotencyKey] = self::$intents[$id] = new PaymentIntentResult(
             id: $id,
             amountCents: $amountCents,
             status: 'requires_payment_method',
@@ -58,7 +81,98 @@ final class FakePaymentGateway implements PaymentGateway
 
     public function retrievePaymentIntent(string $id): PaymentIntentResult
     {
-        return $this->intents[$id] ?? throw new InvalidArgumentException("No such payment intent: {$id}");
+        return self::$intents[$id] ?? throw new InvalidArgumentException("No such payment intent: {$id}");
+    }
+
+    public function placeHold(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = [], bool $offSession = false): PaymentIntentResult
+    {
+        if (isset($this->created[$idempotencyKey])) {
+            return $this->created[$idempotencyKey];
+        }
+        $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'metadata' => $metadata, 'manual_capture' => true, 'customer' => $customerId, 'payment_method' => $paymentMethodId, 'off_session' => $offSession];
+        $id = 'pi_fake_'.Str::lower(Str::random(16));
+        $card = new CardDetails('visa', '4242', 12, 2030, 'credit');
+
+        return $this->created[$idempotencyKey] = self::$intents[$id] = match ($this->nextHold) {
+            'declined' => new PaymentIntentResult($id, $amountCents, 'requires_payment_method', $id.'_secret_fake', declineCode: 'card_declined', paymentMethodId: $paymentMethodId),
+            'requires_action' => new PaymentIntentResult($id, $amountCents, 'requires_action', $id.'_secret_fake', card: $card, paymentMethodId: $paymentMethodId),
+            default => new PaymentIntentResult($id, $amountCents, 'requires_capture', $id.'_secret_fake', card: $card, paymentMethodId: $paymentMethodId, captureBefore: now()->addDays(7)->toDateTimeImmutable()),
+        };
+    }
+
+    public function capture(string $paymentIntentId, int $amountCents, string $idempotencyKey): PaymentIntentResult
+    {
+        $intent = $this->retrievePaymentIntent($paymentIntentId);
+        if (isset($this->captures[$paymentIntentId])) {
+            return $intent;
+        }
+        if (! $intent->isHeld() || $amountCents > $intent->amountCents) {
+            throw new InvalidArgumentException("Cannot capture {$amountCents} from {$paymentIntentId} ({$intent->status}).");
+        }
+        $this->captures[$paymentIntentId] = $amountCents;
+
+        return self::$intents[$paymentIntentId] = new PaymentIntentResult($paymentIntentId, $intent->amountCents, 'succeeded', null,
+            card: $intent->card, paymentMethodId: $intent->paymentMethodId, amountReceivedCents: $amountCents);
+    }
+
+    public function cancel(string $paymentIntentId, string $idempotencyKey): PaymentIntentResult
+    {
+        $intent = $this->retrievePaymentIntent($paymentIntentId);
+        if ($intent->status !== 'canceled') {
+            $this->canceled[] = $paymentIntentId;
+        }
+
+        return self::$intents[$paymentIntentId] = new PaymentIntentResult($paymentIntentId, $intent->amountCents, 'canceled', null, card: $intent->card, paymentMethodId: $intent->paymentMethodId);
+    }
+
+    public function chargeSavedCard(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = []): PaymentIntentResult
+    {
+        if (isset($this->created[$idempotencyKey])) {
+            return $this->created[$idempotencyKey];
+        }
+        $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'metadata' => $metadata, 'customer' => $customerId, 'payment_method' => $paymentMethodId, 'off_session' => true];
+        $id = 'pi_fake_'.Str::lower(Str::random(16));
+
+        return $this->created[$idempotencyKey] = self::$intents[$id] = $this->nextCharge === 'declined'
+            ? new PaymentIntentResult($id, $amountCents, 'requires_payment_method', null, declineCode: 'card_declined', paymentMethodId: $paymentMethodId)
+            : new PaymentIntentResult($id, $amountCents, 'succeeded', null, card: new CardDetails('visa', '4242', 12, 2030, 'credit'), paymentMethodId: $paymentMethodId, amountReceivedCents: $amountCents);
+    }
+
+    public function refund(string $paymentIntentId, int $amountCents, string $idempotencyKey, array $metadata = []): RefundResult
+    {
+        if (isset($this->refundKeys[$idempotencyKey])) {
+            return $this->refundKeys[$idempotencyKey];
+        }
+        $id = 're_fake_'.Str::lower(Str::random(16));
+        $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'payment_intent' => $paymentIntentId, 'metadata' => $metadata];
+
+        return $this->refundKeys[$idempotencyKey] = $this->refunds[$id] = new RefundResult($id, $amountCents, 'succeeded');
+    }
+
+    public function retrieveRefund(string $id): RefundResult
+    {
+        return $this->refunds[$id] ?? throw new InvalidArgumentException("No such refund: {$id}");
+    }
+
+    /** Test helper: the renter finishes 3-D Secure on the iPad. */
+    public function authenticate(string $id): void
+    {
+        $intent = $this->retrievePaymentIntent($id);
+        self::$intents[$id] = new PaymentIntentResult($id, $intent->amountCents, 'requires_capture', $intent->clientSecret,
+            card: $intent->card, paymentMethodId: $intent->paymentMethodId, captureBefore: now()->addDays(7)->toDateTimeImmutable());
+    }
+
+    /** Test helper: a refund's later state, as Stripe would report it in refund.updated. */
+    public function settleRefund(string $id, string $status, ?string $reason = null): void
+    {
+        $r = $this->retrieveRefund($id);
+        $this->refunds[$id] = new RefundResult($id, $r->amountCents, $status, $reason);
+    }
+
+    /** Test helper: a hold placed outside our records (e.g. seeded data) for capture or release. */
+    public function seedHold(string $id, int $amountCents): void
+    {
+        self::$intents[$id] = new PaymentIntentResult($id, $amountCents, 'requires_capture', null, card: new CardDetails('visa', '4242', 12, 2030, 'credit'), captureBefore: now()->addDays(7)->toDateTimeImmutable());
     }
 
     public function webhookEvent(string $payload, string $signature): WebhookEvent
@@ -70,7 +184,7 @@ final class FakePaymentGateway implements PaymentGateway
     public function pay(string $id, string $brand = 'visa', string $last4 = '4242', string $funding = 'credit'): void
     {
         $intent = $this->retrievePaymentIntent($id);
-        $this->intents[$id] = new PaymentIntentResult($id, $intent->amountCents, 'succeeded', $intent->clientSecret,
+        self::$intents[$id] = new PaymentIntentResult($id, $intent->amountCents, 'succeeded', $intent->clientSecret,
             card: new CardDetails($brand, $last4, 12, 2030, $funding), paymentMethodId: 'pm_fake_'.Str::lower(Str::random(14)));
     }
 
@@ -78,6 +192,6 @@ final class FakePaymentGateway implements PaymentGateway
     public function decline(string $id, string $code = 'card_declined'): void
     {
         $intent = $this->retrievePaymentIntent($id);
-        $this->intents[$id] = new PaymentIntentResult($id, $intent->amountCents, 'requires_payment_method', $intent->clientSecret, declineCode: $code);
+        self::$intents[$id] = new PaymentIntentResult($id, $intent->amountCents, 'requires_payment_method', $intent->clientSecret, declineCode: $code);
     }
 }
