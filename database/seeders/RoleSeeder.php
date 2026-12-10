@@ -23,8 +23,9 @@ class RoleSeeder extends Seeder
         'inspections.view' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff], // list, wizard, return compare, add return charges
         'agreements.void' => [StaffRole::Owner, StaffRole::Manager],                          // Figma A08b: "Manager or Owner only"
         'payments.view' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff],    // Payments & deposits list; place a deposit hold at pickup
-        'deposits.settle' => [StaffRole::Owner, StaffRole::Manager],                          // capture or release; counter staff = needs client approval (Notion I4)
-        'refunds.create' => [StaffRole::Owner, StaffRole::Manager],                           // same: counter staff refunds wait for the owner's decision
+        'deposits.release' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff], // release in full: no money is taken (owner, Dec 9)
+        'deposits.settle' => [StaffRole::Owner, StaffRole::Manager],                          // keep part or all of a hold (owner, Dec 9)
+        'refunds.create' => [StaffRole::Owner, StaffRole::Manager],                           // money out: Owner and Manager only (owner, Dec 9)
     ];
 
     public function run(): void

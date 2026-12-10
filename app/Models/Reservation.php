@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $pickup_at
  * @property Carbon $return_at
  * @property int $days
+ * @property-read ReservationHold|null $hold
  * @property int $total_cents
  */
 class Reservation extends Model
@@ -49,6 +50,8 @@ class Reservation extends Model
             'status' => ReservationStatus::class,
             'pickup_at' => 'datetime',
             'return_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+            'dropped_off_at' => 'datetime',
             'days' => 'integer',
             'subtotal_cents' => 'integer',
             'tax_cents' => 'integer',
@@ -104,6 +107,18 @@ class Reservation extends Model
         $refunded = (int) $this->refunds()->whereIn('status', [RefundStatus::Pending, RefundStatus::Succeeded])->sum('amount_cents');
 
         return $this->total_cents + $lines - $paid + $refunded;
+    }
+
+    /** @return BelongsTo<ReservationHold, $this> the checkout hold it came from (online bookings) */
+    public function hold(): BelongsTo
+    {
+        return $this->belongsTo(ReservationHold::class, 'reservation_hold_id');
+    }
+
+    /** @return HasMany<BookingChange, $this> */
+    public function changes(): HasMany
+    {
+        return $this->hasMany(BookingChange::class);
     }
 
     /** @return HasMany<Deposit, $this> */

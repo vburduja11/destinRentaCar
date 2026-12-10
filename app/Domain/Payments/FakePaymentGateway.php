@@ -125,17 +125,20 @@ final class FakePaymentGateway implements PaymentGateway
         return self::$intents[$paymentIntentId] = new PaymentIntentResult($paymentIntentId, $intent->amountCents, 'canceled', null, card: $intent->card, paymentMethodId: $intent->paymentMethodId);
     }
 
-    public function chargeSavedCard(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = []): PaymentIntentResult
+    public function chargeSavedCard(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = [], bool $offSession = true): PaymentIntentResult
     {
         if (isset($this->created[$idempotencyKey])) {
             return $this->created[$idempotencyKey];
         }
-        $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'metadata' => $metadata, 'customer' => $customerId, 'payment_method' => $paymentMethodId, 'off_session' => true];
+        $this->requests[$idempotencyKey] = ['amount' => $amountCents, 'metadata' => $metadata, 'customer' => $customerId, 'payment_method' => $paymentMethodId, 'off_session' => $offSession];
         $id = 'pi_fake_'.Str::lower(Str::random(16));
+        $card = new CardDetails('visa', '4242', 12, 2030, 'credit');
 
-        return $this->created[$idempotencyKey] = self::$intents[$id] = $this->nextCharge === 'declined'
-            ? new PaymentIntentResult($id, $amountCents, 'requires_payment_method', null, declineCode: 'card_declined', paymentMethodId: $paymentMethodId)
-            : new PaymentIntentResult($id, $amountCents, 'succeeded', null, card: new CardDetails('visa', '4242', 12, 2030, 'credit'), paymentMethodId: $paymentMethodId, amountReceivedCents: $amountCents);
+        return $this->created[$idempotencyKey] = self::$intents[$id] = match ($this->nextCharge) {
+            'declined' => new PaymentIntentResult($id, $amountCents, 'requires_payment_method', null, declineCode: 'card_declined', paymentMethodId: $paymentMethodId),
+            'requires_action' => new PaymentIntentResult($id, $amountCents, 'requires_action', $id.'_secret_fake', card: $card, paymentMethodId: $paymentMethodId),
+            default => new PaymentIntentResult($id, $amountCents, 'succeeded', null, card: $card, paymentMethodId: $paymentMethodId, amountReceivedCents: $amountCents),
+        };
     }
 
     public function refund(string $paymentIntentId, int $amountCents, string $idempotencyKey, array $metadata = []): RefundResult
@@ -186,6 +189,13 @@ final class FakePaymentGateway implements PaymentGateway
         $intent = $this->retrievePaymentIntent($id);
         self::$intents[$id] = new PaymentIntentResult($id, $intent->amountCents, 'succeeded', $intent->clientSecret,
             card: new CardDetails($brand, $last4, 12, 2030, $funding), paymentMethodId: 'pm_fake_'.Str::lower(Str::random(14)));
+    }
+
+    /** Test helper: the renter finishes 3-D Secure for a saved-card charge and it goes through. */
+    public function confirmCharge(string $id): void
+    {
+        $intent = $this->retrievePaymentIntent($id);
+        self::$intents[$id] = new PaymentIntentResult($id, $intent->amountCents, 'succeeded', null, card: $intent->card, paymentMethodId: $intent->paymentMethodId, amountReceivedCents: $intent->amountCents);
     }
 
     /** Test helper: the customer's bank declines. */

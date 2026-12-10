@@ -6,6 +6,7 @@
     use App\Support\Money;
     $counts = $this->counts();
     $canSettle = auth()->user()?->can('deposits.settle');
+    $canRelease = auth()->user()?->can('deposits.release');
     $canRefund = auth()->user()?->can('refunds.create');
     $th = 'px-5 py-3 text-eyebrow font-semibold uppercase tracking-[0.12em] text-ink-secondary';
     $td = 'px-5 py-[13px] text-admin-body text-ink';
@@ -79,11 +80,13 @@
                                                     <button type="button" x-on:click="start()" :disabled="busy" class="{{ $small }}">Confirm on this iPad</button>
                                                     <p x-show="error" x-text="error" class="text-label-s text-error" role="alert"></p>
                                                 </div>
-                                            @elseif ($canSettle)
-                                                <button type="button" wire:click="openCapture({{ $d->id }})" class="{{ $small }}">Capture</button>
-                                                <button type="button" wire:click="release({{ $d->id }})" wire:confirm="Release the whole hold of {{ Money::format($d->amount_cents) }}?" class="{{ $small }}">Release</button>
                                             @else
-                                                <span class="text-label-s text-ink-secondary">Manager or Owner</span>
+                                                @if ($canSettle)
+                                                    <button type="button" wire:click="openCapture({{ $d->id }})" class="{{ $small }}">Capture</button>
+                                                @endif
+                                                @if ($canRelease)
+                                                    <button type="button" wire:click="release({{ $d->id }})" wire:confirm="Release the whole hold of {{ Money::format($d->amount_cents) }}?" class="{{ $small }}">Release</button>
+                                                @endif
                                             @endif
                                         </div>
                                     </td>

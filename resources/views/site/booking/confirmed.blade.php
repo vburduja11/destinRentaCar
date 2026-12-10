@@ -30,7 +30,7 @@
             </div>
             <p class="max-w-[560px] text-body-m text-ink-secondary">Keep your booking number. With the email you booked with ({{ $reservation->customer?->email }}), it opens your booking any time.</p>
             <div class="mt-2 flex flex-wrap items-center justify-center gap-3">
-                <x-site::button :href="route('booking.manage')">Manage booking</x-site::button>
+                <x-site::button :href="route('booking.manage', ['number' => $reservation->number])">Manage booking</x-site::button>
                 <a href="{{ $calendarUrl }}" class="drc-press inline-flex h-12 items-center rounded-full border-[1.5px] border-border-strong px-6 text-button-m font-semibold text-ink hover:bg-subtle">Add to calendar (.ics)</a>
             </div>
         </section>

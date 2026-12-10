@@ -111,9 +111,9 @@ it('refuses to approve a rule that is not filled in', function () {
     $this->actingAs(owner());
 
     Livewire::test(BusinessRules::class)
-        ->call('select', 4)
+        ->call('select', 12)
         ->call('approve')
         ->assertHasErrors();
 
-    expect(app(Policy::class)->ruleStatus(4))->toBe(SettingStatus::NotConfigured);
+    expect(app(Policy::class)->ruleStatus(12))->toBe(SettingStatus::NotConfigured);
 });

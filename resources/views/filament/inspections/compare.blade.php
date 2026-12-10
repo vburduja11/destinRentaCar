@@ -72,6 +72,11 @@
                     </li>
                 @endforeach
             </ul>
+            @php($rc = app(\App\Domain\Inspections\ReturnCharges::class))
+            @php($tax = $rc->taxOn(collect($c->charges)->filter(fn ($l) => $l->priced() && in_array($l->key, $selected, true))->map(fn ($l) => [$l->kind, (int) $l->amountCents])))
+            @if ($tax > 0)
+                <div class="flex justify-between gap-3 border-t border-border py-3 text-admin-body"><span class="text-ink-secondary">{{ $rc->taxLabel() }} on refuel, miles and cleaning</span><span class="font-medium tabular-nums text-ink">{{ Money::format($tax) }}</span></div>
+            @endif
             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 <p class="text-label-s text-ink-secondary">Charges up to the hold are captured from the deposit; the rest is released.</p>
                 <x-filament::button size="xl" wire:click="addCharges" :disabled="$count === 0" icon="drc-arrow-right" icon-position="after">Add {{ $count }} {{ str('charge')->plural($count) }}</x-filament::button>

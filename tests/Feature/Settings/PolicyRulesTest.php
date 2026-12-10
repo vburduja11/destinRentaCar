@@ -14,7 +14,7 @@ beforeEach(fn () => seedSettings());
 
 it('reads values through the Policy class', function () {
     expect(app(Policy::class)->get('drivers.min_age'))->toBe(21);
-    expect(app(Policy::class)->get('money.deposit_default_cents'))->toBeNull();
+    expect(app(Policy::class)->get('money.cleaning_fee_cents'))->toBeNull();
     expect(app(Policy::class)->get('does.not_exist', 'fallback'))->toBe('fallback');
 });
 
@@ -51,7 +51,7 @@ it('records who approved and when', function () {
 });
 
 it('refuses to approve a rule with empty required values', function () {
-    app(ApproveRule::class)->handle(owner(), 4); // deposit amount is not configured
+    app(ApproveRule::class)->handle(owner(), 12); // cleaning fee is not configured
 })->throws(ValidationException::class);
 
 it('sends an approved rule back to the owner when its value changes', function () {
@@ -75,7 +75,7 @@ it('works out each rule status from its fields', function () {
     $policy = app(Policy::class);
 
     expect($policy->ruleStatus(1))->toBe(SettingStatus::NeedsClientApproval)
-        ->and($policy->ruleStatus(4))->toBe(SettingStatus::NotConfigured)
+        ->and($policy->ruleStatus(12))->toBe(SettingStatus::NotConfigured)
         ->and($policy->approvedRuleCount())->toBe(0);
 });
 

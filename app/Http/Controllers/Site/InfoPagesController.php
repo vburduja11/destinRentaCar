@@ -55,16 +55,6 @@ class InfoPagesController extends Controller
         ]);
     }
 
-    /** Holding page until Phase 11; tells airport renters where their "Good to go" details will appear. */
-    public function myBooking(): View
-    {
-        $places = (array) ($this->policy->get('delivery.places') ?? []);
-
-        return view('site.my-booking', [
-            'airports' => array_intersect(['vps', 'ecp', 'dts'], $places) !== [],
-        ]);
-    }
-
     public function faq(FaqCatalog $faqs): View
     {
         return view('site.info.faq', [

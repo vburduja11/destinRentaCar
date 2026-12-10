@@ -25,7 +25,8 @@ class AvailabilityService
 {
     public function __construct(private Policy $policy) {}
 
-    public function availableUnits(VehicleClass $class, DateTimeInterface $from, DateTimeInterface $to, ?int $ignoreHoldId = null): int
+    /** $ignoreReservationId: a booking being changed does not compete with itself. */
+    public function availableUnits(VehicleClass $class, DateTimeInterface $from, DateTimeInterface $to, ?int $ignoreHoldId = null, ?int $ignoreReservationId = null): int
     {
         [$winStart, $winEnd] = $this->window($from, $to);
         $buffer = $this->bufferMinutes();
@@ -36,6 +37,7 @@ class AvailabilityService
 
         $intervals = [];
         $reservations = Reservation::query()->holdingInventory()->where('vehicle_class_id', $class->id)
+            ->when($ignoreReservationId, fn ($q) => $q->whereKeyNot($ignoreReservationId))
             ->where('pickup_at', '<', $winEnd)->where('return_at', '>', $winStart->subMinutes($buffer))
             ->get(['pickup_at', 'return_at']);
         foreach ($reservations as $r) {
@@ -61,7 +63,7 @@ class AvailabilityService
     }
 
     /** Free units of an extra, or null when the extra is not counted (no stock). */
-    public function availableAddonUnits(Addon $addon, DateTimeInterface $from, DateTimeInterface $to, ?int $ignoreHoldId = null): ?int
+    public function availableAddonUnits(Addon $addon, DateTimeInterface $from, DateTimeInterface $to, ?int $ignoreHoldId = null, ?int $ignoreReservationId = null): ?int
     {
         if (! $addon->tracks_units) {
             return null;
@@ -73,6 +75,7 @@ class AvailabilityService
 
         $intervals = [];
         $booked = ReservationAddon::query()->where('addon_id', $addon->id)
+            ->when($ignoreReservationId, fn ($q) => $q->where('reservation_id', '!=', $ignoreReservationId))
             ->whereHas('reservation', fn ($q) => $q->holdingInventory()
                 ->where('pickup_at', '<', $winEnd)->where('return_at', '>', $winStart->subMinutes($buffer)))
             ->with('reservation:id,pickup_at,return_at')->get();
@@ -92,13 +95,13 @@ class AvailabilityService
     }
 
     /** Is there a car, and enough of every counted extra, for the whole trip? */
-    public function fits(TripRequest $trip, ?int $ignoreHoldId = null): bool
+    public function fits(TripRequest $trip, ?int $ignoreHoldId = null, ?int $ignoreReservationId = null): bool
     {
-        if ($this->availableUnits($trip->class, $trip->pickupAt, $trip->returnAt, $ignoreHoldId) < 1) {
+        if ($this->availableUnits($trip->class, $trip->pickupAt, $trip->returnAt, $ignoreHoldId, $ignoreReservationId) < 1) {
             return false;
         }
         foreach (Addon::query()->whereIn('id', array_keys($trip->addons))->get() as $addon) {
-            $free = $this->availableAddonUnits($addon, $trip->pickupAt, $trip->returnAt, $ignoreHoldId);
+            $free = $this->availableAddonUnits($addon, $trip->pickupAt, $trip->returnAt, $ignoreHoldId, $ignoreReservationId);
             if ($free !== null && $free < $trip->addons[$addon->id]) {
                 return false;
             }

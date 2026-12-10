@@ -36,7 +36,7 @@ it('lists today\'s pickups to place a deposit, and any staff member places it', 
         ->assertNotified('Deposit on hold · #DRC-10458')
         ->assertSeeInOrder(['Booking', 'Customer', 'Card', 'Hold', 'Expires', 'Actions'])
         ->assertSee('Visa •• 4242')->assertSee('$250.00')->assertSee('In 7 days')
-        ->assertSee('Manager or Owner')->assertDontSee('Capture</button>', false);
+        ->assertSee('Release')->assertDontSee('Capture</button>', false);
 
     expect($this->reservation->deposits()->sole()->placed_by)->toBe($clerk->id);
 });
@@ -81,13 +81,13 @@ it('refunds a payment from the Payments tab', function () {
     expect($payment->refunds()->sole()->status)->toBe(RefundStatus::Succeeded);
 });
 
-it('keeps capture, release and refunds to the Owner and Manager', function () {
+it('lets counter staff release a hold, but keeping part of it and refunds stay with the Owner and Manager', function () {
     $deposit = app(Deposits::class)->place($this->reservation);
     $this->actingAs(counterStaff());
 
     Livewire::test(PaymentsDeposits::class)->call('openCapture', $deposit->id)->assertForbidden();
-    Livewire::test(PaymentsDeposits::class)->call('release', $deposit->id)->assertForbidden();
     Livewire::test(PaymentsDeposits::class)->call('openRefund', $this->reservation->payments()->sole()->id)->assertForbidden();
+    Livewire::test(PaymentsDeposits::class)->call('release', $deposit->id)->assertNotified('Deposit released · #DRC-10458');
 });
 
 it('shows failed holds on the Failed tab', function () {

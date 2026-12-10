@@ -2,9 +2,12 @@
 
 use App\Domain\Agreements\AgreementIssuer;
 use App\Domain\Delivery\Place;
+use App\Domain\Payments\Checkout;
 use App\Domain\Payments\FakePaymentGateway;
 use App\Domain\Payments\PaymentGateway;
+use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Payments\PaymentStatus;
+use App\Domain\Payments\Renter;
 use App\Domain\Reservations\HoldManager;
 use App\Domain\Reservations\ReservationStatus;
 use App\Domain\Reservations\TripRequest;
@@ -214,4 +217,19 @@ function bookingWithSavedCard(object $test, string $number = 'DRC-10458', string
     ]);
 
     return $reservation->fresh();
+}
+
+/**
+ * Phase 11: a booking paid through the real checkout (Phase 6 world), so a change re-prices from the same
+ * calculator. Mustang 3 days at the class rate, 7.5% tax from paymentsWorld; the saved card is on the payment.
+ *
+ * @param  array<int, int>  $addons
+ */
+function managedBooking(object $test, string $pickup = '2027-06-11 10:00', string $return = '2027-06-14 10:00', array $addons = [], string $name = 'Jordan A. Reyes'): Reservation
+{
+    $intent = app(Checkout::class)->start(holdFor($test, $pickup, $return, $addons), new Renter($name, str($name)->slug('.').'@example.com', '(555) 010-0142'));
+    $test->gateway = app(PaymentGateway::class);
+    $test->gateway->pay($intent->id);
+
+    return app(PaymentRecorder::class)->succeeded($test->gateway->retrievePaymentIntent($intent->id));
 }

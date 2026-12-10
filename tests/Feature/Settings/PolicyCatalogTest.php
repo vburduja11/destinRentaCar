@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Settings\BusinessIdentity;
+use App\Domain\Settings\Policy;
 use App\Domain\Settings\PolicyCatalog;
 use App\Domain\Settings\SettingGroup;
 use App\Domain\Settings\SettingStatus;
@@ -59,7 +60,8 @@ it('uses unique setting keys everywhere', function () {
 });
 
 it('never invents prices: money values start empty unless they are on the paper form', function () {
-    $fromPaperForm = ['money.fl_rental_surcharge_cents_per_day'];
+    // On the paper form, or decided by the owner on Dec 9 ($250 deposit).
+    $fromPaperForm = ['money.fl_rental_surcharge_cents_per_day', 'money.deposit_default_cents'];
 
     foreach (PolicyCatalog::allFields() as $field) {
         if ($field->type !== SettingType::Money || in_array($field->key, $fromPaperForm, true)) {
@@ -82,7 +84,7 @@ it('seeds every field, with all 27 rules waiting for the owner', function () {
 
     // Empty values are "Not configured", filled ones "Needs client approval".
     expect(Setting::firstWhere('key', 'drivers.min_age')->status)->toBe(SettingStatus::NeedsClientApproval);
-    expect(Setting::firstWhere('key', 'money.deposit_default_cents')->status)->toBe(SettingStatus::NotConfigured);
+    expect(Setting::firstWhere('key', 'money.cleaning_fee_cents')->status)->toBe(SettingStatus::NotConfigured);
 });
 
 it('seeds the values already written down (paper form, spec, Dec 9 decisions)', function () {
@@ -129,4 +131,14 @@ it('prints the Miramar Beach address from the website on agreements and invoices
 
     expect(app(BusinessIdentity::class)->addressLines())->toBe(['80 Seascape Dr', 'Miramar Beach, FL 32550'])
         ->and($help)->not->toContain('Beal Pkwy')->not->toContain('Fort Walton Beach')->toContain('Miramar Beach');
+});
+
+it('starts with the owner\'s Dec 9 decisions: 7% tax, $250 deposit, renew long-trip holds, no tax on damage', function () {
+    seedSettings();
+    $policy = app(Policy::class);
+
+    expect($policy->get('money.sales_tax_bps'))->toBe(700)
+        ->and($policy->get('money.deposit_default_cents'))->toBe(25000)
+        ->and($policy->get('money.long_rental_deposit'))->toBe('reauthorize')
+        ->and($policy->get('money.return_charges_taxed'))->toBe(['fuel', 'mileage', 'cleaning', 'late_return']);
 });
