@@ -1,5 +1,7 @@
 <?php
 
+use App\Filament\Pages\Dashboard;
+
 /*
  * Admin shell from Figma (Admin sidebar 375:891, Admin top bar 375:1286, frame A14 397:4710).
  */
@@ -25,7 +27,7 @@ it('shows the Figma top bar: search, notifications and New booking', function ()
     $this->actingAs(owner())->get('/admin')
         ->assertOk()
         ->assertSee('Search booking #, name, phone, plate, Stripe ID')
-        ->assertSee('aria-label="Notifications"', false)
+        ->assertSee('aria-label="Notifications: nothing needs you"', false)
         ->assertSee('New booking');
 });
 
@@ -54,4 +56,12 @@ it('keeps Figma asset URLs out of the code', function () {
         ->filter(fn ($f) => str_contains($f->getContents(), 'figma.com/api'));
 
     expect($hits)->toBeEmpty();
+});
+
+it('keeps the bell, lock and New booking inside the one top bar', function () {
+    $html = $this->actingAs(manager())->get(Dashboard::getUrl())->getContent();
+    $bar = substr($html, strpos($html, '<header class="drc-topbar">'), strpos($html, '</header>', strpos($html, '<header class="drc-topbar">')) - strpos($html, '<header class="drc-topbar">'));
+
+    expect($bar)->toContain('aria-label="Notifications')->toContain('data-testid="lock"')->toContain('New booking')
+        ->and(substr_count($bar, '<div') - substr_count($bar, '</div>'))->toBe(0);
 });

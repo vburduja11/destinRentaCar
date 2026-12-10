@@ -5,6 +5,7 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 @source '../../../../resources/views/components/**/*';
+@source '../../../../resources/views/livewire/admin/**/*';
 
 /*
  * Admin shell, from Figma: Admin sidebar (375:891), Admin top bar (375:1286), frame A14 (397:4710).

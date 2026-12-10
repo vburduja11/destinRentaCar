@@ -10,16 +10,7 @@
     $pickups = $board->pickups()->count();
     $returnsToday = collect($board->schedule())->whereIn('kind', ['return', 'collection'])->count();
     $needCount = array_sum($needs);
-    $queues = [
-        ['key' => 'licenses', 'label' => 'Licenses to review', 'icon' => 'drc-driver-approval', 'tone' => 'bg-warning-bg text-warning', 'url' => App\Filament\Pages\DriverApproval::getUrl()],
-        ['key' => 'awaiting_payment', 'label' => 'Awaiting payment', 'icon' => 'drc-payments', 'tone' => 'bg-error-bg text-error', 'url' => App\Filament\Pages\Reservations::getUrl(['tab' => 'all', 'unpaid' => 1])],
-        ['key' => 'change_requests', 'label' => 'Change requests', 'icon' => 'drc-calendar', 'tone' => 'bg-info-bg text-info', 'url' => App\Filament\Pages\Reservations::getUrl(['tab' => 'attention'])],
-        ['key' => 'deposits_expiring', 'label' => 'Deposits expiring in 48 h', 'icon' => 'drc-lock', 'tone' => 'bg-warning-bg text-warning', 'url' => App\Filament\Pages\PaymentsDeposits::getUrl(['tab' => 'deposits'])],
-        ['key' => 'failed_payments', 'label' => 'Failed payments', 'icon' => 'drc-alert', 'tone' => 'bg-error-bg text-error', 'url' => App\Filament\Pages\PaymentsDeposits::getUrl(['tab' => 'failed'])],
-        ['key' => 'unsigned', 'label' => 'Unsigned agreements', 'icon' => 'drc-agreements', 'tone' => 'bg-info-bg text-info', 'url' => App\Filament\Pages\Agreements::getUrl()],
-        ['key' => 'overdue', 'label' => 'Overdue returns', 'icon' => 'drc-clock', 'tone' => 'bg-subtle text-ink-secondary', 'url' => App\Filament\Pages\Reservations::getUrl(['tab' => 'returns'])],
-        ['key' => 'inspections', 'label' => 'Inspections to finish', 'icon' => 'drc-inspections', 'tone' => 'bg-info-bg text-info', 'url' => App\Filament\Pages\InspectionsList::getUrl()],
-    ];
+    $queues = \App\Filament\Support\NeedsQueues::all();
     $kinds = ['pickup' => ['Pickup', 'brand'], 'delivery' => ['Delivery', 'info'], 'return' => ['Return', 'accent'], 'collection' => ['Collection', 'neutral']];
     $placeName = fn ($r, $kind) => in_array($kind, ['delivery', 'collection'], true) ? 'Custom location'
         : (($kind === 'pickup' ? $r->pickupLocation : $r->returnLocation)?->type?->value === 'office' ? 'Our office' : (($kind === 'pickup' ? $r->pickupLocation : $r->returnLocation)?->siteTitle() ?? ''));
