@@ -59,33 +59,38 @@ export default function registerPayment(Alpine) {
             if (this.busy || !this.elements) return;
             this.busy = true;
             this.error = '';
-            // A fast tap before Stripe has finished drawing the form waits for it instead of being lost.
-            for (let i = 0; !this.ready && i < 50; i++) await new Promise((r) => setTimeout(r, 100));
-            const { error: invalid } = await this.elements.submit();
-            if (invalid) {
-                this.error = invalid.message;
+            // Called from the button, so read the settings from the x-data root ($el would be the button).
+            const { mode, returnUrl } = this.$root.dataset;
+            const setup = mode === 'setup'; // save a card without charging it (the deposit card, QA BUG-06)
+            try {
+                // A fast tap before Stripe has finished drawing the form waits for it instead of being lost.
+                for (let i = 0; !this.ready && i < 50; i++) await new Promise((r) => setTimeout(r, 100));
+                const { error: invalid } = await this.elements.submit();
+                if (invalid) {
+                    this.error = invalid.message;
+                    return;
+                }
+                const confirm = setup ? this.stripe.confirmSetup : this.stripe.confirmPayment;
+                const { error } = await confirm.call(this.stripe, {
+                    elements: this.elements,
+                    confirmParams: { return_url: returnUrl },
+                    redirect: 'if_required',
+                });
+                if (error) {
+                    // Card errors (declined, wrong code) come back here; the hold is still on.
+                    this.error = error.type === 'card_error' || error.type === 'validation_error'
+                        ? error.message
+                        : (setup ? 'Something went wrong saving the card. Please try again.' : 'Something went wrong with the payment. Please try again.');
+                    return;
+                }
+                // Done without a redirect: the server checks with Stripe.
+                await (setup ? this.$wire.saved() : this.$wire.paid());
+            } catch {
+                // Never leave the button spinning: say so and let them try again.
+                this.error = setup ? 'Something went wrong saving the card. Please try again.' : 'Something went wrong with the payment. Please try again.';
+            } finally {
                 this.busy = false;
-                return;
             }
-            // data-mode="setup": save a card without charging it (the deposit card, QA BUG-06).
-            const setup = this.$el.dataset.mode === 'setup';
-            const confirm = setup ? this.stripe.confirmSetup : this.stripe.confirmPayment;
-            const { error } = await confirm.call(this.stripe, {
-                elements: this.elements,
-                confirmParams: { return_url: this.$el.dataset.returnUrl },
-                redirect: 'if_required',
-            });
-            if (error) {
-                // Card errors (declined, wrong code) come back here; the hold is still on.
-                this.error = error.type === 'card_error' || error.type === 'validation_error'
-                    ? error.message
-                    : (setup ? 'Something went wrong saving the card. Please try again.' : 'Something went wrong with the payment. Please try again.');
-                this.busy = false;
-                return;
-            }
-            // Done without a redirect: the server checks with Stripe.
-            await (setup ? this.$wire.saved() : this.$wire.paid());
-            this.busy = false;
         },
     }));
 }

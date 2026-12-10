@@ -11,6 +11,7 @@
     $cardLabel = $payment?->card()?->label();
     $card = 'flex flex-col gap-4 rounded-[28px] bg-surface p-6 shadow-sm';
     $icon = 'flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-gulf-deep';
+    mt_srand(7); // the same confetti every time
 @endphp
 <x-site-layout :title="'Booking '.$reservation->number.' confirmed · '.$business->name()">
 <div class="min-h-dvh bg-bg">
@@ -20,10 +21,19 @@
         <section class="drc-step-in relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-[28px] bg-surface px-6 py-10 text-center shadow-md" aria-labelledby="done-title">
             {{-- Booked celebration (D7 signature moment): sand, sea and sun confetti; the car drives across behind the title. Decorative. --}}
             <div data-moment="booked" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-                @foreach ([[6, -30, 320, 0, '#F4E4C1'], [14, 40, -260, 120, '#00D1A8'], [22, -20, 400, 60, '#F2B33D'], [30, 30, -300, 240, '#9EE9DA'], [38, -40, 280, 180, '#F4E4C1'], [46, 20, -360, 30, '#00A88A'], [54, -10, 300, 300, '#F2B33D'], [62, 50, -240, 90, '#9EE9DA'], [70, -30, 380, 210, '#F4E4C1'], [78, 10, -320, 150, '#00D1A8'], [86, -50, 260, 360, '#F2B33D'], [94, 30, -280, 270, '#9EE9DA'], [10, 60, 340, 420, '#00A88A'], [50, -60, -300, 480, '#F4E4C1'], [90, 40, 320, 540, '#00D1A8'], [26, -20, -360, 600, '#F2B33D']] as [$left, $dx, $r, $delay, $color])
-                    <span class="drc-confetti absolute top-0 block size-2.5 rounded-[3px]" style="left: {{ $left }}%; --dx: {{ $dx }}px; --r: {{ $r }}deg; animation-delay: {{ $delay }}ms; background: {{ $color }}"></span>
-                @endforeach
                 <div class="drc-booked-car absolute left-0 top-[132px] w-32 opacity-25"><x-site::car-drawing class="w-full" /></div>
+            </div>
+            {{-- Confetti bursts from the check, then falls over the whole page (fixed layer, gone after ~3.5 s). --}}
+            <div class="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
+                @foreach (range(1, 70) as $i)
+                    @php
+                        $angle = deg2rad(mt_rand(200, 340));
+                        $power = mt_rand(140, 420);
+                        $color = ['#00D1A8', '#007A66', '#F2B33D', '#FF7A59', '#4FB3E8', '#F4E4C1'][$i % 6];
+                        $shape = $i % 3 === 0 ? 'size-2.5 rounded-full' : ($i % 3 === 1 ? 'h-3.5 w-2 rounded-[2px]' : 'h-2 w-4 rounded-[2px]');
+                    @endphp
+                    <span class="drc-confetti absolute left-1/2 top-[170px] block {{ $shape }}" style="--bx: {{ (int) round(cos($angle) * $power * 1.6) }}px; --by: {{ (int) round(sin($angle) * $power) }}px; --dx: {{ mt_rand(-120, 120) }}px; --r: {{ mt_rand(-720, 720) }}deg; animation-duration: {{ mt_rand(2600, 3600) }}ms; animation-delay: {{ mt_rand(0, 250) }}ms; background: {{ $color }}"></span>
+                @endforeach
             </div>
             <span class="drc-check-pop flex size-[72px] items-center justify-center rounded-full bg-gulf text-ink">
                 <svg viewBox="0 0 24 24" class="size-9" fill="none" aria-hidden="true" focusable="false"><path class="drc-check-draw" d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>

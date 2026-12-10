@@ -208,7 +208,13 @@
 .drc-topic { transition: background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), box-shadow 180ms var(--ease-standard); }
 
 /* Signature moments added Dec 10 (Figma check): booked celebration, drawn check, beach-time countdown. */
-.drc-confetti { animation: drc-fall 2400ms var(--ease-in-out) both; }
+.drc-confetti { opacity: 0; animation: drc-burst 3000ms linear both; }
+@keyframes drc-burst {
+    0% { opacity: 1; transform: translate(0, 0) scale(0.4) rotate(0); animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1); }
+    20% { opacity: 1; transform: translate(var(--bx), var(--by)) scale(1) rotate(calc(var(--r) * 0.2)); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+    85% { opacity: 1; }
+    100% { opacity: 0; transform: translate(calc(var(--bx) + var(--dx)), 100vh) scale(1) rotate(var(--r)); }
+}
 .drc-booked-car { animation: drc-cross 2400ms var(--ease-in-out) 200ms both; }
 .drc-booked-car .drc-wheel { animation: drc-spin 500ms linear 5; }
 .drc-check-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: drc-draw 600ms var(--ease-tide-out) 250ms forwards; }
