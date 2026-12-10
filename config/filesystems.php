@@ -49,6 +49,13 @@ return [
         ],
 
         // Issued PDFs (agreements, invoices, receipts…): private, served only through checked routes.
+        // Nightly encrypted backups (config/backup.php) until the client picks an off-server destination.
+        'backups' => [
+            'driver' => 'local',
+            'root' => storage_path('app/backups'),
+            'throw' => false,
+        ],
+
         'documents' => [
             'driver' => 'local',
             'root' => storage_path('app/private/documents'),

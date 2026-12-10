@@ -29,6 +29,7 @@ use App\Models\BookingChange;
 use App\Models\Deposit;
 use App\Models\Document;
 use App\Models\EmailLog;
+use App\Models\LicenseImage;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Reservation;
@@ -229,6 +230,30 @@ class ReservationWorkspace extends Page
         }
 
         return ['airport' => $handoffs->isAirport($r), 'gates' => $handoffs->gates($r), 'record' => $record];
+    }
+
+    /** Drivers tab: the driver whose full ID details are open (after a logged "Show ID details"). */
+    public ?int $idDriver = null;
+
+    /** For an incident, ticket or claim: full license and insurance details of a driver on this booking. Logged. */
+    public function showIdDetails(int $driverId): void
+    {
+        abort_unless($this->user()->can('drivers.view'), 403);
+        $driver = $this->booking()->drivers()->whereKey($driverId)->first();
+        abort_if($driver === null, 404);
+        activity()->performedOn($driver)->causedBy($this->user())->log('ID details shown on booking '.$this->booking()->number);
+        $this->idDriver = $driver->id;
+    }
+
+    public function hideIdDetails(): void
+    {
+        $this->idDriver = null;
+    }
+
+    /** Signed 5-minute link; the photo controller logs each view. */
+    public function licensePhotoUrl(LicenseImage $image): string
+    {
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute('admin.license-image', now()->addMinutes(5), ['image' => $image->public_id]);
     }
 
     /** Documents tab "Email to renter": the email that carries this document, sent again now. */

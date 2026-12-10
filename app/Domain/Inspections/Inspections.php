@@ -233,7 +233,7 @@ final class Inspections
         try {
             $bytes = $this->webp->toWebp((string) $file->getRealPath(), self::MAX_EDGE);
         } catch (InvalidArgumentException) {
-            throw ValidationException::withMessages([$kind === 'dashboard' ? 'dashboardPhoto' : 'damagePhoto' => 'Upload a photo (JPEG, PNG or WebP).']);
+            throw ValidationException::withMessages([$kind === 'dashboard' ? 'dashboardPhoto' : 'damagePhoto' => WebpImageStore::MESSAGE]);
         }
         $size = getimagesizefromstring($bytes) ?: [0, 0];
         $path = 'reservations/'.$inspection->reservation_id.'/'.Str::random(40).'.webp';

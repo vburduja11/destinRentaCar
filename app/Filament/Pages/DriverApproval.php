@@ -38,6 +38,9 @@ class DriverApproval extends Page
 
     public string $reason = '';
 
+    /** Insurance card end date, read off the card by staff (Y-m-d). */
+    public string $insuranceExpires = '';
+
     /** Which button opened the reason dialog: photo | reject. */
     public string $reasonFor = 'photo';
 
@@ -179,6 +182,18 @@ class DriverApproval extends Page
         $this->decide(fn (DriverReview $review, Driver $driver, User $user) => $review->reject($driver, $user, $this->reason), 'Driver not approved', 'Open the booking to settle the refund (rule 24).');
     }
 
+    /** Staff read the end date off the insurance card; flagged on screen if it ends before the return. */
+    public function saveInsuranceExpiry(): void
+    {
+        $driver = $this->current();
+        abort_if($driver === null, 404);
+        $this->validate(['insuranceExpires' => ['required', 'date_format:Y-m-d']], [], ['insuranceExpires' => 'insurance end date']);
+        $driver->update(['insurance_expires' => $this->insuranceExpires]);
+        $this->driver = $driver->id;   // stay on this driver
+        activity()->performedOn($driver)->causedBy(Auth::user())->log('Insurance end date recorded');
+        Notification::make()->success()->title('Insurance end date saved')->send();
+    }
+
     public function skip(): void
     {
         $driver = $this->current();
@@ -211,6 +226,7 @@ class DriverApproval extends Page
         $this->driver = null;
         $this->checks = [];
         $this->reason = '';
+        $this->insuranceExpires = '';
         $this->resetErrorBag();
     }
 }

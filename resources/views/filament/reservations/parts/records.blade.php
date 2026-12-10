@@ -27,7 +27,50 @@
                         <span class="flex-1 text-admin-body text-ink">{{ $d->name }} · {{ $d->pivot->role === 'main' ? 'Main driver' : 'Additional driver' }}</span>
                         <x-status-badge :tone="$d->status->value === 'approved' ? 'success' : 'warning'" :label="$d->status->label()" />
                         @if (in_array($d->status->value, ['pending', 'needs_photo'], true))<a class="{{ $link }}" href="{{ DriverApproval::getUrl(['driver' => $d->id]) }}">Review</a>@endif
+                        @can('drivers.view')
+                            @if ($this->idDriver === $d->id)
+                                <button type="button" class="{{ $link }}" wire:click="hideIdDetails">Hide ID details</button>
+                            @else
+                                <button type="button" class="{{ $link }}" wire:click="showIdDetails({{ $d->id }})">Show ID details<span class="sr-only"> for {{ $d->name }}</span></button>
+                            @endif
+                        @endcan
                     </li>
+                    @if ($this->idDriver === $d->id)
+                        @php
+                            $keepDays = app(App\Domain\Settings\Policy::class)->get('drivers.license_retention_days');
+                            $photos = ['license' => 'License photo', 'insurance' => 'Insurance card photo'];
+                        @endphp
+                        <li class="flex flex-col gap-3 rounded-2xl bg-subtle px-4 py-4" aria-label="ID details for {{ $d->name }}">
+                            <dl class="grid gap-x-6 gap-y-2 text-admin-body sm:grid-cols-[160px_1fr]">
+                                @foreach ([
+                                    'Full name' => $d->name,
+                                    'Date of birth' => $d->dob.' · age '.$d->age(),
+                                    'Home address' => $d->address ?: 'Not given',
+                                    'Phone / email' => collect([$d->phone, $d->email])->filter()->join(' · ') ?: 'On the customer',
+                                    'License number' => $d->license_number,
+                                    'Issued by' => $d->license_state,
+                                    'License issued' => $d->license_issued?->format('M j, Y') ?? 'Not given',
+                                    'License expires' => $d->license_expires->format('M j, Y'),
+                                    'Insurance company' => $d->insurer ?: 'Not given',
+                                    'Policy number' => $d->policy_number ?: 'Not given',
+                                    'Insurance ends' => $d->insurance_expires?->format('M j, Y') ?? 'Not recorded',
+                                ] as $label => $value)
+                                    <dt class="text-ink-secondary">{{ $label }}</dt><dd class="font-medium text-ink">{{ $value }}</dd>
+                                @endforeach
+                            </dl>
+                            <div class="flex flex-wrap gap-3">
+                                @foreach ($photos as $kind => $label)
+                                    @php($img = $d->image($kind))
+                                    @if ($img)
+                                        <a class="{{ $link }}" href="{{ $this->licensePhotoUrl($img) }}" target="_blank" rel="noopener">View {{ strtolower($label) }}</a>
+                                    @else
+                                        <span class="text-label-s text-ink-secondary">{{ $label }} deleted{{ is_int($keepDays) ? ' ('.$keepDays.' days after the trip, rule 21)' : '' }} or never sent</span>
+                                    @endif
+                                @endforeach
+                            </div>
+                            <p class="text-label-s text-ink-secondary">Shown for an incident, ticket or claim. This view is logged; photo views are logged too.</p>
+                        </li>
+                    @endif
                 @empty
                     <li class="py-3 text-admin-body text-ink-secondary">No driver details sent yet.</li>
                 @endforelse

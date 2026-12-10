@@ -30,6 +30,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable $license_expires
  * @property string|null $insurer
  * @property string|null $policy_number
+ * @property CarbonImmutable|null $insurance_expires
  * @property DriverStatus $status
  * @property list<string>|null $checklist
  * @property int|null $reviewed_by
@@ -53,6 +54,7 @@ class Driver extends Model
             'policy_number' => 'encrypted',
             'license_issued' => 'immutable_date',
             'license_expires' => 'immutable_date',
+            'insurance_expires' => 'immutable_date',
             'status' => DriverStatus::class,
             'checklist' => 'array',
             'reviewed_at' => 'immutable_datetime',

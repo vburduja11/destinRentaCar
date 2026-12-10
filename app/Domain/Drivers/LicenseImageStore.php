@@ -38,7 +38,7 @@ class LicenseImageStore
             $bytes = $this->webp->toWebp($source, self::MAX_EDGE);
         } catch (InvalidArgumentException) {
             @unlink($source);
-            throw ValidationException::withMessages([$kind.'Photo' => 'Upload a photo (JPEG, PNG or WebP).']);
+            throw ValidationException::withMessages([$kind.'Photo' => WebpImageStore::MESSAGE]);
         }
         @unlink($source);
 

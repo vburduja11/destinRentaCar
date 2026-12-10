@@ -27,8 +27,8 @@ export default function registerBooking(Alpine, Livewire) {
     }));
 
     // Drop zone: drag over tints gulf; a chosen photo uploads straight away (Livewire temporary upload) with the
-    // scan sweep while it goes, then a check. Next stores it as encrypted WebP. JPEG, PNG or WebP only (iPhones
-    // convert HEIC to JPEG when the accept list asks for it).
+    // scan sweep while it goes, then a check. Next stores it as encrypted WebP. Any common photo format; iPhones
+    // hand HEIC over as JPEG because the accept list is plain image/*.
     Alpine.data('dropZone', (model, existing = null) => ({
         over: false,
         file: existing,
@@ -39,7 +39,11 @@ export default function registerBooking(Alpine, Livewire) {
             this.over = false;
             const f = files?.[0];
             if (!f) return;
-            if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { this.error = 'Use a photo (JPEG, PNG or WebP).'; return; }
+            if (/\.(heic|heif)$/i.test(f.name) || /^image\/hei[cf]/.test(f.type)) {
+                this.error = 'This is an iPhone HEIC file. Upload it straight from your iPhone, or save it as JPEG first.';
+                return;
+            }
+            if (!/^image\/(jpeg|png|webp|gif|bmp|avif)$/.test(f.type)) { this.error = 'Use a photo (JPEG, PNG, WebP, GIF, BMP or AVIF).'; return; }
             if (f.size > 15 * 1024 * 1024) { this.error = 'That photo is over 15 MB. Try a smaller one.'; return; }
             this.error = '';
             this.scanning = true;

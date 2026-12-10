@@ -19,7 +19,7 @@
                             <template x-if="! file || scanning"><x-site-upload class="size-5" aria-hidden="true" /></template>
                         </span>
                         <p class="text-label-m font-medium text-ink">{{ $title }} <span class="text-ink-secondary">{{ $kind === 'license' ? '' : '(if asked)' }}</span></p>
-                        <p class="text-caption font-medium text-ink-secondary" x-show="! file && ! error">Drag and drop or <label class="cursor-pointer text-gulf-deep underline underline-offset-2">browse<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" @change="take($event.target.files)" aria-label="Choose a new photo of the {{ strtolower($title) }}"></label></p>
+                        <p class="text-caption font-medium text-ink-secondary" x-show="! file && ! error">Drag and drop or <label class="cursor-pointer text-gulf-deep underline underline-offset-2">browse<input type="file" accept="image/*" class="sr-only" @change="take($event.target.files)" aria-label="Choose a new photo of the {{ strtolower($title) }}"></label></p>
                         <p class="text-caption font-medium text-ink-secondary" x-show="file" x-cloak aria-live="polite"><span x-text="scanning ? 'Uploading the photo… ' + progress + '%' : 'Added · ' + file"></span></p>
                         <p class="drc-error text-caption font-medium text-error" x-show="error" x-text="error" x-cloak role="alert"></p>
                     </div>

@@ -16,6 +16,9 @@ return [
     ],
 
     // Staff must use an authenticator app to log in (Notion I8). Off until launch so test logins stay simple.
+    // Counter staff on the shared iPad are signed out after this many quiet minutes (Notion I8 "shorter session").
+    'counter_idle_minutes' => (int) env('DRC_COUNTER_IDLE_MINUTES', 30),
+
     'mfa_required' => (bool) env('DRC_MFA_REQUIRED', env('APP_ENV') === 'production'),
 
     'approval_labels' => (bool) env('DRC_APPROVAL_LABELS', false),

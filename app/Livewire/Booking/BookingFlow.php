@@ -6,6 +6,7 @@ use App\Domain\Delivery\Place;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
 use App\Domain\Drivers\MinimumAge;
+use App\Domain\Fleet\WebpImageStore;
 use App\Domain\Payments\Checkout;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
@@ -301,13 +302,11 @@ class BookingFlow extends Component
         $pickup = CarbonImmutable::instance(LocalTime::toUtc($this->pickupAt));
         $return = LocalTime::fromUtc(LocalTime::toUtc($this->returnAt))->toDateString();
 
-        // Only real photos: the file must decode as JPEG, PNG or WebP (it is re-encoded as WebP when saved).
+        // Only real photos the server can read (WebpImageStore::TYPES); re-encoded as WebP when saved.
         $isPhoto = function (string $attribute, mixed $file, \Closure $fail): void {
             $path = $file instanceof TemporaryUploadedFile ? (string) $file->getRealPath() : '';
-            $info = is_file($path) ? @getimagesize($path) : false;
-            $type = $info === false ? null : $info[2];
-            if (! in_array($type, [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
-                $fail('Use a photo (JPEG, PNG or WebP).');
+            if (! WebpImageStore::isAcceptedImage($path)) {
+                $fail(WebpImageStore::MESSAGE);
             }
         };
 
