@@ -89,7 +89,7 @@ it('opens the signing page only from a signed link', function () {
         ->assertSee('The agreement is finalized at pickup, when we add mileage and fuel.')
         ->assertSee('Initial the key terms')
         ->assertSee('Fuel and refuel charge')->assertSee('Damage and cleaning')
-        ->assertSee('Prohibited uses: smoking, pets, off-road, leaving Florida')->assertSee('Your own insurance is primary')
+        ->assertSee('Prohibited uses: smoking, pets, off-road driving, leaving Florida')->assertSee('Your own insurance is primary')
         ->assertSee('is primary for the limits of liability');
 });
 

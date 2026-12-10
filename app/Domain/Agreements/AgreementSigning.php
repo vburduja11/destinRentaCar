@@ -4,6 +4,7 @@ namespace App\Domain\Agreements;
 
 use App\Domain\Emails\BookingNotifier;
 use App\Domain\Settings\Policy;
+use App\Domain\Settings\PolicyCatalog;
 use App\Models\Agreement;
 use App\Models\Reservation;
 use App\Models\User;
@@ -20,7 +21,7 @@ final class AgreementSigning
     public const KEY_TERMS = [
         'fuel' => ['Fuel and refuel charge', 'trip.fuel_rule'],
         'damage' => ['Damage and cleaning', 'trip.damage_wording'],
-        'prohibited' => ['Prohibited uses: smoking, pets, off-road, leaving Florida', 'trip.prohibited_uses'],
+        'prohibited' => ['Prohibited uses', 'trip.prohibited_uses'],   // the list comes from rule 13: termLabel()
         'insurance' => ['Your own insurance is primary', 'insurance.wording'],
     ];
 
@@ -140,6 +141,22 @@ final class AgreementSigning
         };
     }
 
+    /** The text renters initial; "Prohibited uses: smoking, pets, …" lists what rule 13 sets. */
+    public static function termLabel(string $key): string
+    {
+        $label = self::KEY_TERMS[$key][0];
+        if ($key !== 'prohibited') {
+            return $label;
+        }
+        $field = PolicyCatalog::field('trip.prohibited_uses');
+        $chosen = app(Policy::class)->get('trip.prohibited_uses');
+        $names = collect(is_array($chosen) ? $chosen : [])
+            ->map(fn ($k) => $field->options[(string) $k] ?? null)->filter()
+            ->map(fn (string $n) => lcfirst($n))->values();
+
+        return $names->isEmpty() ? $label : $label.': '.$names->join(', ');
+    }
+
     /** @return array<string, array<int, mixed>> */
     public static function initialsRules(string $prefix = 'initials'): array
     {
@@ -155,8 +172,8 @@ final class AgreementSigning
     public static function initialsMessages(string $prefix = 'initials'): array
     {
         $messages = [];
-        foreach (self::KEY_TERMS as $key => [$label]) {
-            $messages[$prefix.'.'.$key.'.required'] = 'Initial “'.$label.'”.';
+        foreach (array_keys(self::KEY_TERMS) as $key) {
+            $messages[$prefix.'.'.$key.'.required'] = 'Initial “'.self::termLabel($key).'”.';
             $messages[$prefix.'.'.$key.'.regex'] = 'Use letters only, up to 4.';
         }
 

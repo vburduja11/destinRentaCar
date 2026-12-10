@@ -15,11 +15,11 @@
                 <div wire:key="term-{{ $key }}" class="flex flex-col gap-1">
                     <div class="flex items-center gap-4 rounded-[14px] bg-subtle px-3 py-3">
                         <div class="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-                            <span class="text-label-m font-medium text-ink">{{ $label }}</span>
+                            <span class="text-label-m font-medium text-ink">{{ AgreementSigning::termLabel($key) }}</span>
                             @unless ($policy->isApproved($rule))<x-policy-label variant="needs_approval" />@endunless
                         </div>
                         <button type="button" wire:click="initial('{{ $key }}')" aria-pressed="{{ $value ? 'true' : 'false' }}"
-                            aria-label="{{ $value ? 'Initialed '.$value.': '.$label.'. Tap to undo' : 'Renter initials: '.$label }}"
+                            aria-label="{{ $value ? 'Initialed '.$value.': '.AgreementSigning::termLabel($key).'. Tap to undo' : 'Renter initials: '.AgreementSigning::termLabel($key) }}"
                             @class([
                                 'h-[46px] w-[72px] shrink-0 rounded-xl border-[1.5px] text-label-m font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold',
                                 'border-gulf-deep bg-surface text-gulf-deep' => $value,

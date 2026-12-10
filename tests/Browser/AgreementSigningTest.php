@@ -40,7 +40,7 @@ it('signs the agreement online with initials, a drawn signature and consent (144
         ->assertSee('Initial “Fuel and refuel charge”.')
         ->assertSee('Sign in the box with your finger or mouse.');
 
-    foreach (['Fuel and refuel charge', 'Damage and cleaning', 'Prohibited uses: smoking, pets, off-road, leaving Florida', 'Your own insurance is primary'] as $term) {
+    foreach (['Fuel and refuel charge', 'Damage and cleaning', 'Prohibited uses: smoking, pets, off-road driving, leaving Florida', 'Your own insurance is primary'] as $term) {
         $page->click('button[aria-label="Initial: '.$term.'"]');
     }
     drawSignature($page);
@@ -72,7 +72,7 @@ it('signs at the counter on the iPad with the renter and the clerk (1194)', func
     $page = visit('/admin/agreements/'.$this->agreement->id.'/sign')->resize(1194, 834)
         ->assertSee('Rental agreement RA-10458')
         ->assertSee('Key terms · renter initials each one');
-    foreach (['Fuel and refuel charge', 'Damage and cleaning', 'Prohibited uses: smoking, pets, off-road, leaving Florida', 'Your own insurance is primary'] as $term) {
+    foreach (['Fuel and refuel charge', 'Damage and cleaning', 'Prohibited uses: smoking, pets, off-road driving, leaving Florida', 'Your own insurance is primary'] as $term) {
         $page->click('button[aria-label="Renter initials: '.$term.'"]');
     }
     drawSignature($page, 'section[aria-label^="Renter"]');

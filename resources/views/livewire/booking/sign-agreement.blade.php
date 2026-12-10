@@ -54,9 +54,9 @@
                         @php $value = $agreement->initials[$key] ?? $initials[$key] ?? null; @endphp
                         <li wire:key="term-{{ $key }}" class="flex flex-col gap-1 border-border py-3 [&:not(:last-child)]:border-b">
                             <div class="flex items-center justify-between gap-4">
-                                <span class="text-body-m text-ink">{{ $label }} @unless ($policy->isApproved($rule))<x-policy-label variant="policy_pending" />@endunless</span>
+                                <span class="text-body-m text-ink">{{ AgreementSigning::termLabel($key) }} @unless ($policy->isApproved($rule))<x-policy-label variant="policy_pending" />@endunless</span>
                                 <button type="button" @if (! $signed) wire:click="initial('{{ $key }}')" @else disabled @endif
-                                    aria-pressed="{{ $value ? 'true' : 'false' }}" aria-label="{{ $value ? 'Initialed '.$value.': '.$label.'. Tap to undo' : 'Initial: '.$label }}"
+                                    aria-pressed="{{ $value ? 'true' : 'false' }}" aria-label="{{ $value ? 'Initialed '.$value.': '.AgreementSigning::termLabel($key).'. Tap to undo' : 'Initial: '.AgreementSigning::termLabel($key) }}"
                                     @class([
                                         'drc-press h-11 w-24 shrink-0 rounded-xl border-[1.5px] text-label-m font-medium transition-colors',
                                         'border-gulf bg-brand-soft text-ink' => $value,

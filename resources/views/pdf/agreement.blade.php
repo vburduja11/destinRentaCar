@@ -125,7 +125,7 @@
 <table class="items">
     <tr><th>Renter acknowledgements</th><th class="r" style="width: 70pt">Initials</th></tr>
     @foreach (AgreementSigning::KEY_TERMS as $key => [$label])
-        <tr><td>{{ $label }}</td><td class="r"><span class="pill pill-ok" style="font-weight: 600">{{ $agreement?->initials[$key] ?? '—' }}</span></td></tr>
+        <tr><td>{{ AgreementSigning::termLabel($key) }}</td><td class="r"><span class="pill pill-ok" style="font-weight: 600">{{ $agreement?->initials[$key] ?? '—' }}</span></td></tr>
     @endforeach
 </table>
 
