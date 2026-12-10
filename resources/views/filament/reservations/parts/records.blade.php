@@ -57,6 +57,35 @@
                 @else
                     <li class="py-3 text-admin-body text-ink-secondary">No delivery: pickup and return at {{ $r->pickupLocation?->siteTitle() }}.</li>
                 @endif
+                @php($air = $this->airportHandoff())
+                @if ($air['airport'])
+                    <li class="flex flex-col gap-3 py-3">
+                        <p class="text-admin-body font-semibold text-ink">Airport self-service pickup</p>
+                        <ul class="flex flex-wrap gap-2" aria-label="Before the car can be delivered">
+                            @foreach (['license' => 'License approved', 'signed' => 'Agreement signed online', 'paid' => 'Paid in full'] as $gate => $label)
+                                <li><x-status-badge :tone="$air['gates'][$gate] ? 'success' : 'warning'" :label="$label.($air['gates'][$gate] ? '' : ' · Waiting')" /></li>
+                            @endforeach
+                        </ul>
+                        @if ($air['record'])
+                            <p class="text-admin-body text-ink">Parked: {{ $air['record']->parking }}{{ $air['record']->color ? ' · '.$air['record']->color : '' }} · keys: {{ $air['record']->key_spot }}{{ $air['record']->key_code ? ' · code saved' : '' }}</p>
+                            <p class="text-label-s text-ink-secondary">Recorded {{ LocalTime::format($air['record']->recorded_at, 'M j, g:i A') }} by {{ $air['record']->recorder?->name }}</p>
+                        @endif
+                        @if (! in_array(false, $air['gates'], true) && $r->status === App\Domain\Reservations\ReservationStatus::Confirmed)
+                            @can('reservations.edit')
+                                <form wire:submit="recordHandoff" class="grid gap-3 sm:grid-cols-2">
+                                    @foreach (['parking' => ['Parking spot', 'Short-term lot · row C, spot 14', true], 'color' => ['Car color', 'Silver', false], 'key_spot' => ['Where the keys are', 'Lockbox on the driver-side rear wheel', true], 'key_code' => ['Key code (optional)', '0000', false]] as $field => [$label, $placeholder, $req])
+                                        <label class="flex flex-col gap-1 text-label-s font-medium text-ink">{{ $label }}
+                                            <input type="text" wire:model="handoff.{{ $field }}" placeholder="{{ $placeholder }}" @required($req) autocomplete="off" class="rounded-lg border border-border bg-surface px-3 py-2 text-admin-body text-ink" @if ($field === 'key_code') inputmode="numeric" @endif>
+                                            @error('handoff.'.$field)<span class="text-label-s text-danger">{{ $message }}</span>@enderror
+                                        </label>
+                                    @endforeach
+                                    <p class="text-label-s text-ink-secondary sm:col-span-2">The code is stored encrypted and shown only to the renter in their welcome email and booking.</p>
+                                    <button type="submit" class="w-fit rounded-full bg-ink px-4 py-2 text-button-m font-semibold text-white" wire:loading.attr="disabled">{{ $air['record'] ? 'Update (no new email)' : 'Save and send welcome email' }}</button>
+                                </form>
+                            @endcan
+                        @endif
+                    </li>
+                @endif
                 @break
             @case('inspections')
                 @forelse ($r->inspections()->orderBy('id')->get() as $i)
@@ -114,7 +143,7 @@
                             <span class="text-admin-body font-medium text-ink">{{ $e->kind->label() }}</span>
                             <span class="truncate text-label-s text-ink-secondary">{{ $e->subject }} · to {{ $e->to }}{{ $e->attachments ? ' · '.count($e->attachments).' '.str('attachment')->plural(count($e->attachments)) : '' }}</span>
                         </span>
-                        @if ($e->status === 'failed')<x-status-badge tone="danger" label="Not sent" />@endif
+                        @if ($e->status === 'failed')<x-status-badge tone="error" label="Not sent" />@endif
                         <span class="text-label-s text-ink-secondary">{{ LocalTime::format($e->created_at, 'M j, g:i A') }}</span>
                         <a class="{{ $link }}" href="{{ route('admin.email', $e) }}" target="_blank" rel="noopener">Preview<span class="sr-only"> {{ $e->kind->label() }}</span></a>
                     </li>

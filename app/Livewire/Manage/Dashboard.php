@@ -15,6 +15,7 @@ use App\Domain\Payments\SavedCard;
 use App\Domain\Settings\BusinessIdentity;
 use App\Domain\Settings\Policy;
 use App\Livewire\Manage\Concerns\LoadsBooking;
+use App\Models\AirportHandoff;
 use App\Support\LocalTime;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\URL;
@@ -69,6 +70,7 @@ class Dashboard extends Component
             'agreementUrl' => $agreement !== null && ! $agreement->isSigned() && $signing->signsOnline($r) ? URL::signedRoute('booking.agreement', $r->number) : null,
             'canDropOff' => $dropOff->canMark($r),
             'airportReturn' => $dropOff->isAirportReturn($r),
+            'handoff' => AirportHandoff::query()->firstWhere('reservation_id', $r->id),
             'driverFee' => $policy->get('drivers.additional_driver_fee_cents'),
             'driverPer' => $policy->get('drivers.additional_driver_fee_per'),
             'addonPricing' => $policy->get('booking.addon_pricing'),

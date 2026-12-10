@@ -2,6 +2,7 @@
 
 namespace App\Domain\Emails;
 
+use App\Domain\Delivery\AirportHandoffs;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Reservations\ReservationStatus;
 use App\Models\Deposit;
@@ -46,7 +47,14 @@ final class BookingNotifier
             $confirmedNow
                 ? $this->booked($r)
                 : $this->emails->send(EmailKind::PaymentReceipt, $r, ['payment' => $p], once: 'pay:'.$p->id);
+            app(AirportHandoffs::class)->checkReady($r);
         });
+    }
+
+    /** A gate for airport self-service may have just passed (signed online, approved, paid). */
+    public function gatesChanged(Reservation $r): void
+    {
+        $this->later(fn () => app(AirportHandoffs::class)->checkReady($r->fresh() ?? $r));
     }
 
     public function driverSubmitted(Driver $driver): void
@@ -72,6 +80,7 @@ final class BookingNotifier
         $this->later(function () use ($driver, $by, $kind) {
             foreach ($this->upcoming($driver) as $r) {
                 $this->emails->send($kind, $r, ['driver' => $driver], $by, once: 'driver:'.$driver->id.':'.$driver->reviewed_at?->getTimestamp());
+                app(AirportHandoffs::class)->checkReady($r);
             }
         });
     }

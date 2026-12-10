@@ -41,6 +41,29 @@
                 </table>
             @endif
 
+            @foreach ($m->sections as [$title, $rows])
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #DDE8E6;border-radius:10px;border-collapse:separate;margin:0 0 16px">
+                    <tr><td colspan="2" style="padding:10px 14px;background:#ECFAF6;border-radius:10px 10px 0 0;border-bottom:1px solid #DDE8E6;font-size:14px;font-weight:600;color:#0F1A1C">{{ $title }}</td></tr>
+                    @foreach ($rows as [$label, $value])
+                        <tr>
+                            <td style="padding:12px 14px;font-size:14px;color:#44555A;width:36%;{{ $loop->last ? '' : 'border-bottom:1px solid #DDE8E6' }}">{{ $label }}</td>
+                            <td style="padding:12px 14px;font-size:15px;font-weight:500;color:#0F1A1C;{{ $loop->last ? '' : 'border-bottom:1px solid #DDE8E6' }}">{{ $value }}</td>
+                        </tr>
+                    @endforeach
+                </table>
+            @endforeach
+
+            @if ($m->steps !== [])
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:4px 0 20px">
+                    @foreach ($m->steps as $step)
+                        <tr>
+                            <td style="width:34px;padding:0 0 10px;vertical-align:top"><span style="display:inline-block;width:24px;height:24px;line-height:24px;border-radius:999px;background:#0F1A1C;color:#FFFFFF;text-align:center;font-size:12px;font-weight:600">{{ $loop->iteration }}</span></td>
+                            <td style="padding:2px 0 10px;font-size:15px;line-height:22px;color:#0F1A1C">{{ $step }}</td>
+                        </tr>
+                    @endforeach
+                </table>
+            @endif
+
             @if ($m->buttonLabel && $m->buttonUrl)
                 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px"><tr><td style="background:#0F1A1C;border-radius:999px">
                     <a href="{{ $m->buttonUrl }}" style="display:inline-block;padding:13px 24px;font-size:16px;font-weight:600;color:#FFFFFF;text-decoration:none">{{ $m->buttonLabel }}</a>

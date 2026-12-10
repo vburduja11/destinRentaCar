@@ -72,7 +72,7 @@ enum EmailKind: string
             self::AdditionalCharges => 'Additional charges',
             self::RefundIssued => 'Refund issued',
             self::PayLink => 'Pay link',
-            self::GoodToGo => 'Good to go',
+            self::GoodToGo => 'Welcome · car at the airport',
             self::AirportDropOff => 'Drop-off instructions',
             self::StaffNewBooking => 'Staff · new booking',
             self::StaffLicenseToReview => 'Staff · license to review',

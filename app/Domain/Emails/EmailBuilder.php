@@ -102,7 +102,7 @@ final class EmailBuilder
                 note: 'Secure payment by Stripe; we never see your card number. Link expires in '.PayLinks::HOURS.' hours.',
                 pill: 'Awaiting payment', tone: 'warn',
             ),
-            EmailKind::GoodToGo, EmailKind::AirportDropOff, EmailKind::StaffReadyToDeliver => (new AirportEmails($this->business))->build($kind, $r, $f, $ctx),
+            EmailKind::GoodToGo, EmailKind::AirportDropOff, EmailKind::StaffReadyToDeliver => app(AirportEmails::class)->build($kind, $r, $f, $ctx),
             EmailKind::StaffNewBooking => new EmailMessage(
                 subject: "New booking {$no} · ".$r->customer?->name,
                 eyebrow: 'New booking', heading: $no.' · '.$r->customer?->name,

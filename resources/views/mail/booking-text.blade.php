@@ -7,6 +7,16 @@
 @foreach ($m->rows as [$label, $value])
 {{ $label }}: {{ $value }}
 @endforeach
+@foreach ($m->sections as [$title, $rows])
+
+{{ $title }}
+@foreach ($rows as [$label, $value])
+{{ $label }}: {{ $value }}
+@endforeach
+@endforeach
+@foreach ($m->steps as $step)
+{{ $loop->iteration }}. {{ $step }}
+@endforeach
 @if ($m->buttonLabel && $m->buttonUrl)
 
 {{ $m->buttonLabel }}: {{ $m->buttonUrl }}

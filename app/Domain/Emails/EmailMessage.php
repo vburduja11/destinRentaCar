@@ -15,6 +15,8 @@ final class EmailMessage
     /**
      * @param  list<array{0: string, 1: string}>  $rows
      * @param  list<array{kind: DocumentKind, source: ?Model}>  $documents
+     * @param  list<array{0: string, 1: list<array{0: string, 1: string}>}>  $sections  titled detail tables (airport emails)
+     * @param  list<string>  $steps  numbered steps under the details
      */
     public function __construct(
         public readonly string $subject,
@@ -29,5 +31,7 @@ final class EmailMessage
         public readonly string $tone = 'ok',          // ok | info | warn | danger | brand
         public readonly array $documents = [],
         public readonly bool $calendar = false,
+        public readonly array $sections = [],
+        public readonly array $steps = [],
     ) {}
 }

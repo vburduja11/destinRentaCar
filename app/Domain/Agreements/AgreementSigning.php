@@ -2,6 +2,7 @@
 
 namespace App\Domain\Agreements;
 
+use App\Domain\Emails\BookingNotifier;
 use App\Domain\Settings\Policy;
 use App\Models\Agreement;
 use App\Models\Reservation;
@@ -68,6 +69,9 @@ final class AgreementSigning
         $agreement->content_hash = self::hash($agreement);
         $agreement->save();
         activity()->performedOn($agreement)->log('Agreement signed online');
+        if ($agreement->reservation !== null) {
+            app(BookingNotifier::class)->gatesChanged($agreement->reservation);
+        }
     }
 
     /**

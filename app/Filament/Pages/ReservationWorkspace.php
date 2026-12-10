@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Agreements\AgreementStatus;
+use App\Domain\Delivery\AirportHandoffs;
 use App\Domain\Deposits\DepositStatus;
 use App\Domain\Documents\DocumentKind;
 use App\Domain\Documents\Documents;
@@ -23,6 +24,7 @@ use App\Domain\Payments\PaymentStatus;
 use App\Domain\Reservations\BookingStatus;
 use App\Domain\Reservations\ReservationStatus;
 use App\Livewire\Concerns\ShowsGatewayErrors;
+use App\Models\AirportHandoff;
 use App\Models\BookingChange;
 use App\Models\Deposit;
 use App\Models\Document;
@@ -193,6 +195,40 @@ class ReservationWorkspace extends Page
         $doc = $documents->issue($row['kind'], $this->booking(), $row['source'], $this->user());
         activity()->performedOn($this->booking())->causedBy($this->user())->log($doc->kind->title().' v'.$doc->version.' issued ('.$doc->number.')');
         Notification::make()->success()->title($doc->kind->title().' v'.$doc->version.' ready')->send();
+    }
+
+    /** @var array{parking: string, color: string, key_spot: string, key_code: string} Delivery tab: where staff parked the car at the airport. */
+    public array $handoff = ['parking' => '', 'color' => '', 'key_spot' => '', 'key_code' => ''];
+
+    /** Delivery tab, airport pickups: save the spot and keys, which sends the renter the welcome email (once). */
+    public function recordHandoff(AirportHandoffs $handoffs): void
+    {
+        $this->authorizeEdit();
+        $this->validate([
+            'handoff.parking' => ['required', 'string', 'max:200'], 'handoff.color' => ['nullable', 'string', 'max:40'],
+            'handoff.key_spot' => ['required', 'string', 'max:200'], 'handoff.key_code' => ['nullable', 'string', 'max:40'],
+        ], [], ['handoff.parking' => 'parking spot', 'handoff.key_spot' => 'key spot', 'handoff.key_code' => 'key code']);
+        try {
+            $handoffs->record($this->booking(), $this->handoff, $this->user());
+        } catch (ValidationException $e) {
+            $this->addError('handoff.parking', (string) collect($e->errors())->flatten()->first());
+
+            return;
+        }
+        Notification::make()->success()->title('Saved. The renter has the welcome email with the car and keys.')->send();
+    }
+
+    /** @return array{airport: bool, gates: array{license: bool, signed: bool, paid: bool}, record: ?AirportHandoff} */
+    public function airportHandoff(): array
+    {
+        $handoffs = app(AirportHandoffs::class);
+        $r = $this->booking();
+        $record = AirportHandoff::query()->firstWhere('reservation_id', $r->id);
+        if ($record !== null && $this->handoff['parking'] === '') {
+            $this->handoff = ['parking' => $record->parking, 'color' => (string) $record->color, 'key_spot' => $record->key_spot, 'key_code' => (string) $record->key_code];
+        }
+
+        return ['airport' => $handoffs->isAirport($r), 'gates' => $handoffs->gates($r), 'record' => $record];
     }
 
     /** Documents tab "Email to renter": the email that carries this document, sent again now. */
