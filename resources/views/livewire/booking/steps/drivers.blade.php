@@ -64,6 +64,16 @@
                 </div>
             @endforeach
         </div>
+        {{-- Continue on your phone (spec 03, QA BUG-13): computers only; the phone opens the same held car. --}}
+        @if ($phoneLink = $this->phoneLink())
+            <div class="hidden items-center gap-4 rounded-[20px] border border-border bg-surface p-4 lg:flex">
+                <div class="size-[104px] shrink-0 rounded-xl bg-white p-1 text-ink [&_svg]:size-full" role="img" aria-label="QR code: scan it with your phone camera">{!! app(\App\Domain\Reservations\PhoneHandoff::class)->qrSvg($phoneLink) !!}</div>
+                <div class="flex flex-col gap-1">
+                    <p class="text-label-m font-semibold text-ink">Continue on your phone</p>
+                    <p class="text-body-s text-ink-secondary">Scan with your phone camera to take the license photos there. Your car stays held. The link works for {{ \App\Domain\Reservations\PhoneHandoff::MINUTES }} minutes.</p>
+                </div>
+            </div>
+        @endif
         <div class="flex gap-3 rounded-2xl bg-info-bg px-4 py-3.5">
             <x-site-info class="mt-0.5 size-5 shrink-0 text-info" aria-hidden="true" />
             <p class="text-body-s text-ink"><span class="block font-medium text-info">Our team checks your license by hand</span>{{ app(\App\Domain\Drivers\DriverReview::class)->waitingMessage() }} We email you when it is approved or if we need a new photo.</p>

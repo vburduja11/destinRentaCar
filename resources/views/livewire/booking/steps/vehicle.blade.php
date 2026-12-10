@@ -5,7 +5,10 @@
     $results = $this->results;
     $tripErrors = $this->tripErrors;
     $days = \App\Domain\Reservations\RentalDays::between(LocalTime::toUtc($pickupAt), LocalTime::toUtc($returnAt));
-    $shown = $results->filter(fn ($r) => $type === '' || $r['class']->category->value === $type);
+    $shown = $this->shown();
+    $filters = $this->filterOptions();
+    $filtering = $maxPrice !== '' || $seats !== '' || $features !== '';
+    $chip = fn (bool $on) => 'drc-press h-10 shrink-0 rounded-full px-4 text-label-s font-medium transition-colors duration-quick motion-reduce:transition-none '.($on ? 'bg-ink text-white' : 'border border-border bg-surface text-ink hover:bg-subtle');
     $free = $shown->filter(fn ($r) => $r['free'] > 0);
     $sorted = $shown->sortBy(fn ($r) => [$r['free'] > 0 ? 0 : 1, $r['class']->slug === $preferred ? 0 : 1])->values();
 @endphp
@@ -45,10 +48,45 @@
         </div>
     @endif
 
+    {{-- Filters (QA BUG-13): only the ones that narrow this fleet; kept in the address so a search can be shared. --}}
+    @if ($tripErrors === [] && ($filters['price'] !== [] || $filters['seats'] !== [] || $filters['features'] !== []))
+        <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Filter cars">
+            @if ($filters['price'] !== [])
+                <label class="relative flex h-10 items-center rounded-full border border-border bg-surface pl-3.5 pr-9 text-label-s font-medium text-ink">
+                    <span class="sr-only">Price per day</span>
+                    <select wire:model.live="maxPrice" class="absolute inset-0 cursor-pointer opacity-0" aria-label="Price per day">
+                        <option value="">Any price</option>
+                        @foreach ($filters['price'] as $cents => $label)<option value="{{ $cents }}">{{ $label }}</option>@endforeach
+                    </select>
+                    {{ $filters['price'][(int) $maxPrice] ?? 'Any price' }}
+                    <x-site-chevron-right class="pointer-events-none absolute right-3 size-4 rotate-90" aria-hidden="true" />
+                </label>
+            @endif
+            @if ($filters['seats'] !== [])
+                <label class="relative flex h-10 items-center rounded-full border border-border bg-surface pl-3.5 pr-9 text-label-s font-medium text-ink">
+                    <span class="sr-only">Seats</span>
+                    <select wire:model.live="seats" class="absolute inset-0 cursor-pointer opacity-0" aria-label="Seats">
+                        <option value="">Any seats</option>
+                        @foreach ($filters['seats'] as $n => $label)<option value="{{ $n }}">{{ $label }}</option>@endforeach
+                    </select>
+                    {{ $filters['seats'][(int) $seats] ?? 'Any seats' }}
+                    <x-site-chevron-right class="pointer-events-none absolute right-3 size-4 rotate-90" aria-hidden="true" />
+                </label>
+            @endif
+            @foreach ($filters['features'] as $key => $label)
+                @php $on = in_array($key, explode(',', $features), true); @endphp
+                <button type="button" wire:click="toggleFeature('{{ $key }}')" aria-pressed="{{ $on ? 'true' : 'false' }}" class="{{ $chip($on) }}">{{ $label }}</button>
+            @endforeach
+            @if ($filtering)
+                <button type="button" wire:click="clearFilters" class="h-10 px-2 text-label-s font-medium text-gulf-deep underline underline-offset-2">Clear filters</button>
+            @endif
+        </div>
+    @endif
+
     <p class="text-caption font-medium text-ink-secondary">You book a class. The exact model is assigned at pickup.</p>
     @error('hold')<p class="drc-error flex gap-2 rounded-2xl bg-warning-bg px-4 py-3 text-body-s text-ink" role="alert"><x-site-clock class="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />{{ $message }}</p>@enderror
 
-    <ul class="grid gap-4 sm:grid-cols-2 lg:gap-5" wire:loading.class="opacity-60" wire:target="sort,type,pickupAt,returnAt,pickupPlace,returnPlace,zip">
+    <ul class="grid gap-4 sm:grid-cols-2 lg:gap-5" wire:loading.class="opacity-60" wire:target="sort,type,maxPrice,seats,features,toggleFeature,clearFilters,pickupAt,returnAt,pickupPlace,returnPlace,zip">
         @foreach ($sorted as $i => $row)
             @php $c = $row['class']; $isChosen = $chosen === $c->slug; $isFree = $row['free'] > 0; @endphp
             <li wire:key="class-{{ $c->id }}" class="drc-step-in" style="animation-delay: {{ min($i, 5) * 60 }}ms">
@@ -90,6 +128,10 @@
     </ul>
 
     @if ($tripErrors === [] && $shown->isEmpty())
+        @if ($filtering)
+            <p class="rounded-3xl bg-surface p-6 text-center text-body-m text-ink-secondary shadow-sm">No cars match these filters. <button type="button" wire:click="clearFilters" class="font-medium text-ink underline">Clear filters</button></p>
+        @else
         <p class="rounded-3xl bg-surface p-6 text-center text-body-m text-ink-secondary shadow-sm">No cars of this type online for these dates. @if ($business->phone())Call or text <a href="tel:{{ $business->phoneE164() }}" class="font-medium text-ink underline">{{ $business->phone() }}</a>.@endif</p>
+        @endif
     @endif
 </div>

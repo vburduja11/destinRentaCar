@@ -16,6 +16,7 @@ use App\Domain\Pricing\PriceQuote;
 use App\Domain\Pricing\Quote;
 use App\Domain\Reservations\AvailabilityService;
 use App\Domain\Reservations\HoldManager;
+use App\Domain\Reservations\PhoneHandoff;
 use App\Domain\Reservations\TripRequest;
 use App\Domain\Reservations\TripRules;
 use App\Domain\Settings\BusinessIdentity;
@@ -32,6 +33,7 @@ use App\Models\Payment;
 use App\Models\ReservationHold;
 use App\Models\VehicleClass;
 use App\Support\LocalTime;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -94,6 +96,16 @@ class BookingFlow extends Component
     #[Url(as: 'address', except: '')]
     public string $spot = '';
 
+    /** Results filters (QA BUG-13): most per day in cents, fewest seats, features (comma list). */
+    #[Url(as: 'max_price', except: '')]
+    public string $maxPrice = '';
+
+    #[Url(except: '')]
+    public string $seats = '';
+
+    #[Url(except: '')]
+    public string $features = '';
+
     public string $sort = 'price';
 
     public string $step = 'vehicle';
@@ -153,6 +165,30 @@ class BookingFlow extends Component
         $first = $codes[0] ?? 'office';
         $this->pickupPlace = in_array($this->pickupPlace, $codes, true) ? $this->pickupPlace : $first;
         $this->returnPlace = in_array($this->returnPlace, $codes, true) ? $this->returnPlace : $this->pickupPlace;
+        $this->pickUpFromComputer();
+    }
+
+    /** Opened from the "Continue on your phone" QR code: the same held car, at the drivers step. */
+    private function pickUpFromComputer(): void
+    {
+        $token = session()->pull(PhoneHandoff::SESSION_KEY);
+        $hold = is_string($token) ? ReservationHold::query()->active()->with('vehicleClass', 'addons')->where('token', $token)->first() : null;
+        if ($hold === null || $hold->vehicleClass === null) {
+            return;
+        }
+        $this->holdToken = $hold->token;
+        $this->chosen = $hold->vehicleClass->slug;
+        $this->addons = $hold->addons->mapWithKeys(fn ($a) => [(int) $a->addon_id => (int) $a->quantity])->all();
+        $this->additionalDrivers = (int) (((array) $hold->trip)['additional_drivers'] ?? 0);
+        $this->step = 'drivers';
+    }
+
+    /** The signed link in the QR code (15 minutes), or null before a car is held. */
+    public function phoneLink(): ?string
+    {
+        $hold = $this->hold();
+
+        return $hold === null ? null : app(PhoneHandoff::class)->link($hold);
     }
 
     public function updated(string $name): void
@@ -199,6 +235,66 @@ class BookingFlow extends Component
             'seats' => $rows->sortByDesc(fn ($r) => $r['class']->seats ?? 0)->values(),
             default => $rows->sortBy('rental')->values(),
         };
+    }
+
+    /**
+     * The results after the type chips and the filters.
+     *
+     * @return Collection<int, array{class: VehicleClass, free: int, rental: int}>
+     */
+    public function shown(): Collection
+    {
+        $features = $this->featureList();
+
+        return $this->results->filter(function (array $r) use ($features) {
+            $c = $r['class'];
+
+            return ($this->type === '' || $c->category->value === $this->type)
+                && ($this->maxPrice === '' || (int) $c->daily_rate_cents <= (int) $this->maxPrice)
+                && ($this->seats === '' || (int) $c->seats >= (int) $this->seats)
+                && (! in_array('electric', $features, true) || $c->fuel_type === 'Electric')
+                && (! in_array('doors4', $features, true) || (int) $c->doors >= 4);
+        })->values();
+    }
+
+    /**
+     * Only filters that narrow this fleet: price ceilings rounded up to $50, seat steps and features some cars have.
+     *
+     * @return array{price: array<int, string>, seats: array<int, string>, features: array<string, string>}
+     */
+    public function filterOptions(): array
+    {
+        $classes = $this->results->pluck('class');
+        $price = $classes->map(fn (VehicleClass $c) => (int) (ceil((int) $c->daily_rate_cents / 5000) * 5000))->unique()->sort()->values();
+        $seats = collect([5, 7, 10])->filter(fn (int $n) => $classes->contains(fn ($c) => (int) $c->seats >= $n) && $classes->contains(fn ($c) => (int) $c->seats < $n));
+        $features = array_filter([
+            'electric' => $classes->contains(fn ($c) => $c->fuel_type === 'Electric') && $classes->contains(fn ($c) => $c->fuel_type !== 'Electric') ? 'Electric' : null,
+            'doors4' => $classes->contains(fn ($c) => (int) $c->doors >= 4) && $classes->contains(fn ($c) => (int) $c->doors < 4) ? '4+ doors' : null,
+        ]);
+
+        return [
+            'price' => $price->count() > 1 ? $price->mapWithKeys(fn (int $c) => [$c => 'Up to '.Money::format($c, true).'/day'])->all() : [],
+            'seats' => $seats->mapWithKeys(fn (int $n) => [$n => $n.'+ seats'])->all(),
+            'features' => $features,
+        ];
+    }
+
+    public function toggleFeature(string $key): void
+    {
+        $list = $this->featureList();
+        $list = in_array($key, $list, true) ? array_diff($list, [$key]) : [...$list, $key];
+        $this->features = implode(',', array_values(array_intersect(['electric', 'doors4'], $list)));
+    }
+
+    public function clearFilters(): void
+    {
+        $this->reset('maxPrice', 'seats', 'features', 'type');
+    }
+
+    /** @return list<string> */
+    private function featureList(): array
+    {
+        return array_values(array_filter(explode(',', $this->features)));
     }
 
     /** @return array<string, list<string>> date and place problems for the search bar */

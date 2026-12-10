@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
+use App\Http\Controllers\BookPhoneController;
 use App\Http\Controllers\CustomerExportController;
 use App\Http\Controllers\Documents\EmailPreviewController;
 use App\Http\Controllers\Documents\RenterDocumentController;
@@ -34,6 +35,7 @@ Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
 // Booking flow (Figma "Website — Booking flow"): steps 1–4 in one Livewire component.
 Route::get('/book', BookingFlow::class)->name('book');
 Route::get('/book/return', [BookingController::class, 'return'])->name('book.return');
+Route::get('/book/phone/{token}', BookPhoneController::class)->middleware('signed')->whereUuid('token')->name('book.phone');
 Route::middleware('signed')->group(function () {
     Route::get('/booking/{number}/confirmed', [BookingController::class, 'confirmed'])->name('booking.confirmed');
     Route::get('/booking/{number}/agreement', SignAgreement::class)->name('booking.agreement');
