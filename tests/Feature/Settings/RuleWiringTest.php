@@ -108,7 +108,7 @@ it('reminds staff once when a license waits longer than rule 23 allows', functio
     $this->artisan('licenses:remind')->assertSuccessful();
     Mail::assertSent(BookingEmail::class, fn (BookingEmail $m) => $m->kind === EmailKind::StaffLicenseToReview
         && str_starts_with($m->message->subject, 'Waiting over 4 hours · ') && $m->hasTo('manager@example.com'));
-    Mail::assertSent(BookingEmail::class, 1);
+    expect(Mail::sent(BookingEmail::class)->map(fn (BookingEmail $m) => $m->kind->value.' '.$m->to[0]['address'])->all())->toBe(['s02 manager@example.com']);
 });
 
 it('sends no reminder while rule 23 has no target', function () {

@@ -20,11 +20,38 @@
         <div class="flex flex-wrap items-center gap-4">
             <span class="flex size-16 items-center justify-center rounded-full bg-brand-soft text-h4 font-semibold text-gulf-deep" aria-hidden="true">{{ strtoupper($initials) }}</span>
             <div class="min-w-0 flex-1">
-                <h1 class="text-[32px] font-semibold leading-10 tracking-[-0.02em] text-ink">{{ $c->name }}</h1>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h1 class="text-[32px] font-semibold leading-10 tracking-[-0.02em] text-ink">{{ $c->name }}</h1>
+                    @if ($c->isBlocked())<x-status-badge tone="error" label="Blocked" />@endif
+                </div>
                 <p class="text-h5 text-ink-secondary">Customer since {{ LocalTime::format($c->created_at, 'Y') }} · {{ $trips->count() }} {{ str('trip')->plural($trips->count()) }} · {{ $c->email }}{{ $c->phone ? ' · '.$c->phone : '' }}</p>
             </div>
         </div>
     </div>
+
+    {{-- Block / unblock (QA item 14): Owner and Manager, with a reason. --}}
+    @if ($c->isBlocked())
+        <section class="drc-card flex flex-wrap items-center justify-between gap-4 border-l-4 border-error px-5 py-4" aria-labelledby="blocked-h">
+            <div class="flex flex-col gap-1">
+                <h2 id="blocked-h" class="text-admin-body font-semibold text-error">Blocked {{ LocalTime::format($c->blocked_at, 'M j, Y') }}</h2>
+                <p class="text-admin-body text-ink">{{ $c->blocked_reason }}</p>
+                <p class="text-label-s text-ink-secondary">They cannot book online or by phone.</p>
+            </div>
+            @can('customers.block')<x-filament::button color="gray" wire:click="unblock" wire:confirm="Unblock {{ $c->name }}? They can book again.">Unblock</x-filament::button>@endcan
+        </section>
+    @else
+        @can('customers.block')
+            <details class="drc-card px-5 py-4">
+                <summary class="cursor-pointer text-admin-body font-medium text-ink">Block customer</summary>
+                <form wire:submit="block" class="mt-3 flex flex-col gap-2">
+                    <label for="block-reason" class="text-admin-body text-ink-secondary">Why? Staff see this when they try to book for them.</label>
+                    <textarea id="block-reason" wire:model="blockReason" rows="2" maxlength="500" class="rounded-lg border border-border-strong bg-surface px-3 py-2 text-admin-body text-ink" @error('blockReason') aria-invalid="true" aria-describedby="block-reason-error" @enderror></textarea>
+                    @error('blockReason')<p id="block-reason-error" class="text-admin-body text-error" role="alert">{{ $message }}</p>@enderror
+                    <div><x-filament::button type="submit" color="danger">Block customer</x-filament::button></div>
+                </form>
+            </details>
+        @endcan
+    @endif
 
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <div class="{{ $stat }} bg-brand-soft"><p class="text-h3 font-semibold text-gulf-deep">{{ $trips->count() }}</p><p class="text-label-s text-ink-secondary">Trips</p></div>

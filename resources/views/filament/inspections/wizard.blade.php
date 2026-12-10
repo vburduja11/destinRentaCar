@@ -103,7 +103,7 @@
                 <div x-show="wrong" x-cloak class="flex flex-col gap-4">
                     <p class="text-label-m text-ink-secondary">Tap only what needs fixing. Everything else stays OK.</p>
                     <div class="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                        @foreach (InspectionChecklist::CHECKS as $key => $label)
+                        @foreach (InspectionChecklist::checks() as $key => $label)
                             @php $issue = ($checks[$key] ?? 'ok') === 'issue'; @endphp
                             <button type="button" wire:click="$set('checks.{{ $key }}', '{{ $issue ? 'ok' : 'issue' }}')" aria-pressed="{{ $issue ? 'true' : 'false' }}"
                                 class="{{ $choice }} h-14 !justify-start gap-2 text-left {{ $issue ? 'border-error bg-error-bg text-ink' : $off }}">
@@ -196,7 +196,7 @@
                     <h2 id="s4" class="text-h4 font-semibold text-ink">Condition</h2>
                     <p class="text-label-s text-ink-secondary">Everything is Good unless you change it. A cost only on Fair or Poor.</p>
                 </div>
-                @foreach (array_merge(InspectionChecklist::AREAS, ['_clean' => 'Cleanliness inside']) as $key => $label)
+                @foreach (array_merge(InspectionChecklist::areas(), ['_clean' => 'Cleanliness inside']) as $key => $label)
                     @php $rating = $key === '_clean' ? $cleanliness : ($areas[$key]['rating'] ?? 'good'); $model = $key === '_clean' ? 'cleanliness' : "areas.{$key}.rating"; @endphp
                     <div wire:key="area-{{ $key }}" class="grid items-center gap-3 border-border py-2 md:grid-cols-[minmax(0,1fr)_auto_200px] [&:not(:last-child)]:border-b">
                         <span class="text-admin-body font-medium text-ink" id="area-{{ $key }}">{{ $label }}</span>

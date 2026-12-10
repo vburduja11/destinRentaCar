@@ -2,6 +2,7 @@
 
 namespace App\Domain\Settings;
 
+use App\Domain\Inspections\InspectionChecklist;
 use App\Domain\Settings\SettingGroup as G;
 use App\Domain\Settings\SettingType as T;
 use InvalidArgumentException;
@@ -67,7 +68,21 @@ final class PolicyCatalog
             array_push($fields, ...$rule->fields);
         }
 
-        return [...$fields, ...self::businessFields(), ...self::systemFields()];
+        return [...$fields, ...self::businessFields(), ...self::systemFields(), ...self::operationsFields()];
+    }
+
+    /** @return list<RuleField> Settings › Operations (QA item 14): pay link timing and the inspection checklist. */
+    public static function operationsFields(): array
+    {
+        return [
+            new RuleField('booking.pay_link_hours', 'Pay links last', T::Integer, 72,
+                'Emailed pay links and deposit-card links stop working after this. Sample: 72 hours (one Notion note says 24).',
+                unit: 'hours', min: 1, max: 168, group: G::Booking, awaitingOwner: true),
+            new RuleField('inspections.checks', 'Quick checks on the iPad', T::MultiChoice, array_keys(InspectionChecklist::CHECKS),
+                'From the paper form, page 3. Untick what staff should not be asked.', options: InspectionChecklist::CHECKS, group: G::Trip),
+            new RuleField('inspections.areas', 'Condition areas on the iPad', T::MultiChoice, array_keys(InspectionChecklist::AREAS),
+                'Each area is rated good, fair or poor at pickup and return.', options: InspectionChecklist::AREAS, group: G::Trip),
+        ];
     }
 
     public static function field(string $key): RuleField

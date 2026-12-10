@@ -150,7 +150,7 @@ final class Inspections
     public function saveQuickCheck(Inspection $inspection, array $results, ?string $note): void
     {
         $this->guardOpen($inspection);
-        $checks = collect(InspectionChecklist::CHECKS)->map(fn ($_, string $key) => ($results[$key] ?? 'ok') === 'issue' ? 'issue' : 'ok')->all();
+        $checks = collect(InspectionChecklist::checks())->map(fn ($_, string $key) => ($results[$key] ?? 'ok') === 'issue' ? 'issue' : 'ok')->all();
         $inspection->update(['checks' => $checks, 'check_note' => $note !== null && trim($note) !== '' ? trim($note) : null, 'step' => max($inspection->step, 3)]);
     }
 
@@ -207,7 +207,7 @@ final class Inspections
     public function saveCondition(Inspection $inspection, array $areas, string $cleanliness): void
     {
         $this->guardOpen($inspection);
-        $conditions = collect(InspectionChecklist::AREAS)->map(function ($_, string $key) use ($areas) {
+        $conditions = collect(InspectionChecklist::areas())->map(function ($_, string $key) use ($areas) {
             $rating = $areas[$key]['rating'] ?? 'good';
             $rating = isset(InspectionChecklist::RATINGS[$rating]) ? $rating : 'good';
             $note = trim((string) ($areas[$key]['note'] ?? ''));

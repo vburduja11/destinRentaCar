@@ -3,7 +3,6 @@
 namespace App\Domain\Emails;
 
 use App\Domain\Agreements\AgreementSigning;
-use App\Domain\Deposits\DepositCards;
 use App\Domain\Deposits\DepositStatus;
 use App\Domain\Documents\DocumentFacts;
 use App\Domain\Documents\DocumentKind;
@@ -100,7 +99,7 @@ final class EmailBuilder
                 intro: 'We made this booking for you by phone. Pay in full to confirm it.',
                 rows: [['Booking', $no], ['Car', $car], ['Trip', $trip], ['Total', (string) Money::format((int) ($ctx['amount'] ?? 0))]],
                 buttonLabel: 'Pay '.Money::format((int) ($ctx['amount'] ?? 0)).' securely', buttonUrl: (string) ($ctx['url'] ?? $manage),
-                note: 'Secure payment by Stripe; we never see your card number. Link expires in '.PayLinks::HOURS.' hours.',
+                note: 'Secure payment by Stripe; we never see your card number. Link expires in '.PayLinks::hours().' hours.',
                 pill: 'Awaiting payment', tone: 'warn',
             ),
             EmailKind::DepositCardLink => new EmailMessage(
@@ -109,7 +108,7 @@ final class EmailBuilder
                 intro: 'You can put the refundable deposit hold on a different card from the one you paid with. Nothing is charged now.',
                 rows: [['Booking', $no], ['Car', $car], ['Trip', $trip]],
                 buttonLabel: 'Add the deposit card', buttonUrl: (string) ($ctx['url'] ?? $manage),
-                note: 'Secure card entry by Stripe; we never see your card number. Link expires in '.DepositCards::LINK_HOURS.' hours.',
+                note: 'Secure card entry by Stripe; we never see your card number. Link expires in '.PayLinks::hours().' hours.',
                 pill: 'Action needed', tone: 'info',
             ),
             EmailKind::GoodToGo, EmailKind::AirportDropOff, EmailKind::StaffReadyToDeliver => app(AirportEmails::class)->build($kind, $r, $f, $ctx),

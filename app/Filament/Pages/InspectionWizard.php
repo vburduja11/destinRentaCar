@@ -105,10 +105,10 @@ class InspectionWizard extends Page
         $this->vehicleId = $model->vehicle_id ?? $model->reservation->vehicle_id;
         $this->odometer = $model->odometer !== null ? number_format($model->odometer) : '';
         $this->fuel = $model->fuel?->label() ?? '';
-        $this->checks = collect(InspectionChecklist::CHECKS)->map(fn ($_, string $k) => $model->checks[$k] ?? 'ok')->all();
+        $this->checks = collect(InspectionChecklist::checks())->map(fn ($_, string $k) => $model->checks[$k] ?? 'ok')->all();
         $this->somethingWrong = in_array('issue', $this->checks, true);
         $this->checkNote = (string) $model->check_note;
-        $this->areas = collect(InspectionChecklist::AREAS)->map(fn ($_, string $k) => [
+        $this->areas = collect(InspectionChecklist::areas())->map(fn ($_, string $k) => [
             'rating' => $model->conditions[$k]['rating'] ?? 'good',
             'cost' => isset($model->conditions[$k]['cost_cents']) ? number_format($model->conditions[$k]['cost_cents'] / 100, 2, '.', '') : '',
             'note' => (string) ($model->conditions[$k]['note'] ?? ''),
@@ -200,7 +200,7 @@ class InspectionWizard extends Page
 
     public function allGood(Inspections $inspections): void
     {
-        $this->checks = array_map(fn () => 'ok', InspectionChecklist::CHECKS);
+        $this->checks = array_map(fn () => 'ok', InspectionChecklist::checks());
         $this->somethingWrong = false;
         $this->checkNote = '';
         $this->saveQuickCheck($inspections);

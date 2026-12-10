@@ -2,6 +2,8 @@
 
 namespace App\Domain\Inspections;
 
+use App\Domain\Settings\Policy;
+
 /**
  * The paper form's page 3 (Notion "4. Inspections", paper contract coverage): 15 mechanical and safety
  * checks, 14 condition areas, the damage kinds and the four sides of the diagram.
@@ -54,6 +56,30 @@ final class InspectionChecklist
     /** Figma "Damage diagram" (412:5379) has five drawings; coupes use the sedan. */
     public const DIAGRAMS = ['sedan' => 'Sedan', 'coupe' => 'Sedan', 'suv' => 'SUV', 'minivan' => 'Minivan', 'van' => 'Passenger van', 'golf_car' => 'Golf car'];
 
+    /** @return array<string, string> the quick checks the Owner kept on (Settings › Operations); all while unset */
+    public static function checks(): array
+    {
+        return self::chosen('inspections.checks', self::CHECKS);
+    }
+
+    /** @return array<string, string> the condition areas the Owner kept on */
+    public static function areas(): array
+    {
+        return self::chosen('inspections.areas', self::AREAS);
+    }
+
+    /**
+     * @param  array<string, string>  $all
+     * @return array<string, string>
+     */
+    private static function chosen(string $key, array $all): array
+    {
+        $chosen = app(Policy::class)->get($key);
+        $kept = is_array($chosen) ? array_intersect_key($all, array_flip(array_map('strval', $chosen))) : [];
+
+        return $kept === [] ? $all : $kept;
+    }
+
     public static function diagramFor(?string $bodyType): string
     {
         return match ($bodyType) {
@@ -70,6 +96,6 @@ final class InspectionChecklist
     /** @return array<string, array{rating: string, cost_cents: int|null, note: string|null}> */
     public static function defaultConditions(): array
     {
-        return array_map(fn () => ['rating' => 'good', 'cost_cents' => null, 'note' => null], self::AREAS);
+        return array_map(fn () => ['rating' => 'good', 'cost_cents' => null, 'note' => null], self::areas());
     }
 }

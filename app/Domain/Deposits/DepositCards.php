@@ -5,6 +5,7 @@ namespace App\Domain\Deposits;
 use App\Domain\Emails\EmailKind;
 use App\Domain\Emails\Emails;
 use App\Domain\Manage\ManageAccess;
+use App\Domain\Manage\PayLinks;
 use App\Domain\Payments\Customers;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\SetupIntentResult;
@@ -20,8 +21,6 @@ use Illuminate\Validation\ValidationException;
  */
 final class DepositCards
 {
-    public const LINK_HOURS = 72;
-
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly Customers $customers,
@@ -95,7 +94,7 @@ final class DepositCards
         if ($email === '') {
             throw ValidationException::withMessages(['card' => 'This booking has no email address.']);
         }
-        $url = $this->access->link($reservation, self::LINK_HOURS * 60, 'deposit-card');
+        $url = $this->access->link($reservation, PayLinks::hours() * 60, 'deposit-card');
         $this->emails->send(EmailKind::DepositCardLink, $reservation, ['url' => $url], $by);
         activity()->performedOn($reservation)->causedBy($by)->withProperties(['email' => $email])->log('Deposit card link sent');
 
