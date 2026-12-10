@@ -74,6 +74,9 @@ async function toPayment(page, { place = 'office', zip = null, start = null, day
     if (place === 'custom') {
         await page.locator('select[wire\\:model\\.live="pickupPlace"]').first().selectOption('custom');
         await page.locator('input[wire\\:model\\.live\\.debounce\\.500ms="zip"]').first().fill(zip);
+        await page.waitForTimeout(1000);
+        // BUG-01 fix: a custom address also asks for the street address or hotel.
+        await page.locator('input[wire\\:model\\.live\\.debounce\\.500ms="spot"]').first().fill('Example Beach Resort, 100 Example Blvd');
         await page.waitForTimeout(1500);
     }
     await page.locator('button[aria-label^="Select this car: "]').first().click();
@@ -208,6 +211,9 @@ if (want('places')) {
                 await p.locator('select[wire\\:model\\.live="pickupPlace"]').first().selectOption('custom');
                 await p.waitForTimeout(800);
                 await p.locator('input[wire\\:model\\.live\\.debounce\\.500ms="zip"]').first().fill(zip);
+                await p.waitForTimeout(1000);
+                const spot = p.locator('input[wire\\:model\\.live\\.debounce\\.500ms="spot"]');
+                if (await spot.count()) await spot.first().fill('Example Beach Resort, 100 Example Blvd');
                 await p.waitForTimeout(2000);
             }
             const sel = p.locator('button[aria-label^="Select this car: "]');

@@ -38,3 +38,4 @@ Thumbs.db
 /storage/playwright-audit
 /playwright-report
 /qa-screenshots
+/coverage/
