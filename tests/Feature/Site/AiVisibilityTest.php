@@ -42,7 +42,7 @@ it('serves llms.txt: who we are, places, classes with prices, how it works, cont
 
 it('serves llms-full.txt with every FAQ answer and the car and place pages, never stale', function () {
     $txt = $this->get('/llms-full.txt')->assertOk()->getContent();
-    expect($txt)->toContain('Is there a security deposit?')->toContain('Short-term lot, row C, spots 10–14');
+    expect($txt)->toContain('Is there a security deposit?')->toContain('one of our team gives you the keys')->not->toContain('Short-term lot');
 
     VehicleClass::where('slug', 'toyota-camry')->update(['daily_rate_cents' => 8400]);
     expect($this->get('/llms.txt')->getContent())->toContain('Toyota Camry or similar: from $84 a day');

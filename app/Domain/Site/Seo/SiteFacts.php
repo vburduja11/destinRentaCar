@@ -4,6 +4,7 @@ namespace App\Domain\Site\Seo;
 
 use App\Domain\Delivery\DeliveryFeeCalculator;
 use App\Domain\Delivery\LocationType;
+use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Settings\BusinessIdentity;
 use App\Domain\Settings\Policy;
 use App\Domain\Settings\PolicyCatalog;
@@ -12,6 +13,7 @@ use App\Models\Addon;
 use App\Models\BusinessHour;
 use App\Models\DeliveryZone;
 use App\Models\Location;
+use App\Models\Vehicle;
 use App\Models\VehicleClass;
 use App\Support\Money;
 use Illuminate\Support\Collection;
@@ -55,6 +57,24 @@ final class SiteFacts
         $min = $classes->pluck('daily_rate_cents')->filter()->min();
 
         return $min ? self::dollars((int) $min) : null;
+    }
+
+    /**
+     * "From" price for the website (owner, Dec 10): the cheapest of these classes that has a car in the fleet.
+     * Cars out on a trip, being cleaned or serviced count; retired and out-of-service cars do not.
+     *
+     * @param  Collection<int, VehicleClass>  $classes
+     */
+    public function fromPriceInStock(Collection $classes): ?string
+    {
+        $inStock = Vehicle::query()
+            ->whereIn('vehicle_class_id', $classes->pluck('id'))
+            ->whereNotIn('status', [VehicleStatus::Retired, VehicleStatus::OutOfService])
+            ->distinct()
+            ->pluck('vehicle_class_id')
+            ->all();
+
+        return $this->fromPrice($classes->whereIn('id', $inStock));
     }
 
     /** "Destin Rent A Car is a car rental company at 80 Seascape Dr, Miramar Beach, FL 32550, serving Destin, Miramar Beach and 30A." */
@@ -119,24 +139,21 @@ final class SiteFacts
         return $cents === 0 ? 'free' : self::dollars($cents);
     }
 
-    /** "The car waits in Short-term lot, row C, spots 10–14, and the keys are in a lockbox on …" */
-    public function airportHandoff(Location $airport): ?string
+    /**
+     * Public wording for airport pickup (owner, Dec 10): a team member gives you the keys. The parking spot,
+     * the key place and the handoff email are never mentioned on a public page or in llms.txt.
+     */
+    public function airportHandoff(Location $airport): string
     {
-        $code = (string) $airport->code;
-        $parking = $this->text("delivery.{$code}_parking");
-        $keys = $this->text("delivery.{$code}_key_spot");
-        if (! $parking && ! $keys) {
-            return null;
-        }
-
-        return 'The car is parked in '.($parking ? 'the '.rtrim(preg_replace('/^(a|the)\s+/i', '', $parking), '.') : 'airport parking').($keys ? ' and the keys are in the '.self::lower(preg_replace('/^(a|the)\s+/i', '', $keys)) : '').'. We email the exact spot, the car and its plate before you land.';
+        return 'When you land, one of our team gives you the keys.';
     }
 
     public function airportDropoff(Location $airport): ?string
     {
-        $text = $this->text("delivery.{$airport->code}_dropoff");
-
-        return $text ? 'Drop-off: '.rtrim($text, '.').'. Then tap "Car dropped off" in Manage My Booking.' : null;
+        // The drop-off place itself is private (it is in the renter's email), so only say how it works.
+        return $this->text("delivery.{$airport->code}_dropoff")
+            ? 'Drop-off: bring the car back to the airport spot from your email, then tap "Car dropped off" in Manage My Booking.'
+            : null;
     }
 
     public function airportAfterHours(): ?string
@@ -202,7 +219,7 @@ final class SiteFacts
         }
 
         return match ($this->policy->get('delivery.custom_self_service')) {
-            'self_service' => 'Address delivery is self-service, like the airports: the car is parked at your address'.(($k = $this->text('delivery.custom_key_spot')) ? ' and the keys are in a '.self::lower(preg_replace('/^(a|the)\s+/i', '', $k)) : '').'.',
+            'self_service' => 'Address delivery is self-service, like the airports: the car is parked at your address and we email you how to get the keys.',
             'meet' => 'Someone from our team meets you at your address with the car.',
             default => null,
         };
@@ -398,11 +415,6 @@ final class SiteFacts
         $v = $this->policy->get($key);
 
         return is_int($v) ? $v : null;
-    }
-
-    private static function lower(string $text): string
-    {
-        return lcfirst(rtrim(trim($text), '.'));
     }
 
     /**

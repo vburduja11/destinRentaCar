@@ -149,7 +149,7 @@ final class PublicPages
             $short = trim(preg_replace('/\s*\(.*\)$/', '', $place['name']));
 
             return $this->make("place-{$slug}", "{$code} Airport Car Rental · {$short}", $url, $crumbs,
-                "Rental car waiting at {$place['name']}: self-service pickup, keys in a lockbox".($fee ? ", {$fee} each way" : '').'. Paperwork done online before you land.');
+                "Rental car waiting at {$place['name']}: self-service pickup".($fee ? ", {$fee} each way" : '').'. Paperwork done online before you land.');
         }
 
         return $this->make("place-{$slug}", "Car Rental in {$place['name']}, FL", $url, $crumbs, $slug === 'miramar-beach'

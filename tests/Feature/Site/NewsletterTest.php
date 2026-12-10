@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 
-/* Footer newsletter signup (Figma "Newsletter signup", page 3:2): double opt-in by email, one-click unsubscribe. */
+/* Footer newsletter signup (Figma "Site footer · Compact" 561:1486, page 3:2): double opt-in by email, one-click unsubscribe. */
 
 beforeEach(function () {
     Mail::fake();
@@ -19,9 +19,11 @@ beforeEach(function () {
 it('shows the signup in the footer on every page size, with a labelled email field', function (string $path) {
     $html = $this->get($path)->assertOk()->getContent();
 
-    expect(substr_count($html, 'data-newsletter'))->toBe(1) // one form: in the footer on desktop, its own band on phones
-        ->and($html)->toContain('News from the Emerald Coast')
+    expect(substr_count($html, 'data-newsletter'))->toBe(1) // one compact form in the footer, on every screen size
+        ->and($html)->toContain('Subscribe for our latest updates and news.')
         ->toContain('<label for="newsletter-email"')
+        ->toContain('placeholder="Type your email"')
+        ->toContain('aria-label="Subscribe"')
         ->toContain('autocomplete="email"')
         ->toContain('action="'.route('newsletter.subscribe').'"');
 })->with(['/', '/cars/suv-rental', '/faq']);

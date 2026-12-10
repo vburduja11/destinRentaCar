@@ -29,7 +29,7 @@ class LandingPagesController extends Controller
                 'slug' => $slug,
                 'label' => LandingPages::CARS[$slug]['label'],
                 'classes' => $this->pages->classesFor($slug),
-                'from' => $this->facts->fromPrice($this->pages->classesFor($slug)),
+                'from' => $this->facts->fromPriceInStock($this->pages->classesFor($slug)),
             ]),
         ]);
     }
@@ -43,7 +43,7 @@ class LandingPagesController extends Controller
             'slug' => $slug,
             'page' => LandingPages::CARS[$slug],
             'classes' => $classes,
-            'from' => $this->facts->fromPrice($classes),
+            'from' => $this->facts->fromPriceInStock($classes),
             'kinds' => $classes->map(fn (VehicleClass $c) => $c->category->value)->unique()->values()->all(),
             'steps' => $how->steps(),
             'others' => collect($this->pages->carSlugs())->reject(fn ($s) => $s === $slug)->values(),

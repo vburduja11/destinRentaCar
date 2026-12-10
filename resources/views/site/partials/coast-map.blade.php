@@ -4,8 +4,8 @@
   Every town, airport, water label and US 98 is a button: the car drives there from our Miramar Beach office (Alpine `coastDrive`).
   Motion: pins drop, routes draw from the office, the car drives on click, the Gulf swells. Reduced motion: the car jumps there.
 --}}
-@props(['codes' => []])
-<svg viewBox="0 0 1200 640" fill="none" {{ $attributes->merge(['role' => 'group', 'aria-labelledby' => 'drc-map-title']) }}>
+@props(['codes' => [], 'view' => null]) {{-- view: an optional viewBox that zooms in on part of the coast --}}
+<svg viewBox="{{ $view ?? '0 0 1200 640' }}" fill="none" {{ $attributes->merge(['role' => 'group', 'aria-labelledby' => 'drc-map-title']) }}>
 <title id="drc-map-title">Map of the Emerald Coast from Fort Walton Beach to Panama City, with our Miramar Beach office and the places we meet you</title>
 <defs><linearGradient id="drc-gulf-g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2a2c"/><stop offset="1" stop-color="#081c1e"/></linearGradient><pattern id="drc-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#ffffff" fill-opacity=".05"/></pattern></defs>
 <rect width="1200" height="640" fill="url(#drc-gulf-g)"/>
