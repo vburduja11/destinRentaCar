@@ -35,7 +35,11 @@ final class DocumentFacts
 
     public function car(): string
     {
-        return $this->r->vehicleClass->displayName().($this->r->vehicle ? ' · '.$this->r->vehicle->unit_number : '');
+        $v = $this->r->vehicle;
+        // A similar car given from another class: name the car the renter actually drives.
+        $class = $v !== null && $v->vehicle_class_id !== $this->r->vehicle_class_id ? $v->vehicleClass : $this->r->vehicleClass;
+
+        return $class->displayName().($v ? ' · '.$v->unit_number : '');
     }
 
     public function dates(): string

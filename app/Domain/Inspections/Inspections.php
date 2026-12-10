@@ -3,6 +3,7 @@
 namespace App\Domain\Inspections;
 
 use App\Domain\Deposits\Deposits;
+use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Fleet\WebpImageStore;
 use App\Domain\Reservations\ReservationStatus;
@@ -82,8 +83,14 @@ final class Inspections
     {
         $this->guardOpen($inspection);
         $vehicle = Vehicle::query()->findOrFail($vehicleId);
-        if ($vehicle->vehicle_class_id !== $inspection->reservation->vehicle_class_id) {
-            throw ValidationException::withMessages(['vehicleId' => 'Pick a '.$inspection->reservation->vehicleClass->displayName().'.']);
+        $r = $inspection->reservation;
+        if ($inspection->kind === InspectionKind::Pickup && $vehicle->vehicle_class_id !== $r->vehicle_class_id && $vehicle->id !== $r->vehicle_id) {
+            // A similar car of another class: only when none of the booked class is free (UnitAssignment checks and logs it).
+            try {
+                app(UnitAssignment::class)->assign($r, $vehicle, $inspection->creator ?? User::query()->firstOrFail());
+            } catch (ValidationException $e) {
+                throw ValidationException::withMessages(['vehicleId' => (string) collect($e->errors())->flatten()->first()]);
+            }
         }
         if ($inspection->kind === InspectionKind::Return) {
             $pickup = $this->completed($inspection->reservation, InspectionKind::Pickup);

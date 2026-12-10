@@ -2,6 +2,7 @@
 
 namespace App\Domain\Fleet;
 
+use App\Domain\Reservations\AvailabilityService;
 use App\Domain\Reservations\ReservationStatus;
 use App\Models\Reservation;
 use App\Models\User;
@@ -10,8 +11,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Figma A06 Calendar: "Drag a booking to another car: we re-check it is free first." Only a car of the
- * booked class (the price is per class), only one in service, and only if no other booking has it then.
+ * Figma A06 Calendar: "Drag a booking to another car: we re-check it is free first." A car of the booked
+ * class, or (owner, Dec 10) a similar car of another class when none of the booked class is free; the price
+ * stays as booked. Only a car in service, only if no other booking has it then, and never one its own
+ * class still needs.
  */
 final class UnitAssignment
 {
@@ -23,8 +26,9 @@ final class UnitAssignment
             if (! in_array($reservation->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true)) {
                 throw ValidationException::withMessages(['move' => 'Only a booking that has not started can move to another car.']);
             }
-            if ($vehicle->vehicle_class_id !== $reservation->vehicle_class_id) {
-                throw ValidationException::withMessages(['move' => 'Pick a '.$reservation->vehicleClass->displayName().': the booking is priced for that class.']);
+            $similar = $vehicle->vehicle_class_id !== $reservation->vehicle_class_id;
+            if ($similar) {
+                $this->guardSimilar($reservation, $vehicle);
             }
             if (in_array($vehicle->status, [VehicleStatus::Maintenance, VehicleStatus::OutOfService, VehicleStatus::Retired], true)) {
                 throw ValidationException::withMessages(['move' => $vehicle->unit_number.' is '.strtolower($vehicle->status->label()).'.']);
@@ -37,7 +41,29 @@ final class UnitAssignment
 
             $from = $reservation->vehicle_id;
             $reservation->update(['vehicle_id' => $vehicle->id]);
-            activity()->performedOn($reservation)->causedBy($by)->withProperties(['from' => $from, 'to' => $vehicle->id])->log('Car assigned: '.$vehicle->unit_number);
+            activity()->performedOn($reservation)->causedBy($by)->withProperties(['from' => $from, 'to' => $vehicle->id])->log($similar
+                ? 'Similar car given: '.$vehicle->vehicleClass->displayName().' ('.$vehicle->unit_number.') for a '.$reservation->vehicleClass->displayName().' booking · price unchanged'
+                : 'Car assigned: '.$vehicle->unit_number);
         });
+    }
+
+    /** True when no car of the booking's own class is in service and free for its dates (so a similar car may be given). */
+    public function bookedClassFull(Reservation $reservation): bool
+    {
+        return ! Vehicle::query()->where('vehicle_class_id', $reservation->vehicle_class_id)
+            ->whereNotIn('status', [VehicleStatus::Maintenance, VehicleStatus::OutOfService, VehicleStatus::Retired])
+            ->whereDoesntHave('reservations', fn ($q) => $q->holdingInventory()->whereKeyNot($reservation->id)
+                ->where('pickup_at', '<', $reservation->return_at)->where('return_at', '>', $reservation->pickup_at))
+            ->exists();
+    }
+
+    private function guardSimilar(Reservation $reservation, Vehicle $vehicle): void
+    {
+        if (! $this->bookedClassFull($reservation)) {
+            throw ValidationException::withMessages(['move' => 'A '.$reservation->vehicleClass->displayName().' is free then: give that one.']);
+        }
+        if (app(AvailabilityService::class)->availableUnits($vehicle->vehicleClass, $reservation->pickup_at, $reservation->return_at, ignoreReservationId: $reservation->id) === 0) {
+            throw ValidationException::withMessages(['move' => $vehicle->unit_number.' is needed for '.$vehicle->vehicleClass->displayName().' bookings then.']);
+        }
     }
 }

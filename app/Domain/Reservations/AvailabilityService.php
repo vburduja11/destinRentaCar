@@ -35,8 +35,13 @@ class AvailabilityService
             ->whereNotIn('status', [VehicleStatus::Retired->value, VehicleStatus::OutOfService->value])
             ->pluck('id');
 
+        // A booking takes a car of the class of the car it has (a similar car given from another class counts
+        // there), or of its booked class while no car is assigned yet.
+        $classCars = Vehicle::query()->where('vehicle_class_id', $class->id)->pluck('id');
         $intervals = [];
-        $reservations = Reservation::query()->holdingInventory()->where('vehicle_class_id', $class->id)
+        $reservations = Reservation::query()->holdingInventory()
+            ->where(fn ($q) => $q->whereIn('vehicle_id', $classCars)->orWhere(fn ($q) => $q->where('vehicle_class_id', $class->id)
+                ->where(fn ($q) => $q->whereNull('vehicle_id')->orWhereNotIn('vehicle_id', Vehicle::query()->select('id')))))
             ->when($ignoreReservationId, fn ($q) => $q->whereKeyNot($ignoreReservationId))
             ->where('pickup_at', '<', $winEnd)->where('return_at', '>', $winStart->subMinutes($buffer))
             ->get(['pickup_at', 'return_at']);

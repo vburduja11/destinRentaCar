@@ -26,7 +26,7 @@ it('refuses a car that is taken then, another class, or one in the shop', functi
     expect(fn () => $assign->assign($this->b, $this->units[0], manager()))->toThrow(ValidationException::class, 'is booked then (#'.$this->a->number.')');
 
     $camry = Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'toyota-camry'), 'vehicleClass')->create();
-    expect(fn () => $assign->assign($this->b, $camry, manager()))->toThrow(ValidationException::class, 'priced for that class');
+    expect(fn () => $assign->assign($this->b, $camry, manager()))->toThrow(ValidationException::class, 'is free then');
 
     $this->units[1]->update(['status' => VehicleStatus::Maintenance]);
     expect(fn () => $assign->assign($this->b, $this->units[1], manager()))->toThrow(ValidationException::class, 'maintenance');
