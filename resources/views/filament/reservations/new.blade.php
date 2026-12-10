@@ -90,16 +90,18 @@
                     <section class="{{ $card }}" aria-labelledby="s3">
                         <h2 id="s3" class="text-h4 font-semibold text-ink">Extras</h2>
                         <ul class="mt-2">
-                            @foreach ($this->extras() as $a)
+                            @forelse ($this->extras() as $a)
                                 @php($q = $addons[$a->id] ?? 0)
                                 <li class="flex items-center gap-3 border-b border-border py-3 last:border-0">
                                     <span class="flex-1 text-admin-body text-ink">{{ $a->name }}</span>
-                                    <span class="text-label-s tabular-nums text-ink-secondary">{{ Money::format((int) $a->price_cents) }}</span>
+                                    <span class="text-label-s tabular-nums text-ink-secondary">{{ $a->priceLine() ?? 'Price to be confirmed' }}</span>
                                     <button type="button" class="drc-icon-btn" wire:click="setQty({{ $a->id }}, {{ $q - 1 }})" @disabled($q === 0) aria-label="One less {{ $a->name }}">−</button>
                                     <span class="w-6 text-center tabular-nums" aria-live="polite">{{ $q }}</span>
                                     <button type="button" class="drc-icon-btn" wire:click="setQty({{ $a->id }}, {{ $q + 1 }})" aria-label="One more {{ $a->name }}">+</button>
                                 </li>
-                            @endforeach
+                            @empty
+                                <li class="py-3 text-admin-body text-ink-secondary">No extras are offered. Add them on the Extras page.</li>
+                            @endforelse
                         </ul>
                     </section>
                     @break

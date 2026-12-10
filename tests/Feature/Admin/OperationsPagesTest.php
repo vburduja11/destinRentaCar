@@ -12,6 +12,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\NewBooking;
 use App\Filament\Pages\ReservationWorkspace;
 use App\Mail\BookingEmail;
+use App\Models\Addon;
 use App\Models\Location;
 use App\Models\Reservation;
 use App\Models\Vehicle;
@@ -109,4 +110,13 @@ it('refuses dates in the past', function () {
 
     Livewire::test(NewBooking::class)->set('pickupAt', '2027-06-01T10:00')->set('returnAt', '2027-06-03T10:00')
         ->call('next')->assertHasErrors('pickupAt')->assertSet('step', 1);
+});
+
+it('offers every active extra on a staff booking, showing "Price to be confirmed" when it has no price yet', function () {
+    $this->actingAs(manager());
+    Addon::factory()->create(['name' => 'Cooler', 'price_cents' => null, 'is_active' => true]);
+    Addon::factory()->create(['name' => 'Child seat', 'price_cents' => 1200, 'is_active' => true]);
+
+    Livewire::test(NewBooking::class)->set('step', 3)
+        ->assertSee('Cooler')->assertSee('Price to be confirmed')->assertSee('Child seat')->assertSee('$12.00');
 });
