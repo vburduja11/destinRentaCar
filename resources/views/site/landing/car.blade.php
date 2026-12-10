@@ -31,8 +31,8 @@
         <ul class="mt-2 grid gap-4 sm:grid-cols-2">
             @foreach ($classes as $car)
                 <li class="flex flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-sm">
-                    @if ($car->imageUrl())
-                        <img src="{{ $car->imageUrl() }}" alt="{{ $car->name }} {{ $noun }} rental in Destin, FL" loading="lazy" decoding="async" width="695" height="443" class="aspect-[695/443] w-full bg-[#eff8f6] object-cover">
+                    @if ($car->photoPath())
+                        <x-site::photo :path="$car->photoPath()" :alt="$car->name.' '.$noun.' rental in Destin, FL'" width="695" height="443" loading="lazy" class="aspect-[695/443] w-full bg-[#eff8f6] object-cover" />
                     @endif
                     <div class="flex flex-1 flex-col gap-2 p-5">
                         <h3 class="text-h4 font-semibold text-ink">{{ $car->displayName() }}</h3>

@@ -62,6 +62,22 @@ class VehicleClass extends Model
     }
 
     /** Bundled photos live under public/images, uploads on the public disk. */
+    /** The photo's path under public/ when it ships with the site (so an AVIF copy can sit beside it). */
+    public function photoPath(): ?string
+    {
+        $path = (string) $this->image_path;
+
+        return str_starts_with($path, 'images/') && is_file(public_path($path)) ? $path : null;
+    }
+
+    /** Alt text for the car photo: "Ford Mustang sport car rental in Destin, FL". */
+    public function photoAlt(): string
+    {
+        $type = $this->category->singular();
+
+        return $this->name.' '.($type === 'SUV' ? $type : strtolower($type)).' rental in Destin, FL';
+    }
+
     public function imageUrl(): ?string
     {
         return self::urlFor($this->image_path);

@@ -41,7 +41,7 @@
             @foreach ($categories as $category)
                 @php $sample = $results->first(fn ($r) => $r['class']->category === $category && $r['class']->imageUrl()); @endphp
                 <button type="button" wire:click="$set('type', '{{ $category->value }}')" aria-pressed="{{ $type === $category->value ? 'true' : 'false' }}" class="drc-press flex h-10 shrink-0 items-center gap-2 rounded-full pl-1 pr-4 text-label-s font-medium transition-colors duration-quick {{ $type === $category->value ? 'bg-ink text-white' : 'border border-border bg-surface text-ink hover:bg-subtle' }}">
-                    @if ($sample)<img src="{{ $sample['class']->imageUrl() }}" alt="" class="size-8 rounded-full object-cover">@else<span class="w-2"></span>@endif
+                    @if ($sample)<img src="{{ $sample['class']->imageUrl() }}" alt="" width="32" height="32" class="size-8 rounded-full object-cover">@else<span class="w-2"></span>@endif
                     {{ $category->label() }}
                 </button>
             @endforeach
@@ -92,14 +92,14 @@
             <li wire:key="class-{{ $c->id }}" class="drc-step-in" style="animation-delay: {{ min($i, 5) * 60 }}ms">
                 <article class="drc-car-card drc-selectable group/card relative flex h-full flex-col overflow-hidden rounded-[24px] border-[1.5px] bg-surface shadow-sm {{ $isChosen ? 'border-gulf shadow-[0_0_0_4px_rgb(0_209_168/0.15)]' : 'border-transparent' }} {{ $isFree ? '' : 'opacity-70' }}">
                     <div class="relative h-[172px] bg-gradient-to-b from-subtle to-brand-soft/40 lg:h-[180px]">
-                        @if ($c->imageUrl())<img src="{{ $c->imageUrl() }}" alt="" loading="lazy" class="drc-car-photo absolute inset-x-6 top-4 h-[calc(100%-16px)] w-[calc(100%-48px)] rounded-t-xl object-cover">@endif
+                        @if ($c->photoPath())<x-site::photo :path="$c->photoPath()" :alt="$c->photoAlt()" width="695" height="443" loading="lazy" class="drc-car-photo absolute inset-x-6 top-4 h-[calc(100%-16px)] w-[calc(100%-48px)] rounded-t-xl object-cover" />@elseif ($c->imageUrl())<img src="{{ $c->imageUrl() }}" alt="{{ $c->photoAlt() }}" width="695" height="443" loading="lazy" class="drc-car-photo absolute inset-x-6 top-4 h-[calc(100%-16px)] w-[calc(100%-48px)] rounded-t-xl object-cover">@endif
                         <p class="absolute left-4 top-3.5 rounded-full bg-surface/90 px-2.5 py-1 text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">{{ $c->category->singular() }}</p>
                         @unless ($isFree)<p class="absolute right-3.5 top-3.5 rounded-full bg-ink px-2.5 py-1 text-caption font-medium text-white">Booked</p>@endunless
                     </div>
                     <div class="flex flex-1 flex-col gap-3 p-4 lg:p-5">
                         <div class="flex items-start gap-3">
                             <div class="min-w-0 flex-1">
-                                <h2 class="flex items-center gap-2 text-[20px] font-semibold leading-7 text-ink">@if ($c->makeLogoUrl())<img src="{{ $c->makeLogoUrl() }}" alt="" class="h-4 w-auto shrink-0">@endif{{ $c->name }}</h2>
+                                <h2 class="flex items-center gap-2 text-[20px] font-semibold leading-7 text-ink">@if ($c->makeLogoUrl())<img src="{{ $c->makeLogoUrl() }}" alt="" width="30" height="14" class="h-4 w-auto shrink-0">@endif{{ $c->name }}</h2>
                                 @if ($c->or_similar)<p class="text-caption font-medium text-ink-secondary">or similar</p>@endif
                             </div>
                             <div class="text-right">

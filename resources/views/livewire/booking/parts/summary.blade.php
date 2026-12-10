@@ -16,10 +16,10 @@
     @endunless
     @if ($class)
         <div class="flex items-center gap-3">
-            <span class="h-[60px] w-[84px] shrink-0 overflow-hidden rounded-xl bg-subtle">@if ($class->imageUrl())<img src="{{ $class->imageUrl() }}" alt="" class="size-full object-cover">@endif</span>
+            <span class="h-[60px] w-[84px] shrink-0 overflow-hidden rounded-xl bg-subtle">@if ($class->imageUrl())<img src="{{ $class->imageUrl() }}" alt="" width="84" height="60" class="size-full object-cover">@endif</span>
             <div class="min-w-0">
                 <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">{{ $class->category->singular() }}</p>
-                <p class="flex items-center gap-2 text-label-m font-medium text-ink">@if ($class->makeLogoUrl())<img src="{{ $class->makeLogoUrl() }}" alt="" class="h-3 w-auto">@endif{{ $class->displayName() }}</p>
+                <p class="flex items-center gap-2 text-label-m font-medium text-ink">@if ($class->makeLogoUrl())<img src="{{ $class->makeLogoUrl() }}" alt="" width="30" height="14" class="h-3 w-auto">@endif{{ $class->displayName() }}</p>
             </div>
         </div>
     @else

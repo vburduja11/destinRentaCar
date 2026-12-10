@@ -20,3 +20,4 @@ Schedule::command('backup:clean')->dailyAt('02:45')->withoutOverlapping()->when(
 Schedule::command('stripe:reconcile')->dailyAt('04:00')->timezone('America/Chicago')->withoutOverlapping();
 // Rule 23 (QA BUG-07): a license waiting past the approval target reminds staff once.
 Schedule::command('licenses:remind')->hourly()->withoutOverlapping();
+Schedule::command('seo:health')->dailyAt('05:00')->timezone('America/Chicago')->withoutOverlapping();

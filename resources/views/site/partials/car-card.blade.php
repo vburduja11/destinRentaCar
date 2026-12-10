@@ -6,8 +6,10 @@
 @php /** @var \App\Models\VehicleClass $car */ @endphp
 <article {{ $attributes->class('drc-car-card group/card relative flex flex-col overflow-hidden rounded-3xl border border-border bg-surface shadow-sm') }}>
     <div class="relative h-[196px] w-full overflow-hidden bg-[#eff8f6]">
-        @if ($car->imageUrl())
-            <img src="{{ $car->imageUrl() }}" alt="" loading="lazy" decoding="async" width="695" height="443" class="drc-car-photo absolute inset-0 size-full object-cover">
+        @if ($car->photoPath())
+            <x-site::photo :path="$car->photoPath()" :alt="$car->photoAlt()" width="695" height="443" loading="lazy" class="drc-car-photo absolute inset-0 size-full object-cover" />
+        @elseif ($car->imageUrl())
+            <img src="{{ $car->imageUrl() }}" alt="{{ $car->photoAlt() }}" loading="lazy" decoding="async" width="695" height="443" class="drc-car-photo absolute inset-0 size-full object-cover">
         @endif
         @if (config('drc.approval_labels'))
             <span class="absolute left-3 top-3 rounded-full bg-surface/90 px-2.5 py-1 text-caption font-medium text-ink-secondary">Photo rights to confirm</span>

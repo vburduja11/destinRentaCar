@@ -2,7 +2,7 @@
 <section class="relative" aria-labelledby="m-hero-title">
     <div class="relative -mb-14 h-[330px] overflow-hidden">
         <div class="drc-hero-car absolute inset-0" aria-hidden="true">
-            <img src="{{ asset('images/site/hero-mustang.webp') }}" alt="" fetchpriority="high" class="drc-hero-photo absolute inset-0 size-full object-cover">
+            <x-site::photo path="images/site/hero-mustang.webp" small="images/site/hero-mustang-768.webp" small-width="768" sizes="100vw" width="1536" height="864" alt="" fetchpriority="high" class="drc-hero-photo absolute inset-0 size-full object-cover" />
         </div>
         <div class="absolute inset-0 bg-gradient-to-b from-bg/0 via-bg/0 via-60% to-bg" aria-hidden="true"></div>
         <div class="absolute inset-x-0 top-0 h-[130px] bg-gradient-to-b from-bg/95 to-bg/0" aria-hidden="true"></div>
