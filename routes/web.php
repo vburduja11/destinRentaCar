@@ -20,6 +20,7 @@ use App\Livewire\Manage\AddLicense;
 use App\Livewire\Manage\CancelBooking;
 use App\Livewire\Manage\ChangeDates;
 use App\Livewire\Manage\Dashboard;
+use App\Livewire\Manage\DepositCard;
 use App\Livewire\Manage\FindBooking;
 use App\Livewire\Manage\PayBalance;
 use App\Livewire\Manage\ReplacePhoto;
@@ -63,6 +64,7 @@ Route::middleware(EnsureManageAccess::class)->prefix('/my-booking/{number}')->gr
     Route::get('/license', AddLicense::class)->name('manage.license');
     Route::get('/cancel', CancelBooking::class)->name('manage.cancel');
     Route::get('/pay', PayBalance::class)->name('manage.pay');
+    Route::get('/deposit-card', DepositCard::class)->name('manage.deposit-card');
     Route::get('/documents/{kind}', RenterDocumentController::class)->name('manage.document');
 });
 Route::get('/legal/{page}', fn (string $page) => view('site.legal', ['page' => $page]))

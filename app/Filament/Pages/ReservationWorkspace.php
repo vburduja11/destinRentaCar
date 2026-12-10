@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Domain\Agreements\AgreementStatus;
 use App\Domain\Delivery\AirportHandoffs;
+use App\Domain\Deposits\DepositCards;
 use App\Domain\Deposits\DepositStatus;
 use App\Domain\Documents\DocumentKind;
 use App\Domain\Documents\Documents;
@@ -215,6 +216,20 @@ class ReservationWorkspace extends Page
             return;
         }
         Notification::make()->success()->title('Pay link sent to '.$this->booking()->customer?->email)->send();
+    }
+
+    /** QA BUG-06: email the renter a link to put the deposit hold on another card. */
+    public function sendDepositCardLink(DepositCards $cards): void
+    {
+        $this->authorizeEdit();
+        try {
+            $cards->sendLink($this->booking(), $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title('Deposit card link sent to '.$this->booking()->customer?->email)->send();
     }
 
     /** Documents tab: issue a PDF (first copy, or a new version; earlier versions are kept). */

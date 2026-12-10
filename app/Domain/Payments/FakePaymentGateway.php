@@ -49,6 +49,15 @@ final class FakePaymentGateway implements PaymentGateway
     /** @var array<string, RefundResult> keyed by idempotency key */
     private array $refundKeys = [];
 
+    /** @var array<string, array{customer: string, metadata: array<string, string>}> SetupIntent requests by idempotency key */
+    public array $setupRequests = [];
+
+    /** @var array<string, SetupIntentResult> */
+    public array $setupIntents = [];
+
+    /** @var array<string, string> setup intent id => idempotency key */
+    private array $setupKeys = [];
+
     /** @var array<string, int> intent or refund id => when this fake created it (unix time), for the list calls */
     private array $createdAt = [];
 
@@ -180,6 +189,33 @@ final class FakePaymentGateway implements PaymentGateway
     public function retrieveRefund(string $id): RefundResult
     {
         return $this->refunds[$id] ?? throw new InvalidArgumentException("No such refund: {$id}");
+    }
+
+    public function createSetupIntent(string $customerId, string $idempotencyKey, array $metadata = []): SetupIntentResult
+    {
+        foreach ($this->setupIntents as $intent) {
+            if (($this->setupKeys[$intent->id] ?? null) === $idempotencyKey) {
+                return $intent;
+            }
+        }
+        $this->setupRequests[$idempotencyKey] = ['customer' => $customerId, 'metadata' => $metadata];
+        $id = 'seti_fake_'.Str::lower(Str::random(16));
+        $this->setupKeys[$id] = $idempotencyKey;
+
+        return $this->setupIntents[$id] = new SetupIntentResult($id, 'requires_payment_method', $id.'_secret_fake', customerId: $customerId);
+    }
+
+    public function retrieveSetupIntent(string $id): SetupIntentResult
+    {
+        return $this->setupIntents[$id] ?? throw new InvalidArgumentException("No such setup intent: {$id}");
+    }
+
+    /** Test helper: the renter enters a card in the Payment Element and Stripe saves it. */
+    public function completeSetup(string $id, string $brand = 'visa', string $last4 = '4242', string $funding = 'credit'): void
+    {
+        $intent = $this->retrieveSetupIntent($id);
+        $this->setupIntents[$id] = new SetupIntentResult($id, 'succeeded', $intent->clientSecret,
+            'pm_fake_'.Str::lower(Str::random(14)), new CardDetails($brand, $last4, 12, 2030, $funding), $intent->customerId);
     }
 
     /** Only what this fake created (Stripe lists one account; the static intents are shared by every fake). */

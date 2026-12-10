@@ -61,6 +61,15 @@ interface PaymentGateway
 
     public function retrieveRefund(string $id): RefundResult;
 
+    /**
+     * Saves a card for later without charging it (card only), e.g. a different card for the deposit hold.
+     *
+     * @param  array<string, string>  $metadata
+     */
+    public function createSetupIntent(string $customerId, string $idempotencyKey, array $metadata = []): SetupIntentResult;
+
+    public function retrieveSetupIntent(string $id): SetupIntentResult;
+
     /** @return list<PaymentIntentResult> PaymentIntents created from $from to $to, both included (nightly reconcile). */
     public function listPaymentIntents(\DateTimeInterface $from, \DateTimeInterface $to): array;
 

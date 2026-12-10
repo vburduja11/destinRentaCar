@@ -63,6 +63,7 @@
         <p class="me-1 text-eyebrow font-semibold uppercase tracking-[0.12em] text-ink-secondary">Take action</p>
         <button type="button" class="{{ $act }}" wire:click="payHere" @disabled(! $canEdit || $owed === 0)><x-filament::icon icon="drc-payments" class="size-5" />Pay on this iPad</button>
         <button type="button" class="{{ $act }}" wire:click="sendPayLink" @disabled(! $canEdit || $owed === 0)><x-filament::icon icon="drc-agreements" class="size-5" />Send pay link</button>
+        <button type="button" class="{{ $act }}" wire:click="sendDepositCardLink" @disabled(! $canEdit)><x-filament::icon icon="drc-payments" class="size-5" />Send deposit card link</button>
         <button type="button" class="{{ $act }}" disabled title="Card only: no cash and no pay at the counter"><x-filament::icon icon="drc-reports" class="size-5" />Record cash</button>
         <button type="button" class="{{ $act }}" wire:click="startPickup" @disabled(! $this->canStartPickup())><x-filament::icon icon="drc-car" class="size-5" />Start pickup</button>
         @can('refunds.create')

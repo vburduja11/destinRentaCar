@@ -57,6 +57,8 @@ class Reservation extends Model
             'tax_cents' => 'integer',
             'total_cents' => 'integer',
             'quote' => 'array',
+            'deposit_card_exp_month' => 'integer',
+            'deposit_card_exp_year' => 'integer',
         ];
     }
 

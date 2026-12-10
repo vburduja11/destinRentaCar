@@ -66,7 +66,10 @@ export default function registerPayment(Alpine) {
                 this.busy = false;
                 return;
             }
-            const { error } = await this.stripe.confirmPayment({
+            // data-mode="setup": save a card without charging it (the deposit card, QA BUG-06).
+            const setup = this.$el.dataset.mode === 'setup';
+            const confirm = setup ? this.stripe.confirmSetup : this.stripe.confirmPayment;
+            const { error } = await confirm.call(this.stripe, {
                 elements: this.elements,
                 confirmParams: { return_url: this.$el.dataset.returnUrl },
                 redirect: 'if_required',
@@ -75,12 +78,12 @@ export default function registerPayment(Alpine) {
                 // Card errors (declined, wrong code) come back here; the hold is still on.
                 this.error = error.type === 'card_error' || error.type === 'validation_error'
                     ? error.message
-                    : 'Something went wrong with the payment. Please try again.';
+                    : (setup ? 'Something went wrong saving the card. Please try again.' : 'Something went wrong with the payment. Please try again.');
                 this.busy = false;
                 return;
             }
-            // Paid without a redirect: the server checks with Stripe and books.
-            await this.$wire.paid();
+            // Done without a redirect: the server checks with Stripe.
+            await (setup ? this.$wire.saved() : this.$wire.paid());
             this.busy = false;
         },
     }));

@@ -24,6 +24,7 @@ enum EmailKind: string
     case PayLink = 'c12';
     case GoodToGo = 'c13';
     case AirportDropOff = 'c14';
+    case DepositCardLink = 'c15';
     case StaffNewBooking = 's01';
     case StaffLicenseToReview = 's02';
     case StaffPaymentFailed = 's03';
@@ -74,6 +75,7 @@ enum EmailKind: string
             self::PayLink => 'Pay link',
             self::GoodToGo => 'Welcome · car at the airport',
             self::AirportDropOff => 'Drop-off instructions',
+            self::DepositCardLink => 'Deposit card link',
             self::StaffNewBooking => 'Staff · new booking',
             self::StaffLicenseToReview => 'Staff · license to review',
             self::StaffPaymentFailed => 'Staff · payment failed',
