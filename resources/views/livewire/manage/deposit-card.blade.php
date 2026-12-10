@@ -49,7 +49,7 @@
                 @enderror
                 <x-site::button type="button" size="lg" class="w-full" @click="submit()" ::disabled="busy" ::aria-busy="busy" icon="">
                     <span x-show="!busy" class="flex items-center gap-2.5">Save card for the deposit<x-site-arrow-right class="size-5" aria-hidden="true" /></span>
-                    <span x-show="busy" x-cloak class="flex items-center gap-2.5"><span class="size-5 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none" aria-hidden="true"></span>Working…</span>
+                    <x-site::wave-loader x-show="busy" x-cloak :status="false" label="Saving…" />
                 </x-site::button>
             </div>
         @endif

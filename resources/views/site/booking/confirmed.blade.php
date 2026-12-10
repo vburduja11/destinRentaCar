@@ -17,8 +17,17 @@
     @include('site.booking.parts.stepper', ['current' => 8, 'signed' => $agreement?->isSigned() ?? false])
 
     <main id="main" class="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 pb-20 pt-6 lg:pt-10">
-        <section class="drc-step-in flex flex-col items-center gap-4 rounded-[28px] bg-surface px-6 py-10 text-center shadow-md" aria-labelledby="done-title">
-            <span class="drc-check-pop flex size-[72px] items-center justify-center rounded-full bg-gulf text-ink"><x-site-check class="size-9" aria-hidden="true" /></span>
+        <section class="drc-step-in relative isolate flex flex-col items-center gap-4 overflow-hidden rounded-[28px] bg-surface px-6 py-10 text-center shadow-md" aria-labelledby="done-title">
+            {{-- Booked celebration (D7 signature moment): sand, sea and sun confetti; the car drives across behind the title. Decorative. --}}
+            <div data-moment="booked" class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
+                @foreach ([[6, -30, 320, 0, '#F4E4C1'], [14, 40, -260, 120, '#00D1A8'], [22, -20, 400, 60, '#F2B33D'], [30, 30, -300, 240, '#9EE9DA'], [38, -40, 280, 180, '#F4E4C1'], [46, 20, -360, 30, '#00A88A'], [54, -10, 300, 300, '#F2B33D'], [62, 50, -240, 90, '#9EE9DA'], [70, -30, 380, 210, '#F4E4C1'], [78, 10, -320, 150, '#00D1A8'], [86, -50, 260, 360, '#F2B33D'], [94, 30, -280, 270, '#9EE9DA'], [10, 60, 340, 420, '#00A88A'], [50, -60, -300, 480, '#F4E4C1'], [90, 40, 320, 540, '#00D1A8'], [26, -20, -360, 600, '#F2B33D']] as [$left, $dx, $r, $delay, $color])
+                    <span class="drc-confetti absolute top-0 block size-2.5 rounded-[3px]" style="left: {{ $left }}%; --dx: {{ $dx }}px; --r: {{ $r }}deg; animation-delay: {{ $delay }}ms; background: {{ $color }}"></span>
+                @endforeach
+                <div class="drc-booked-car absolute left-0 top-[132px] w-32 opacity-25"><x-site::car-drawing class="w-full" /></div>
+            </div>
+            <span class="drc-check-pop flex size-[72px] items-center justify-center rounded-full bg-gulf text-ink">
+                <svg viewBox="0 0 24 24" class="size-9" fill="none" aria-hidden="true" focusable="false"><path class="drc-check-draw" d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>
+            </span>
             <h1 id="done-title" class="text-[32px] font-semibold leading-9 tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[48px]">See you on the Emerald Coast</h1>
             <div class="flex flex-wrap items-center justify-center gap-2.5">
                 <p class="text-body-m font-medium text-ink-secondary">Booking <span class="text-ink">{{ $reservation->number }}</span></p>

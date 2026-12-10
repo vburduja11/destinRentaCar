@@ -67,6 +67,10 @@
         @endif
     </header>
 
+    @if (in_array($r->status, [ReservationStatus::Confirmed, ReservationStatus::PendingPayment], true) && $r->pickup_at->isFuture())
+        <x-site::beach-countdown :pickup="$r->pickup_at" />
+    @endif
+
     @if (session('manage.notice'))
         <div class="drc-step-in flex gap-3 rounded-2xl bg-success-bg px-4 py-3.5" role="status">
             <x-site-check class="mt-0.5 size-5 shrink-0 text-success" aria-hidden="true" />

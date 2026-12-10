@@ -163,3 +163,15 @@ a.drc-card {
 .fi-ta-placeholder {
     @apply text-ink-muted;
 }
+
+/* D7 signature moments in the admin (Figma 469:858): KPI count-up, day done, fuel needle. Reduced motion: tokens.css lands each on its end. */
+@property --n { syntax: '<integer>'; inherits: false; initial-value: 0; }
+@keyframes drc-count { from { --n: 0; } to { --n: var(--to); } }
+.drc-count { --n: var(--to); counter-reset: n var(--n); animation: drc-count 800ms var(--ease-tide-out) both; font-variant-numeric: tabular-nums; }
+.drc-count::after { content: counter(n); }
+@keyframes drc-day-wave { from { transform: translateX(0); } to { transform: translateX(400%); } }
+@keyframes drc-day-text { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.drc-day-wave { animation: drc-day-wave 1200ms var(--ease-in-out) both; }
+.drc-day-text { animation: drc-day-text 400ms var(--ease-tide-out) 800ms both; }
+@keyframes drc-fuel { 0% { transform: rotate(90deg); } 80% { transform: rotate(calc(var(--needle) - 8deg)); } 100% { transform: rotate(var(--needle)); } }
+.drc-fuel-needle { transform-box: view-box; transform-origin: 60px 62px; transform: rotate(var(--needle)); animation: drc-fuel 1300ms var(--ease-tide-out) 200ms both; }

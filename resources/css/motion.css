@@ -207,6 +207,16 @@
 /* FAQ page: search box glows while typing, topic pill slides. */
 .drc-topic { transition: background-color 180ms var(--ease-standard), color 180ms var(--ease-standard), box-shadow 180ms var(--ease-standard); }
 
+/* Signature moments added Dec 10 (Figma check): booked celebration, drawn check, beach-time countdown. */
+.drc-confetti { animation: drc-fall 2400ms var(--ease-in-out) both; }
+.drc-booked-car { animation: drc-cross 2400ms var(--ease-in-out) 200ms both; }
+.drc-booked-car .drc-wheel { animation: drc-spin 500ms linear 5; }
+.drc-check-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: drc-draw 600ms var(--ease-tide-out) 250ms forwards; }
+.drc-beach-sun { transform-box: fill-box; transform-origin: center; animation: drc-sun-rise 1600ms var(--ease-tide-out) both; }
+@keyframes drc-sun-rise { from { transform: translateY(18px); opacity: 0.3; } to { transform: none; opacity: 1; } }
+.drc-beach-wave-a { animation: drc-wave 6s linear infinite; }
+.drc-beach-wave-b { animation: drc-wave 9s linear infinite; }
+
 /* Error pages (Figma "Website — Error pages"): one car scene per status, one tap action each. Loops are
    ambient decoration; under reduced motion the global rule lands every animation on its last frame. */
 @keyframes drc-err-away { to { transform: translateX(420px); } }
@@ -290,6 +300,8 @@
     .drc-trip-fill, .drc-trip-car { transition: none; }
     .drc-orbit { animation: none; }
     .drc-point, .is-in .drc-point { animation: none; opacity: 1; }
+    .drc-confetti, .drc-booked-car { display: none; }
+    .drc-beach-wave-a, .drc-beach-wave-b, .drc-wave-a, .drc-wave-b { animation: none; }
     /* Error scenes: still pictures; actions jump to their end state. */
     .drc-err-scene * { animation: none !important; transition: none !important; }
     .drc-err-scene .drc-err-needle { transform: rotate(42deg); }

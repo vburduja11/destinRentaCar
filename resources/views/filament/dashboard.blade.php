@@ -61,11 +61,19 @@
     @endif
 
     <div class="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <a href="{{ App\Filament\Pages\Counter::getUrl() }}" class="flex flex-col gap-1 rounded-[24px] bg-brand-soft px-5 py-5 hover:brightness-[0.98]"><span class="text-[40px] font-semibold leading-none text-gulf-deep">{{ $pickups }}</span><span class="text-admin-body text-ink-secondary">Pickups today</span></a>
-        <a href="{{ App\Filament\Pages\Counter::getUrl(['tab' => 'returns']) }}" class="flex flex-col gap-1 rounded-[24px] bg-info-bg px-5 py-5 hover:brightness-[0.98]"><span class="text-[40px] font-semibold leading-none text-info">{{ $returnsToday }}</span><span class="text-admin-body text-ink-secondary">Returns today</span></a>
-        <a href="{{ App\Filament\Pages\Reservations::getUrl(['tab' => 'out']) }}" class="flex flex-col gap-1 rounded-[24px] bg-subtle px-5 py-5 hover:brightness-[0.98]"><span class="text-[40px] font-semibold leading-none text-ink">{{ $board->outNow() }}</span><span class="text-admin-body text-ink-secondary">Out now</span></a>
-        <a href="{{ App\Filament\Pages\Reservations::getUrl(['tab' => 'attention']) }}" class="flex flex-col gap-1 rounded-[24px] bg-warning-bg px-5 py-5 hover:brightness-[0.98]"><span class="text-[40px] font-semibold leading-none text-warning">{{ $needCount }}</span><span class="text-admin-body text-ink-secondary">Needs you</span></a>
+        <a href="{{ App\Filament\Pages\Counter::getUrl() }}" class="flex flex-col gap-1 rounded-[24px] bg-brand-soft px-5 py-5 hover:brightness-[0.98]"><span class="text-[40px] font-semibold leading-none text-gulf-deep"><span class="drc-count" style="--to: {{ (int) ($pickups) }}" aria-hidden="true"></span><span class="sr-only">{{ $pickups }}</span></span><span class="text-admin-body text-ink-secondary">Pickups today</span></a>
+        <a href="{{ App\Filament\Pages\Counter::getUrl(['tab' => 'returns']) }}" class="flex flex-col gap-1 rounded-[24px] bg-info-bg px-5 py-5 hover:brightness-[0.98]"><span class="text-[40px] font-semibold leading-none text-info"><span class="drc-count" style="--to: {{ (int) ($returnsToday) }}" aria-hidden="true"></span><span class="sr-only">{{ $returnsToday }}</span></span><span class="text-admin-body text-ink-secondary">Returns today</span></a>
+        <a href="{{ App\Filament\Pages\Reservations::getUrl(['tab' => 'out']) }}" class="flex flex-col gap-1 rounded-[24px] bg-subtle px-5 py-5 hover:brightness-[0.98]"><span class="text-[40px] font-semibold leading-none text-ink"><span class="drc-count" style="--to: {{ (int) ($board->outNow()) }}" aria-hidden="true"></span><span class="sr-only">{{ $board->outNow() }}</span></span><span class="text-admin-body text-ink-secondary">Out now</span></a>
+        <a href="{{ App\Filament\Pages\Reservations::getUrl(['tab' => 'attention']) }}" class="flex flex-col gap-1 rounded-[24px] bg-warning-bg px-5 py-5 hover:brightness-[0.98]"><span class="text-[40px] font-semibold leading-none text-warning"><span class="drc-count" style="--to: {{ (int) ($needCount) }}" aria-hidden="true"></span><span class="sr-only">{{ $needCount }}</span></span><span class="text-admin-body text-ink-secondary">Needs you</span></a>
     </div>
+
+    @if ($board->dayDone())
+        {{-- Day done (D7 signature moment): a Gulf wave washes across and reveals the message. --}}
+        <section data-moment="day-done" class="relative flex items-center gap-3 overflow-hidden rounded-[24px] bg-success-bg px-5 py-4" role="status">
+            <span class="drc-day-wave pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 bg-gradient-to-r from-transparent via-gulf/40 to-transparent" aria-hidden="true"></span>
+            <span class="drc-day-text flex items-center gap-3"><x-filament::icon icon="drc-check" class="size-6 text-success" /><span class="text-h4 font-semibold text-success">All returns checked in</span><span class="text-admin-body text-ink-secondary">Nothing left due back today.</span></span>
+        </section>
+    @endif
 
     <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-5 xl:grid-cols-[minmax(0,1fr)_520px]">
         <section class="drc-card overflow-hidden" aria-labelledby="sched">

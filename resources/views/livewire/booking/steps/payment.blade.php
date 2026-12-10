@@ -52,7 +52,7 @@
         {{-- 05b · Processing: the button holds the state; the bank check opens in Stripe's own window --}}
         <x-site::button type="button" size="lg" class="w-full max-lg:hidden" data-pay @click="submit()" ::disabled="busy" ::aria-busy="busy" icon="">
             <span x-show="!busy" class="flex items-center gap-2.5">Pay {{ $amount }} now<x-site-arrow-right class="size-5" aria-hidden="true" /></span>
-            <span x-show="busy" x-cloak class="flex items-center gap-2.5"><span class="size-5 animate-spin rounded-full border-2 border-white/30 border-t-white motion-reduce:animate-none" aria-hidden="true"></span>Working…</span>
+            <x-site::wave-loader x-show="busy" x-cloak :status="false" label="Paying…" />
         </x-site::button>
         <p x-show="busy" x-cloak class="text-center text-body-s text-ink-secondary" role="status">Please keep this page open. If your bank asks you to confirm, finish there to complete payment.</p>
     </div>
