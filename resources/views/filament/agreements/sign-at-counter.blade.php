@@ -31,12 +31,12 @@
                 </div>
             @endforeach
             <label class="mt-1 flex items-center gap-3 text-admin-body text-ink">
-                <input type="checkbox" wire:model="checkedCar" class="size-5 rounded border-border-strong text-ink focus:ring-gold">
+                <input type="checkbox" wire:model="checkedCar" class="size-5 rounded border-border-strong text-ink accent-ink focus:ring-gold">
                 I checked the car and the damage marked at pickup
             </label>
             @error('checkedCar')<p class="text-label-s font-medium text-error">{{ $message }}</p>@enderror
             <label class="flex items-center gap-3 text-admin-body text-ink">
-                <input type="checkbox" wire:model="copyByEmail" class="size-5 rounded border-border-strong text-ink focus:ring-gold">
+                <input type="checkbox" wire:model="copyByEmail" class="size-5 rounded border-border-strong text-ink accent-ink focus:ring-gold">
                 I got a copy of the full agreement by email
             </label>
         </section>

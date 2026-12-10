@@ -1,0 +1,27 @@
+<svg viewBox="0 0 180 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g>
+<path d="M28 66L44 34H136L152 66H28Z" fill="white" stroke-width="2" stroke-linejoin="round" stroke="#C7D6D3"/>
+<path d="M36 62L50 40H130L144 62H36Z" fill="#E7F0F8"/>
+<rect x="22" y="104" width="22" height="20" rx="5" fill="#0F1A1C"/>
+<rect x="136" y="104" width="22" height="20" rx="5" fill="#0F1A1C"/>
+<rect x="15" y="67" width="150" height="44" rx="11" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<g>
+<ellipse cx="36" cy="85" rx="10" ry="7" fill="#ECFAF6"/>
+<mask id="drc-sedan-front-m0" fill="white">
+<path d="M46 85C46 88.866 41.5228 92 36 92C30.4772 92 26 88.866 26 85C26 81.134 30.4772 78 36 78C41.5228 78 46 81.134 46 85Z"/>
+</mask>
+<ellipse cx="36" cy="85" rx="10" ry="7" stroke-width="4" stroke="#C7D6D3" mask="url(#drc-sedan-front-m0)"/>
+</g>
+<g>
+<ellipse cx="144" cy="85" rx="10" ry="7" fill="#ECFAF6"/>
+<mask id="drc-sedan-front-m1" fill="white">
+<path d="M154 85C154 88.866 149.523 92 144 92C138.477 92 134 88.866 134 85C134 81.134 138.477 78 144 78C149.523 78 154 81.134 154 85Z"/>
+</mask>
+<ellipse cx="144" cy="85" rx="10" ry="7" stroke-width="4" stroke="#C7D6D3" mask="url(#drc-sedan-front-m1)"/>
+</g>
+<rect x="61" y="81" width="58" height="10" rx="3" fill="#EDF5F3" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="3" y="59" width="10" height="7" rx="2" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="167" y="59" width="10" height="7" rx="2" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="11" y="107" width="158" height="8" rx="4" fill="#EDF5F3" stroke-width="2" stroke="#C7D6D3"/>
+</g>
+</svg>

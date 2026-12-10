@@ -1,0 +1,27 @@
+<svg viewBox="0 0 180 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g>
+<path d="M28 58L44 22H136L152 58H28Z" fill="white" stroke-width="2" stroke-linejoin="round" stroke="#C7D6D3"/>
+<path d="M36 54L50 28H130L144 54H36Z" fill="#E7F0F8"/>
+<rect x="22" y="104" width="22" height="20" rx="5" fill="#0F1A1C"/>
+<rect x="136" y="104" width="22" height="20" rx="5" fill="#0F1A1C"/>
+<rect x="15" y="59" width="150" height="44" rx="11" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<g>
+<ellipse cx="36" cy="77" rx="10" ry="7" fill="#ECFAF6"/>
+<mask id="drc-suv-front-m0" fill="white">
+<path d="M46 77C46 80.866 41.5228 84 36 84C30.4772 84 26 80.866 26 77C26 73.134 30.4772 70 36 70C41.5228 70 46 73.134 46 77Z"/>
+</mask>
+<ellipse cx="36" cy="77" rx="10" ry="7" stroke-width="4" stroke="#C7D6D3" mask="url(#drc-suv-front-m0)"/>
+</g>
+<g>
+<ellipse cx="144" cy="77" rx="10" ry="7" fill="#ECFAF6"/>
+<mask id="drc-suv-front-m1" fill="white">
+<path d="M154 77C154 80.866 149.523 84 144 84C138.477 84 134 80.866 134 77C134 73.134 138.477 70 144 70C149.523 70 154 73.134 154 77Z"/>
+</mask>
+<ellipse cx="144" cy="77" rx="10" ry="7" stroke-width="4" stroke="#C7D6D3" mask="url(#drc-suv-front-m1)"/>
+</g>
+<rect x="61" y="73" width="58" height="10" rx="3" fill="#EDF5F3" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="3" y="51" width="10" height="7" rx="2" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="167" y="51" width="10" height="7" rx="2" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="11" y="99" width="158" height="8" rx="4" fill="#EDF5F3" stroke-width="2" stroke="#C7D6D3"/>
+</g>
+</svg>

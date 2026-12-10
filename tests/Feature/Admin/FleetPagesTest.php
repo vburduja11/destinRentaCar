@@ -6,6 +6,7 @@ use App\Filament\Resources\Vehicles\Pages\ListVehicles;
 use App\Filament\Resources\Vehicles\Pages\ViewVehicle;
 use App\Models\Vehicle;
 use App\Models\VehicleClass;
+use App\Support\LocalTime;
 use Database\Seeders\FleetCatalogSeeder;
 use Livewire\Livewire;
 
@@ -71,6 +72,7 @@ it('refuses a unit number that is already used', function () {
 });
 
 it('shows the vehicle detail like Figma A09b', function () {
+    $this->travelTo(LocalTime::toUtc('2027-06-15 12:00')); // a cost dated "today" must fall in this month in Central Time
     $car = Vehicle::factory()->for($this->mustang, 'vehicleClass')->create([
         'unit_number' => 'Unit 3', 'plate' => 'SAMPLE3', 'odometer' => 12480, 'fuel_type' => 'Gas', 'seats' => 4,
     ]);
