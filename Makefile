@@ -1,5 +1,5 @@
 # Destin Rent A Car — local commands. Same as the composer scripts.
-.PHONY: up down fresh test browser test-all test-stripe lint fix serve dev stripe e2e audit e2e-booking demo
+.PHONY: up down fresh test browser test-all test-stripe lint fix serve dev stripe e2e audit e2e-booking demo demo-clips
 
 up:        ## Start MySQL + Mailpit (Docker)
 	docker compose up -d --wait
@@ -33,3 +33,5 @@ e2e-booking: ## Book and pay with Stripe TEST cards in the real Payment Element 
 	npx playwright test tests/e2e/booking.spec.js --workers=1
 demo:      ## Record the presentation video to ~/Desktop
 	node scripts/demo-video.mjs
+demo-clips: ## Short how-it-works videos + the client presentation -> ~/Desktop/Destin Rent A Car - videos
+	node scripts/demo-clips.mjs

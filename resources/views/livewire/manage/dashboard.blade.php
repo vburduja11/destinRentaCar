@@ -35,6 +35,7 @@
         default => 3,
     };
     $actions = array_values(array_filter([
+        $balance > 0 && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true) ? ['receipt', 'Pay the balance', Money::format($balance).' · paying in full confirms your booking', route('manage.pay', $r->number), 'todo'] : null,
         ['receipt', 'Receipts', 'Your payments and refunds', '#payments', true],
         $canChange && $r->status === ReservationStatus::Confirmed ? ['calendar', 'Change dates', 'Re-checks price and availability', route('manage.dates', $r->number), true] : null,
         $canChange ? ['clock', 'Extend rental', 'Add days to your trip', route('manage.dates', ['number' => $r->number, 'extend' => 1]), true] : null,
@@ -212,8 +213,8 @@
                     <p class="text-body-m font-medium text-ink">{{ $balance > 0 ? 'Still to pay' : 'Paid in full' }}</p>
                     <p class="text-h3 font-semibold tabular-nums text-ink">{{ Money::format(max(0, $balance)) }} to pay</p>
                 </div>
-                @if ($balance > 0 && $business->phone())
-                    <p class="text-caption text-ink-secondary">Call or text <a class="font-medium text-ink underline underline-offset-2" href="tel:{{ $business->phoneE164() }}">{{ $business->phone() }}</a> and we will send you a secure payment link.</p>
+                @if ($balance > 0)
+                    <a href="{{ route('manage.pay', $r->number) }}" class="drc-press inline-flex h-11 w-fit items-center gap-2 rounded-full bg-error px-5 text-button-m font-semibold text-white hover:opacity-90">Pay {{ Money::format($balance) }}<x-site-arrow-right class="size-4" aria-hidden="true" /></a>
                 @endif
             </section>
 
