@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Booking;
 
+use App\Domain\Delivery\DeliveryFeeCalculator;
 use App\Domain\Delivery\Place;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
@@ -84,7 +85,12 @@ class BookingFlow extends Component
     #[Url(except: '')]
     public string $type = '';
 
+    /** The renter's own spot (place "custom"): ZIP prices the delivery ring, address tells the driver where. */
+    #[Url(except: '')]
     public string $zip = '';
+
+    #[Url(as: 'address', except: '')]
+    public string $spot = '';
 
     public string $sort = 'price';
 
@@ -149,7 +155,7 @@ class BookingFlow extends Component
 
     public function updated(string $name): void
     {
-        if (in_array($name, ['pickupAt', 'returnAt', 'pickupPlace', 'returnPlace', 'zip'], true)) {
+        if (in_array($name, ['pickupAt', 'returnAt', 'pickupPlace', 'returnPlace', 'zip', 'spot'], true)) {
             unset($this->results, $this->tripErrors);
             if ($this->chosen !== null && $this->step !== 'vehicle') {
                 $this->syncHold();
@@ -167,7 +173,8 @@ class BookingFlow extends Component
     #[Computed]
     public function results(): Collection
     {
-        if ($this->tripErrors !== []) {
+        // A missing or out-of-area ZIP only blocks choosing a car: the rental prices still show.
+        if (array_diff_key($this->tripErrors, ['zip' => true, 'spot' => true]) !== []) {
             return collect();
         }
         $availability = app(AvailabilityService::class);
@@ -181,7 +188,7 @@ class BookingFlow extends Component
                 return [
                     'class' => $c,
                     'free' => $availability->availableUnits($c, $trip->pickupAt, $trip->returnAt, $this->hold()?->id),
-                    'rental' => $prices->for($trip)->lines[0]->amountCents,
+                    'rental' => $prices->rentalLine($trip)->amountCents,
                 ];
             });
 
@@ -208,7 +215,26 @@ class BookingFlow extends Component
             return ['pickup_at' => ['Pick a pickup and return date.']];
         }
 
-        return [];
+        return $this->spotErrors();
+    }
+
+    /** @return array<string, list<string>> ZIP and address problems when the car comes to the renter's own spot */
+    private function spotErrors(): array
+    {
+        if ($this->pickupPlace !== 'custom' && $this->returnPlace !== 'custom') {
+            return [];
+        }
+        $zip = trim($this->zip);
+        if (preg_match('/^\d{5}$/', $zip) !== 1) {
+            return ['zip' => ['Enter the 5-digit ZIP code where we bring the car.']];
+        }
+        try {
+            app(DeliveryFeeCalculator::class)->zoneFor($zip);
+        } catch (ValidationException $e) {
+            return ['zip' => [(string) collect($e->errors())->flatten()->first()]];
+        }
+
+        return trim($this->spot) === '' ? ['spot' => ['Enter the street address or hotel where we bring the car.']] : [];
     }
 
     public function select(string $slug): void
@@ -624,7 +650,7 @@ class BookingFlow extends Component
     {
         $location = $code === 'custom' ? null : Location::query()->where('code', $code)->first();
 
-        return $location !== null ? Place::location($location) : Place::address($this->zip);
+        return $location !== null ? Place::location($location) : Place::address($this->zip, trim($this->spot) ?: null);
     }
 
     /** @return array{0: CarbonImmutable, 1: CarbonImmutable} */
