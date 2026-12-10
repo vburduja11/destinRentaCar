@@ -44,11 +44,26 @@ final class Cancellation
         return new CancelQuote($paid, $paid - $refund, $refund, free: $free);
     }
 
+    /**
+     * Staff cancelling (Figma A05 "Cancel booking"): the same rule 10 refund. While rule 10 is not set,
+     * staff may still cancel; no refund goes automatically and they send one from Payments if due.
+     */
+    public function staffQuote(Reservation $reservation): CancelQuote
+    {
+        $q = $this->quote($reservation);
+        $started = ! in_array($reservation->status, [ReservationStatus::Confirmed, ReservationStatus::PendingPayment], true) || $reservation->pickup_at->isPast();
+        if ($q->blocked !== null && ! $started) {
+            return new CancelQuote($q->paidCents, 0, 0, manualRefund: true);
+        }
+
+        return $started ? new CancelQuote($q->paidCents, 0, 0, 'Only a booking that has not started can be cancelled.') : $q;
+    }
+
     public function cancel(Reservation $reservation, ?string $reason = null, ?User $by = null): CancelQuote
     {
         return DB::transaction(function () use ($reservation, $reason, $by) {
             $reservation = Reservation::query()->lockForUpdate()->findOrFail($reservation->id);
-            $quote = $this->quote($reservation);
+            $quote = $by !== null ? $this->staffQuote($reservation) : $this->quote($reservation);
             if ($quote->blocked !== null) {
                 throw ValidationException::withMessages(['cancel' => $quote->blocked]);
             }

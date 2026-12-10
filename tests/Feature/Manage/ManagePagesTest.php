@@ -242,3 +242,18 @@ it('takes a new license photo and sends it back for checking', function () {
 
     expect($driver->fresh()->status)->toBe(DriverStatus::Pending)->and($driver->images()->count())->toBe(1);
 });
+
+it('tells the renter when Stripe cannot refund, and keeps the booking', function () {
+    setPolicy('booking.free_cancellation_hours', 48);
+    setPolicy('booking.late_cancellation_refund_bps', 5000);
+    grant($this);
+    $this->gateway->failNext = 'api_error';
+
+    Livewire::test(CancelBooking::class, ['number' => $this->reservation->number])
+        ->call('cancel')
+        ->assertHasErrors('cancel')
+        ->assertSee('Stripe could not do that right now');
+
+    expect($this->reservation->fresh()->status)->toBe(ReservationStatus::Confirmed)
+        ->and($this->reservation->refunds()->count())->toBe(0);
+});

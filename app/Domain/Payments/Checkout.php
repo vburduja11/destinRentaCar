@@ -2,7 +2,6 @@
 
 namespace App\Domain\Payments;
 
-use App\Models\Customer;
 use App\Models\Payment;
 use App\Models\ReservationHold;
 use Illuminate\Support\Facades\DB;
@@ -18,6 +17,7 @@ final class Checkout
     public function __construct(
         private readonly PaymentGateway $gateway,
         private readonly BookingNumbers $numbers,
+        private readonly Customers $customers,
     ) {}
 
     public function start(ReservationHold $hold, Renter $renter): PaymentIntentResult
@@ -33,7 +33,7 @@ final class Checkout
                 return $this->gateway->retrievePaymentIntent($existing->stripe_payment_intent_id);
             }
 
-            $customer = $this->customer($renter);
+            $customer = $this->customers->forRenter($renter);
             $hold->booking_number ??= $this->numbers->next();
             $hold->customer_id = $customer->id;
             $hold->save();
@@ -62,20 +62,5 @@ final class Checkout
 
             return $intent;
         });
-    }
-
-    /** One customer per email, with one Stripe Customer. */
-    private function customer(Renter $renter): Customer
-    {
-        $customer = Customer::query()->lockForUpdate()->firstWhere('email', $renter->email)
-            ?? Customer::create(['name' => $renter->name, 'email' => $renter->email, 'phone' => $renter->phone]);
-
-        if ($customer->stripe_customer_id === null) {
-            $key = "customer:{$customer->id}:".$customer->created_at?->getTimestamp();
-            $customer->stripe_customer_id = $this->gateway->createCustomer($customer->name, $customer->email, $customer->phone, $key);
-            $customer->save();
-        }
-
-        return $customer;
     }
 }

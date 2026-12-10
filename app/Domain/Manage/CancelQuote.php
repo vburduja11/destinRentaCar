@@ -11,5 +11,6 @@ final readonly class CancelQuote
         public int $refundCents,
         public ?string $blocked = null,     // why it cannot be cancelled online, in plain words
         public bool $free = false,          // inside the free cancellation window
+        public bool $manualRefund = false,  // staff: rule 10 not set, so no refund goes automatically
     ) {}
 }

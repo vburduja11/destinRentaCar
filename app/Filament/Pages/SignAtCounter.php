@@ -9,6 +9,7 @@ use App\Support\LocalTime;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
 
 /** Figma A08 "iPad · Agreement — sign at counter" (391:3011): renter initials the key terms; renter and clerk sign. */
@@ -60,12 +61,12 @@ class SignAtCounter extends Page
         return 'Rental agreement '.$this->agreement()->number;
     }
 
-    public function getSubheading(): string
+    public function getSubheading(): HtmlString
     {
         $r = $this->agreement()->reservation;
 
-        return collect([$r->customer?->name, $r->vehicleClass?->displayName(),
-            LocalTime::format($r->pickup_at, 'M j').' – '.LocalTime::format($r->return_at, 'M j')])->filter()->implode(' · ');
+        return new HtmlString(collect(['<a href="'.e(ReservationWorkspace::getUrl(['number' => $r->number])).'" class="font-medium text-ink underline decoration-border-strong underline-offset-4 hover:decoration-ink">#'.e($r->number).'</a>', e((string) $r->customer?->name), e((string) $r->vehicleClass?->displayName()),
+            e(LocalTime::format($r->pickup_at, 'M j').' – '.LocalTime::format($r->return_at, 'M j'))])->filter()->implode(' · '));
     }
 
     public function getBreadcrumbs(): array

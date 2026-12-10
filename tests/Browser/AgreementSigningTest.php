@@ -86,3 +86,22 @@ it('signs at the counter on the iPad with the renter and the clerk (1194)', func
 
     expect(Agreement::sole()->clerk_signature)->not->toBeEmpty();
 });
+
+it('keeps each signature on its own pad when the renter and the clerk sign on one iPad', function () {
+    $this->actingAs(counterStaff());
+    $page = visit('/admin/agreements/'.$this->agreement->id.'/sign')->resize(1194, 834)->assertSee('Rental agreement RA-10458');
+
+    drawSignature($page, 'section[aria-label^="Renter"]');
+    $ink = $page->script(<<<'JS'
+        (() => [...document.querySelectorAll('section[x-data] canvas')].map((c) => {
+            const d = c.getContext('2d').getImageData(0, 0, 600, 200).data;
+            let n = 0;
+            for (let i = 3; i < d.length; i += 4) if (d[i]) n++;
+            return n;
+        }))()
+    JS);
+
+    expect($ink[0])->toBeGreaterThan(0)   // renter pad has the drawing
+        ->and($ink[1])->toBe(0);          // clerk pad is still empty
+    $page->assertSee('Waiting');
+});

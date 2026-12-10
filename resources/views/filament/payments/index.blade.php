@@ -39,7 +39,7 @@
                         @foreach ($toPlace as $r)
                             <li wire:key="place-{{ $r->id }}" class="flex flex-wrap items-center gap-4 border-t border-border px-5 py-4">
                                 <div class="min-w-0 flex-1">
-                                    <p class="text-admin-body font-medium text-ink">#{{ $r->number }} · {{ $r->customer?->name }}</p>
+                                    <p class="text-admin-body font-medium text-ink"><x-booking-link :number="$r->number" /> · {{ $r->customer?->name }}</p>
                                     <p class="text-label-s text-ink-secondary">Pickup {{ LocalTime::format($r->pickup_at, 'M j, g:i A') }}</p>
                                 </div>
                                 <x-filament::button size="lg" wire:click="placeDeposit({{ $r->id }})" icon="drc-lock">Place deposit</x-filament::button>
@@ -62,7 +62,7 @@
                         <tbody>
                             @foreach ($held as $d)
                                 <tr wire:key="held-{{ $d->id }}" class="border-t border-border">
-                                    <td class="{{ $td }} font-medium">#{{ $d->reservation->number }}</td>
+                                    <td class="{{ $td }} font-medium"><x-booking-link :number="$d->reservation->number" /></td>
                                     <td class="{{ $td }} text-ink-secondary">{{ $d->reservation->customer?->name }}</td>
                                     <td class="{{ $td }} text-ink-secondary">{{ $this->cardLine($d) }}</td>
                                     <td class="{{ $td }} tabular-nums">{{ Money::format($d->amount_cents) }}</td>
@@ -109,7 +109,7 @@
                         <tbody>
                             @foreach ($settled as $d)
                                 <tr wire:key="settled-{{ $d->id }}" class="border-t border-border">
-                                    <td class="{{ $td }} font-medium">#{{ $d->reservation->number }}</td>
+                                    <td class="{{ $td }} font-medium"><x-booking-link :number="$d->reservation->number" /></td>
                                     <td class="{{ $td }} tabular-nums">{{ Money::format($d->amount_cents) }}</td>
                                     <td class="{{ $td }} tabular-nums">{{ Money::format($d->kept_cents) }}</td>
                                     <td class="{{ $td }} tabular-nums">{{ Money::format($d->amount_cents - $d->kept_cents) }}</td>
@@ -218,7 +218,7 @@
                         <tbody>
                             @foreach ($failed as $p)
                                 <tr wire:key="failed-pay-{{ $p->id }}" class="border-t border-border">
-                                    <td class="{{ $td }} font-medium">#{{ $p->reservation?->number }}</td>
+                                    <td class="{{ $td }} font-medium"><x-booking-link :number="$p->reservation?->number" /></td>
                                     <td class="{{ $td }} text-ink-secondary">{{ $p->reservation?->customer?->name }}</td>
                                     <td class="{{ $td }} text-ink-secondary">{{ $p->purposeLabel() }}</td>
                                     <td class="{{ $td }} tabular-nums">{{ Money::format($p->amount_cents) }}</td>
@@ -228,7 +228,7 @@
                             @endforeach
                             @foreach ($failedHolds as $d)
                                 <tr wire:key="failed-hold-{{ $d->id }}" class="border-t border-border">
-                                    <td class="{{ $td }} font-medium">#{{ $d->reservation->number }}</td>
+                                    <td class="{{ $td }} font-medium"><x-booking-link :number="$d->reservation->number" /></td>
                                     <td class="{{ $td }} text-ink-secondary">{{ $d->reservation->customer?->name }}</td>
                                     <td class="{{ $td }} text-ink-secondary">Deposit hold</td>
                                     <td class="{{ $td }} tabular-nums">{{ Money::format($d->amount_cents) }}</td>

@@ -162,3 +162,27 @@ it('will not price a change while a fee on the booking has no value (rule 20)', 
     expect($q->ok())->toBeFalse()
         ->and($q->problems)->toContain('This change cannot be priced online yet. Call us and we will do it for you.');
 });
+
+it('lets staff approve a requested change: re-priced now and charged in full on the saved card', function () {
+    setPolicy('booking.instant_changes', false);
+    $change = $this->changes->save($this->changes->quoteDates($this->reservation, local('2027-06-11 10:00'), local('2027-06-15 10:00')))['change'];
+    expect($change->status)->toBe(ChangeStatus::Requested);
+
+    $done = $this->changes->approve($change, manager());
+
+    expect($done->status)->toBe(ChangeStatus::Applied)
+        ->and($done->source)->toBe('staff')
+        ->and($this->reservation->fresh()->return_at->equalTo(local('2027-06-15 10:00')))->toBeTrue()
+        ->and($done->payments()->sole()->status)->toBe(PaymentStatus::Succeeded)
+        ->and(fn () => $this->changes->approve($done, manager()))->toThrow(ValidationException::class, 'This request was already handled.');
+});
+
+it('lets staff decline a requested change, which leaves the booking as it was', function () {
+    setPolicy('booking.instant_changes', false);
+    $before = $this->reservation->return_at;
+    $change = $this->changes->save($this->changes->quoteDates($this->reservation, local('2027-06-11 10:00'), local('2027-06-15 10:00')))['change'];
+
+    expect($this->changes->decline($change, manager(), 'No car that week')->status)->toBe(ChangeStatus::Canceled)
+        ->and($this->reservation->fresh()->return_at->equalTo($before))->toBeTrue()
+        ->and($change->payments()->count())->toBe(0);
+});

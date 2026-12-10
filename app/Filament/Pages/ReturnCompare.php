@@ -9,6 +9,7 @@ use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\ReturnCharges;
 use App\Domain\Inspections\ReturnCompare as Compare;
 use App\Domain\Inspections\ReturnComparison;
+use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Models\Deposit;
 use App\Models\Inspection;
 use App\Models\User;
@@ -16,11 +17,14 @@ use App\Support\Money;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
 
 /** Figma A07b "iPad · Inspection — return compare" (388:2937). */
 class ReturnCompare extends Page
 {
+    use ShowsGatewayErrors;
+
     protected static ?string $slug = 'inspections/{inspection}/compare';
 
     protected static bool $shouldRegisterNavigation = false;
@@ -56,11 +60,11 @@ class ReturnCompare extends Page
         return 'Return compare · '.($this->comparison()->return->vehicle->unit_number ?? 'car');
     }
 
-    public function getSubheading(): string
+    public function getSubheading(): HtmlString
     {
         $r = $this->comparison()->return->reservation;
 
-        return collect(['#'.$r->number, $r->customer?->name, $r->vehicleClass?->displayName(), 'pickup vs return'])->filter()->implode(' · ');
+        return new HtmlString(collect(['<a href="'.e(ReservationWorkspace::getUrl(['number' => $r->number])).'" class="font-medium text-ink underline decoration-border-strong underline-offset-4 hover:decoration-ink">#'.e($r->number).'</a>', e((string) $r->customer?->name), e((string) $r->vehicleClass?->displayName()), 'pickup vs return'])->filter()->implode(' · '));
     }
 
     public function getBreadcrumbs(): array

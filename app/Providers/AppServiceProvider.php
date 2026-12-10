@@ -32,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
                 config('services.stripe.key'),
                 (string) config('services.stripe.webhook_secret'),
                 config('services.stripe.payment_method_configuration') ?: null,
+                (bool) config('services.stripe.extended_authorization'),
             );
         });
 

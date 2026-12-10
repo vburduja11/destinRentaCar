@@ -34,6 +34,9 @@ final class FakePaymentGateway implements PaymentGateway
     /** What the next saved-card charge does: succeeded or declined. */
     public string $nextCharge = 'succeeded';
 
+    /** Test knob: the next capture, cancel or refund fails at Stripe (an outage, an unknown payment). */
+    public ?string $failNext = null;
+
     /** @var array<string, int> intent id => amount kept */
     public array $captures = [];
 
@@ -102,6 +105,11 @@ final class FakePaymentGateway implements PaymentGateway
 
     public function capture(string $paymentIntentId, int $amountCents, string $idempotencyKey): PaymentIntentResult
     {
+        if ($this->failNext !== null) {
+            $code = $this->failNext;
+            $this->failNext = null;
+            throw GatewayError::from(new \RuntimeException('fake: '.$code), $code);
+        }
         $intent = $this->retrievePaymentIntent($paymentIntentId);
         if (isset($this->captures[$paymentIntentId])) {
             return $intent;
@@ -117,6 +125,11 @@ final class FakePaymentGateway implements PaymentGateway
 
     public function cancel(string $paymentIntentId, string $idempotencyKey): PaymentIntentResult
     {
+        if ($this->failNext !== null) {
+            $code = $this->failNext;
+            $this->failNext = null;
+            throw GatewayError::from(new \RuntimeException('fake: '.$code), $code);
+        }
         $intent = $this->retrievePaymentIntent($paymentIntentId);
         if ($intent->status !== 'canceled') {
             $this->canceled[] = $paymentIntentId;
@@ -143,6 +156,11 @@ final class FakePaymentGateway implements PaymentGateway
 
     public function refund(string $paymentIntentId, int $amountCents, string $idempotencyKey, array $metadata = []): RefundResult
     {
+        if ($this->failNext !== null) {
+            $code = $this->failNext;
+            $this->failNext = null;
+            throw GatewayError::from(new \RuntimeException('fake: '.$code), $code);
+        }
         if (isset($this->refundKeys[$idempotencyKey])) {
             return $this->refundKeys[$idempotencyKey];
         }

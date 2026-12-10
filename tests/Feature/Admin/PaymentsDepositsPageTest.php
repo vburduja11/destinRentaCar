@@ -117,3 +117,21 @@ it('settles the deposit from the return compare', function () {
 
     expect($deposit->fresh()->kept_cents)->toBe(4500);
 });
+
+it('shows a Stripe problem as a notification, never an error page, and changes nothing', function () {
+    $deposit = app(Deposits::class)->place($this->reservation);
+    $this->actingAs(manager());
+    $this->gateway->failNext = 'resource_missing';
+
+    Livewire::test(PaymentsDeposits::class)
+        ->call('openCapture', $deposit->id)
+        ->set('captureMode', 'all')
+        ->set('captureReason', 'Car returned with a cracked mirror')
+        ->call('capture')
+        ->assertOk()
+        ->assertNotified('Stripe did not do that');
+
+    expect($deposit->fresh()->status)->toBe(DepositStatus::Held)
+        ->and($deposit->fresh()->kept_cents)->toBe(0)
+        ->and($this->reservation->payments()->where('purpose', 'deposit_kept')->exists())->toBeFalse();
+});
