@@ -30,7 +30,7 @@ beforeEach(function () {
     counterStaff(['email' => 'counter@example.com']);
 });
 
-function sent(EmailKind $kind): Collection
+function emailsSent(EmailKind $kind): Collection
 {
     return Mail::sent(BookingEmail::class, fn (BookingEmail $m) => $m->kind === $kind);
 }
@@ -38,10 +38,10 @@ function sent(EmailKind $kind): Collection
 it('confirms an online booking to the renter and tells owners and managers', function () {
     $r = managedBooking($this, name: 'Jordan A. Reyes');
 
-    $c01 = sent(EmailKind::BookingConfirmed);
+    $c01 = emailsSent(EmailKind::BookingConfirmed);
     expect($c01)->toHaveCount(1)->and($c01->first()->hasTo('jordan.a.reyes@example.com'))->toBeTrue()
         ->and($c01->first()->message->heading)->toBe("You're booked, Jordan");
-    $s01 = sent(EmailKind::StaffNewBooking);
+    $s01 = emailsSent(EmailKind::StaffNewBooking);
     expect($s01)->toHaveCount(2)->and($s01->pluck('to.0.address')->all())->toEqualCanonicalizing(['owner@example.com', 'manager@example.com']);
 
     $log = EmailLog::where('kind', 'c01')->first();
@@ -53,7 +53,7 @@ it('sends the confirmation once even when Stripe tells us twice', function () {
     $r = managedBooking($this);
     app(PaymentRecorder::class)->succeeded($this->gateway->retrievePaymentIntent($r->payments()->first()->stripe_payment_intent_id));
 
-    expect(sent(EmailKind::BookingConfirmed))->toHaveCount(1)->and(EmailLog::where('kind', 'c01')->count())->toBe(1);
+    expect(emailsSent(EmailKind::BookingConfirmed))->toHaveCount(1)->and(EmailLog::where('kind', 'c01')->count())->toBe(1);
 });
 
 it('attaches the confirmation PDF and the calendar file', function () {
@@ -66,7 +66,7 @@ it('attaches the confirmation PDF and the calendar file', function () {
 
 it('renders a plain-text version without HTML', function () {
     $r = managedBooking($this);
-    $mail = sent(EmailKind::BookingConfirmed)->first();
+    $mail = emailsSent(EmailKind::BookingConfirmed)->first();
 
     expect($mail->render())->toContain('<table');
     $text = view('mail.booking-text', ['m' => $mail->message, 'staff' => false, 'business' => app(BusinessIdentity::class)])->render();
@@ -79,11 +79,11 @@ it('tells the renter about each license decision', function () {
     $r->drivers()->attach($driver, ['role' => 'main']);
 
     app(DriverReview::class)->askForNewPhoto($driver, $this->manager, 'The photo is blurry at the expiry date');
-    expect(sent(EmailKind::NewPhotoNeeded))->toHaveCount(1)
-        ->and(sent(EmailKind::NewPhotoNeeded)->first()->message->intro)->toContain('blurry at the expiry date');
+    expect(emailsSent(EmailKind::NewPhotoNeeded))->toHaveCount(1)
+        ->and(emailsSent(EmailKind::NewPhotoNeeded)->first()->message->intro)->toContain('blurry at the expiry date');
 
     app(DriverReview::class)->reject($driver->fresh(), $this->manager, 'License expired');
-    expect(sent(EmailKind::LicenseNotApproved))->toHaveCount(1);
+    expect(emailsSent(EmailKind::LicenseNotApproved))->toHaveCount(1);
 });
 
 it('sends the pay link as the Figma "Payment needed" email', function () {
@@ -92,7 +92,7 @@ it('sends the pay link as the Figma "Payment needed" email', function () {
 
     $url = app(PayLinks::class)->send($r->fresh(), $this->manager);
 
-    $m = sent(EmailKind::PayLink)->first();
+    $m = emailsSent(EmailKind::PayLink)->first();
     expect($m->message->buttonUrl)->toBe($url)->and($m->message->buttonLabel)->toBe('Pay $50.00 securely');
 });
 
@@ -100,22 +100,22 @@ it('emails a refund receipt to the renter', function () {
     $r = managedBooking($this);
     app(Refunds::class)->refund($r->payments()->first(), 1000, 'Cooler removed', $this->manager);
 
-    expect(sent(EmailKind::RefundIssued))->toHaveCount(1)
-        ->and(sent(EmailKind::RefundIssued)->first()->message->heading)->toBe('We refunded $10.00');
+    expect(emailsSent(EmailKind::RefundIssued))->toHaveCount(1)
+        ->and(emailsSent(EmailKind::RefundIssued)->first()->message->heading)->toBe('We refunded $10.00');
 });
 
 it('sends the deposit hold, the charges and trip complete emails around the return', function () {
     $r = managedBooking($this);
     setPolicy('money.deposit_default_cents', 25000);
     $deposit = app(Deposits::class)->place($r->fresh(), $this->manager);
-    expect(sent(EmailKind::DepositHoldPlaced))->toHaveCount(1);
+    expect(emailsSent(EmailKind::DepositHoldPlaced))->toHaveCount(1);
 
     $r->update(['status' => ReservationStatus::Returned]);
     $r->lines()->create(['kind' => 'fuel', 'stage' => 'return', 'label' => 'Fuel · 1/2 tank down', 'quantity' => 1, 'amount_cents' => 2475]);
     app(Deposits::class)->settle($deposit->fresh(), $this->manager);
 
-    expect(sent(EmailKind::AdditionalCharges))->toHaveCount(1)->and(sent(EmailKind::TripComplete))->toHaveCount(1)
-        ->and(sent(EmailKind::TripComplete)->first()->message->rows[2])->toBe(['Kept for charges', '$24.75']);
+    expect(emailsSent(EmailKind::AdditionalCharges))->toHaveCount(1)->and(emailsSent(EmailKind::TripComplete))->toHaveCount(1)
+        ->and(emailsSent(EmailKind::TripComplete)->first()->message->rows[2])->toBe(['Kept for charges', '$24.75']);
 });
 
 it('does not send the same once-only email twice and logs failures without breaking the step', function () {
@@ -135,11 +135,11 @@ it('sends the pickup reminder the day before and the agreement email within thre
 
     $this->travelTo(LocalTime::toUtc('2027-06-08 12:00'));
     $this->artisan('emails:reminders')->assertSuccessful();
-    expect(sent(EmailKind::AgreementReady))->toHaveCount($r->agreements()->exists() ? 1 : 0)->and(sent(EmailKind::PickupReminder))->toHaveCount(0);
+    expect(emailsSent(EmailKind::AgreementReady))->toHaveCount($r->agreements()->exists() ? 1 : 0)->and(emailsSent(EmailKind::PickupReminder))->toHaveCount(0);
 
     $this->travelTo(LocalTime::toUtc('2027-06-10 09:00'));
     $this->artisan('emails:reminders')->assertSuccessful();
     $this->artisan('emails:reminders')->assertSuccessful();
-    expect(sent(EmailKind::PickupReminder))->toHaveCount(1)
-        ->and(sent(EmailKind::PickupReminder)->first()->message->heading)->toBe('See you tomorrow at 10:00 AM');
+    expect(emailsSent(EmailKind::PickupReminder))->toHaveCount(1)
+        ->and(emailsSent(EmailKind::PickupReminder)->first()->message->heading)->toBe('See you tomorrow at 10:00 AM');
 });

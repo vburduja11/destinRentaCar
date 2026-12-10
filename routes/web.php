@@ -8,6 +8,7 @@ use App\Http\Controllers\Documents\StaffDocumentController;
 use App\Http\Controllers\Manage\OpenBookingController;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
+use App\Http\Controllers\ReportCsvController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InfoPagesController;
 use App\Http\Middleware\EnsureManageAccess;
@@ -41,6 +42,7 @@ Route::get('/admin/licenses/{image}', LicenseImageController::class)->middleware
 Route::get('/admin/inspection-photos/{photo}', InspectionPhotoController::class)->middleware(['auth', 'signed'])->name('admin.inspection-photo');
 Route::get('/admin/documents/{document}', StaffDocumentController::class)->middleware('auth')->name('admin.document');
 Route::get('/admin/emails/{log}', EmailPreviewController::class)->middleware('auth')->name('admin.email');
+Route::get('/admin/reports/bookings.csv', ReportCsvController::class)->middleware('auth')->name('admin.reports.csv');
 
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');
