@@ -5,6 +5,7 @@ namespace App\Domain\Inspections;
 use App\Domain\Settings\Policy;
 use App\Models\Inspection;
 use App\Models\InspectionDamage;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
@@ -55,7 +56,38 @@ final class ReturnCompare
             $charges[] = new ChargeLine('cleaning', 'cleaning', 'Cleaning', is_int($fee) ? $fee : null, is_int($fee) ? null : 'Set the cleaning fee in rule 12 first.');
         }
 
+        $late = $this->lateLine($return);
+        if ($late !== null) {
+            $charges[] = $late;
+        }
+
         return new ReturnComparison($pickup, $return, $driven, $allowed, $fuelDown, $cleaningWorse, $newDamages, $charges);
+    }
+
+    /**
+     * Rule 11: once the car is back later than the booked return plus the grace minutes, every started hour
+     * (or day) from the booked return time is charged. A self-service drop-off counts from when the renter
+     * dropped the car off, not from when staff got to it.
+     */
+    private function lateLine(Inspection $return): ?ChargeLine
+    {
+        $reservation = $return->reservation;
+        $backAt = CarbonImmutable::instance($reservation->dropped_off_at ?? $return->created_at);
+        $dueAt = CarbonImmutable::instance($reservation->return_at);
+        $grace = $this->policy->get('trip.late_return_grace_minutes');
+        $lateMinutes = (int) ceil($dueAt->diffInMinutes($backAt, false));
+        if ($lateMinutes <= (is_int($grace) ? $grace : 0)) {
+            return null;
+        }
+
+        $perDay = $this->policy->get('money.late_return_fee_per') === 'day';
+        $units = (int) ceil($lateMinutes / ($perDay ? 1440 : 60));
+        $label = 'Late return · '.$units.' '.str($perDay ? 'day' : 'hour')->plural($units);
+        $fee = $this->policy->get('money.late_return_fee_cents');
+
+        return is_int($fee)
+            ? new ChargeLine('late_return', 'late_return', $label, $units * $fee, quantity: $units)
+            : new ChargeLine('late_return', 'late_return', $label, null, 'Set the late fee in rule 11 first.', $units);
     }
 
     private function allowance(Inspection $return): ?int

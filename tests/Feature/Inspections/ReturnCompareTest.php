@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Inspections\ChargeLine;
 use App\Domain\Inspections\Fuel;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\InspectionStatus;
@@ -110,4 +111,75 @@ it('adds 7% sales tax on refuel, miles and cleaning, but not on damage (rule 27)
     // Spec sample: refuel $24.75 + 12 miles $3.00 + cleaning $45.00 → $72.75 taxed; $180 damage untaxed.
     expect($charges->taxOn([['fuel', 2475], ['mileage', 300], ['cleaning', 4500], ['damage', 18000]]))->toBe(509)
         ->and($charges->taxLabel())->toBe('Sales tax 7%');
+});
+
+// ── Rule 11: late return (QA BUG-04) ─ the booking ends 2027-06-14 15:00 UTC; the return started at 16:00.
+
+function lateLine(object $test): ?ChargeLine
+{
+    return collect(app(ReturnCompare::class)->for($test->return->fresh())->charges)->keyBy('key')->get('late_return');
+}
+
+it('rule 11: no late fee inside the grace period', function () {
+    setPolicy('trip.late_return_grace_minutes', 60);
+    setPolicy('money.late_return_fee_cents', 1500);
+    setPolicy('money.late_return_fee_per', 'hour');
+
+    expect(lateLine($this))->toBeNull();
+});
+
+it('rule 11: after the grace period, charges every started hour from the booked return time', function () {
+    setPolicy('trip.late_return_grace_minutes', 30);
+    setPolicy('money.late_return_fee_cents', 1500);
+    setPolicy('money.late_return_fee_per', 'hour');
+    $this->return->update(['created_at' => '2027-06-14 17:10:00']);
+
+    $line = lateLine($this);
+    expect($line->kind)->toBe('late_return')
+        ->and($line->label)->toBe('Late return · 3 hours')
+        ->and($line->amountCents)->toBe(4500)
+        ->and($line->quantity)->toBe(3);
+});
+
+it('rule 11: charges per started day when the owner chose per day', function () {
+    setPolicy('trip.late_return_grace_minutes', 60);
+    setPolicy('money.late_return_fee_cents', 5000);
+    setPolicy('money.late_return_fee_per', 'day');
+    $this->return->update(['created_at' => '2027-06-15 17:00:00']);
+
+    expect(lateLine($this)->label)->toBe('Late return · 2 days')->and(lateLine($this)->amountCents)->toBe(10000);
+});
+
+it('rule 11: a self-service drop-off counts from when the renter dropped the car off', function () {
+    setPolicy('trip.late_return_grace_minutes', 30);
+    setPolicy('money.late_return_fee_cents', 1500);
+    setPolicy('money.late_return_fee_per', 'hour');
+    $this->reservation->update(['dropped_off_at' => '2027-06-14 15:20:00']);
+    $this->return->update(['created_at' => '2027-06-14 19:00:00']);
+
+    expect(lateLine($this))->toBeNull();
+});
+
+it('rule 11: never invents a late fee the owner has not set', function () {
+    setPolicy('trip.late_return_grace_minutes', 30);
+    setPolicy('money.late_return_fee_cents', null);
+
+    expect(lateLine($this)->amountCents)->toBeNull()->and(lateLine($this)->missing)->toBe('Set the late fee in rule 11 first.');
+});
+
+it('rule 11 + 27: the late fee is added with sales tax', function () {
+    setPolicy('money.sales_tax_bps', 700);
+    setPolicy('money.return_charges_taxed', ['late_return']);
+    setPolicy('trip.late_return_grace_minutes', 30);
+    setPolicy('money.late_return_fee_cents', 2000);
+    setPolicy('money.late_return_fee_per', 'hour');
+
+    Livewire::test(ReturnComparePage::class, ['inspection' => $this->return->id])
+        ->assertSee('Late return · 1 hour')
+        ->set('selected', ['late_return'])
+        ->call('addCharges')
+        ->assertHasNoErrors();
+
+    expect(ReservationLine::query()->orderBy('id')->get()->map(fn ($l) => [$l->kind, $l->amount_cents])->all())
+        ->toBe([['late_return', 2000], ['tax', 140]]);
 });
