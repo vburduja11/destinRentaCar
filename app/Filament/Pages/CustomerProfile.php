@@ -3,15 +3,20 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Payments\PaymentStatus;
+use App\Domain\Privacy\CustomerPrivacy;
 use App\Domain\Reservations\ReservationStatus;
 use App\Models\Customer;
 use App\Models\Driver;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Reservation;
+use App\Models\User;
+use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
 /**
@@ -83,6 +88,32 @@ class CustomerProfile extends Page
 
         return Driver::query()->where('customer_id', $c->id)->where('name', $c->name)->latest('id')->first()
             ?? Driver::query()->where('customer_id', $c->id)->latest('id')->first();
+    }
+
+    /** Notion I8 customer data request (Owner only): a copy, or anonymise keeping the financial records. */
+    protected function getHeaderActions(): array
+    {
+        $owner = fn (): bool => Auth::user()?->can('customers.privacy') ?? false;
+
+        return [
+            Action::make('exportData')->label('Export data')->color('gray')->visible($owner)
+                ->url(fn () => route('admin.customers.export', $this->customer())),
+            Action::make('anonymise')->label('Anonymise')->color('danger')->visible($owner)
+                ->requiresConfirmation()->modalHeading('Anonymise this customer?')
+                ->modalDescription('Removes their name, contact details, ID numbers, license photos, saved card and the stored copies of their emails. Bookings, payments and agreements stay for the records the law requires. This cannot be undone.')
+                ->action(function () {
+                    $user = Auth::user();
+                    abort_unless($user instanceof User && $user->can('customers.privacy'), 403);
+                    try {
+                        app(CustomerPrivacy::class)->anonymise($this->customer(), $user);
+                    } catch (ValidationException $e) {
+                        Notification::make()->danger()->title((string) collect($e->errors())->flatten()->first())->send();
+
+                        return;
+                    }
+                    Notification::make()->success()->title('Customer anonymised')->send();
+                }),
+        ];
     }
 
     public function reveal(): void

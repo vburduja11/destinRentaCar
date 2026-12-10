@@ -6,6 +6,15 @@
 | Turned off on Dec 9 at the owner's request; rule statuses are still stored, so this can be turned back on.
 */
 return [
+    // Notion I8 retention, in days (the "e.g." values there; owner to confirm). Bookings, payments, agreements
+    // and inspections are never pruned here: their period needs the owner's accountant.
+    'retention' => [
+        'stripe_events' => (int) env('DRC_KEEP_WEBHOOK_DAYS', 90),
+        'email_logs' => (int) env('DRC_KEEP_EMAIL_LOG_DAYS', 365),
+        'activity_log' => (int) env('DRC_KEEP_ACTIVITY_DAYS', 730),
+        'expired_holds' => (int) env('DRC_KEEP_EXPIRED_HOLD_DAYS', 1),
+    ],
+
     // Staff must use an authenticator app to log in (Notion I8). Off until launch so test logins stay simple.
     'mfa_required' => (bool) env('DRC_MFA_REQUIRED', env('APP_ENV') === 'production'),
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
+use App\Http\Controllers\CustomerExportController;
 use App\Http\Controllers\Documents\EmailPreviewController;
 use App\Http\Controllers\Documents\RenterDocumentController;
 use App\Http\Controllers\Documents\StaffDocumentController;
@@ -43,6 +44,7 @@ Route::get('/admin/inspection-photos/{photo}', InspectionPhotoController::class)
 Route::get('/admin/documents/{document}', StaffDocumentController::class)->middleware('auth')->name('admin.document');
 Route::get('/admin/emails/{log}', EmailPreviewController::class)->middleware('auth')->name('admin.email');
 Route::get('/admin/reports/bookings.csv', ReportCsvController::class)->middleware('auth')->name('admin.reports.csv');
+Route::get('/admin/customers/{customer}/export', CustomerExportController::class)->middleware('auth')->name('admin.customers.export');
 
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');
