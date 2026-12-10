@@ -1,9 +1,14 @@
 <?php
 
+use App\Domain\Fleet\VehicleMoney;
 use App\Domain\Fleet\VehicleStatus;
+use App\Domain\Payments\PaymentStatus;
+use App\Domain\Reservations\ReservationStatus;
 use App\Filament\Resources\Vehicles\Pages\CreateVehicle;
 use App\Filament\Resources\Vehicles\Pages\ListVehicles;
 use App\Filament\Resources\Vehicles\Pages\ViewVehicle;
+use App\Models\Payment;
+use App\Models\Reservation;
 use App\Models\Vehicle;
 use App\Models\VehicleClass;
 use App\Support\LocalTime;
@@ -84,6 +89,20 @@ it('shows the vehicle detail like Figma A09b', function () {
         ->assertSeeInOrder(['Money from this car', 'Earned', '$0', 'Costs', '$89', 'Net', '−$89', 'Days rented', 'Utilisation'])
         ->assertSeeInOrder(['Bookings', 'Costs', 'Blocks', 'Photos', 'Inspections', 'Damage history'])
         ->assertSee('Block dates')->assertSee('Add cost')->assertSee('Edit car');
+});
+
+it('earns from the bookings the car was rented on: money paid this year, days and utilisation', function () {
+    $this->travelTo(LocalTime::toUtc('2027-01-10 12:00'));
+    $car = Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['plate' => 'SAMPLE3']);
+    $car->costs()->create(['type' => 'service', 'amount_cents' => 8900, 'incurred_on' => now()]);
+    $trip = Reservation::factory()->create(['vehicle_class_id' => $this->mustang->id, 'vehicle_id' => $car->id, 'status' => ReservationStatus::Returned,
+        'pickup_at' => LocalTime::toUtc('2027-01-03 10:00'), 'return_at' => LocalTime::toUtc('2027-01-08 10:00'), 'days' => 5]);
+    Payment::create(['reservation_id' => $trip->id, 'customer_id' => $trip->customer_id, 'purpose' => 'booking', 'method' => 'card', 'status' => PaymentStatus::Succeeded,
+        'amount_cents' => 50000, 'idempotency_key' => 'k1', 'paid_at' => LocalTime::toUtc('2027-01-02 09:00')]);
+    Reservation::factory()->create(['vehicle_class_id' => $this->mustang->id, 'vehicle_id' => $car->id, 'status' => ReservationStatus::Cancelled,
+        'pickup_at' => LocalTime::toUtc('2027-01-04 10:00'), 'return_at' => LocalTime::toUtc('2027-01-05 10:00'), 'days' => 1]);
+
+    expect(app(VehicleMoney::class)->forYear($car))->toMatchArray(['earned' => 50000, 'costs' => 8900, 'net' => 41100, 'days' => 5, 'utilisation' => 50]);
 });
 
 it('adds a cost in dollars and stores cents with the staff member', function () {
