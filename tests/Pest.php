@@ -2,6 +2,9 @@
 
 use App\Domain\Agreements\AgreementIssuer;
 use App\Domain\Delivery\Place;
+use App\Domain\Payments\FakePaymentGateway;
+use App\Domain\Payments\PaymentGateway;
+use App\Domain\Payments\PaymentStatus;
 use App\Domain\Reservations\HoldManager;
 use App\Domain\Reservations\ReservationStatus;
 use App\Domain\Reservations\TripRequest;
@@ -192,4 +195,23 @@ function reservationWithAgreement(string $number, string $name, string $pickupUt
     ]);
 
     return app(AgreementIssuer::class)->issue($reservation);
+}
+
+/**
+ * Phase 10: a confirmed booking paid with a saved card (Stripe customer + payment method), as after checkout.
+ * The fake gateway is bound for the test and returned.
+ */
+function bookingWithSavedCard(object $test, string $number = 'DRC-10458', string $name = 'Jordan A. Reyes', string $pickupUtc = '2027-06-11 15:00'): Reservation
+{
+    $test->gateway ??= new FakePaymentGateway;   // one gateway per test, however many bookings
+    app()->instance(PaymentGateway::class, $test->gateway);
+    $reservation = reservationWithAgreement($number, $name, $pickupUtc)->reservation;
+    $reservation->customer->update(['stripe_customer_id' => 'cus_fake_'.str($number)->slug('')]);
+    $reservation->payments()->create([
+        'customer_id' => $reservation->customer_id, 'purpose' => 'booking', 'method' => 'card', 'status' => PaymentStatus::Succeeded,
+        'amount_cents' => $reservation->total_cents, 'idempotency_key' => 'res:'.$number.':booking:test', 'stripe_payment_intent_id' => 'pi_fake_booking_'.str($number)->slug(''),
+        'stripe_payment_method_id' => 'pm_fake_saved', 'card_brand' => 'visa', 'card_last4' => '4242', 'paid_at' => now(),
+    ]);
+
+    return $reservation->fresh();
 }

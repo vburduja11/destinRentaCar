@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('holds:release-expired')->everyMinute()->withoutOverlapping();
 Schedule::command('licenses:purge')->dailyAt('03:15')->withoutOverlapping();
+Schedule::command('deposits:run')->everyFifteenMinutes()->withoutOverlapping();

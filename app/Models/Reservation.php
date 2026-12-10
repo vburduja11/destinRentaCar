@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Deposits\RefundStatus;
 use App\Domain\Payments\PaymentStatus;
 use App\Domain\Reservations\ReservationStatus;
 use App\Models\Concerns\LogsFleetActivity;
@@ -92,12 +93,29 @@ class Reservation extends Model
         return $this->hasMany(Payment::class);
     }
 
-    /** Total less money received (refunds join in Phase 10). Deposits are holds, not payments. */
+    /**
+     * Balance = total + charges added since (return charges, refund adjustments) − payments + refunds (spec §10).
+     * A deposit hold is not a payment; only the part kept from it is.
+     */
     public function balanceCents(): int
     {
         $paid = (int) $this->payments()->where('status', PaymentStatus::Succeeded)->where('purpose', '!=', 'deposit')->sum('amount_cents');
+        $lines = (int) $this->lines()->sum('amount_cents');
+        $refunded = (int) $this->refunds()->whereIn('status', [RefundStatus::Pending, RefundStatus::Succeeded])->sum('amount_cents');
 
-        return $this->total_cents - $paid;
+        return $this->total_cents + $lines - $paid + $refunded;
+    }
+
+    /** @return HasMany<Deposit, $this> */
+    public function deposits(): HasMany
+    {
+        return $this->hasMany(Deposit::class)->orderBy('attempt');
+    }
+
+    /** @return HasMany<Refund, $this> */
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(Refund::class);
     }
 
     /** @return BelongsToMany<Driver, $this> */

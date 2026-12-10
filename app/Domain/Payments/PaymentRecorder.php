@@ -4,6 +4,7 @@ namespace App\Domain\Payments;
 
 use App\Domain\Agreements\AgreementIssuer;
 use App\Domain\Delivery\Place;
+use App\Domain\Deposits\Deposits;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Reservations\AvailabilityService;
 use App\Domain\Reservations\ReservationStatus;
@@ -23,7 +24,11 @@ use Illuminate\Support\Facades\DB;
  */
 final class PaymentRecorder
 {
-    public function __construct(private readonly AvailabilityService $availability, private readonly AgreementIssuer $agreements) {}
+    public function __construct(
+        private readonly AvailabilityService $availability,
+        private readonly AgreementIssuer $agreements,
+        private readonly Deposits $deposits,
+    ) {}
 
     /** Marks the payment paid and, for a booking payment, turns its hold into a confirmed reservation. */
     public function succeeded(PaymentIntentResult $intent): ?Reservation
@@ -137,6 +142,9 @@ final class PaymentRecorder
 
         // The rental agreement (RA-…) with today's terms, to sign online or at pickup (rule 25).
         $this->agreements->issue($reservation);
+
+        // Rule 5: a hold placed by itself (before pickup or at booking) waits in the queue; at pickup, staff place it.
+        $this->deposits->schedule($reservation);
 
         $hold->update(['converted_at' => now()]);
         $payment->update(['reservation_id' => $reservation->id]);

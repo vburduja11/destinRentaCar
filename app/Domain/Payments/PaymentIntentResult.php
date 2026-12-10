@@ -13,7 +13,15 @@ final readonly class PaymentIntentResult
         public ?string $declineCode = null,
         public ?CardDetails $card = null,
         public ?string $paymentMethodId = null,
+        public ?\DateTimeImmutable $captureBefore = null,   // holds: Stripe's deadline to capture, never assumed
+        public int $amountReceivedCents = 0,
     ) {}
+
+    /** A manual-capture hold that is placed and waiting. */
+    public function isHeld(): bool
+    {
+        return $this->status === 'requires_capture';
+    }
 
     public function succeeded(): bool
     {
