@@ -89,13 +89,14 @@
                     </div>
                     @break
                 @case('inspections')
-                    <x-drc.empty>No inspections for this car yet.</x-drc.empty>
+                    @include('filament.fleet.partials.vehicle-inspections', ['inspections' => \App\Models\Inspection::query()->with(['reservation', 'staff'])->where('vehicle_id', $car->id)->latest('completed_at')->latest('id')->get()])
                     @break
                 @case('damage')
-                    <x-drc.empty>No damage recorded for this car.</x-drc.empty>
+                    @include('filament.fleet.partials.vehicle-damage', ['damages' => \App\Models\InspectionDamage::query()->with('inspection.reservation')->whereNull('carried_from_id')
+                        ->whereHas('inspection', fn ($q) => $q->where('vehicle_id', $car->id))->latest('id')->get()])
                     @break
                 @default
-                    <x-drc.empty>No bookings for this car yet.</x-drc.empty>
+                    @include('filament.fleet.partials.vehicle-bookings', ['bookings' => $car->reservations()->with('customer')->whereNot('status', \App\Domain\Reservations\ReservationStatus::Cancelled)->latest('pickup_at')->get()])
             @endswitch
         </div>
     </div>
