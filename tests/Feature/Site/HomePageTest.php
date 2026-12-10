@@ -13,8 +13,8 @@ beforeEach(function () {
 it('shows the hero, navigation and search from the design', function () {
     $this->get('/')
         ->assertOk()
-        ->assertSee('lang="en"', false)
-        ->assertSeeInOrder(['Rent a car', 'Delivery', 'How it works', 'FAQ', 'My booking'])
+        ->assertSee('lang="en-US"', false)
+        ->assertSeeInOrder(['Rent a car', 'Cars', 'Locations', 'How it works', 'FAQ', 'My booking'])
         ->assertSee('Drive the')
         ->assertSee('Emerald')
         ->assertSee('Destin · 30A · Miramar Beach')

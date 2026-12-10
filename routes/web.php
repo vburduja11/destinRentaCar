@@ -1,5 +1,6 @@
 <?php
 
+use App\Domain\Site\Seo\LandingPages;
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
 use App\Http\Controllers\BookPhoneController;
@@ -14,6 +15,8 @@ use App\Http\Controllers\ReportCsvController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InfoPagesController;
+use App\Http\Controllers\Site\LandingPagesController;
+use App\Http\Controllers\Site\ShareCardController;
 use App\Http\Middleware\EnsureManageAccess;
 use App\Livewire\Booking\BookingFlow;
 use App\Livewire\Booking\SignAgreement;
@@ -52,6 +55,22 @@ Route::get('/admin/documents/{document}', StaffDocumentController::class)->middl
 Route::get('/admin/emails/{log}', EmailPreviewController::class)->middleware('auth')->name('admin.email');
 Route::get('/admin/reports/bookings.csv', ReportCsvController::class)->middleware('auth')->name('admin.reports.csv');
 Route::get('/admin/customers/{customer}/export', CustomerExportController::class)->middleware('auth')->name('admin.customers.export');
+
+// Search landing pages: car types and places (SEO part 3), from the fleet and the settings.
+Route::get('/cars', [LandingPagesController::class, 'cars'])->name('cars.index');
+Route::get('/cars/{slug}', [LandingPagesController::class, 'car'])->where('slug', '[a-z0-9-]+')->name('cars.show');
+Route::get('/locations', [LandingPagesController::class, 'places'])->name('locations.index');
+Route::get('/locations/{slug}', [LandingPagesController::class, 'place'])->where('slug', '[a-z0-9-]+')->name('locations.show');
+
+// Share card sources for scripts/share-images.mjs (never in production).
+if (! app()->isProduction()) {
+    Route::get('/_share', [ShareCardController::class, 'index']);
+    Route::get('/_share/{key}', [ShareCardController::class, 'show'])->where('key', '[a-z0-9-]+');
+}
+
+// Old destinrentacar.com addresses (/en, /en/category/14, /en/single-car/…) move here for good.
+Route::get('/en/{path?}', fn (LandingPages $pages, ?string $path = null) => redirect($pages->oldPath('en/'.($path ?? '')), 301))
+    ->where('path', '.*')->name('old-site');
 
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');

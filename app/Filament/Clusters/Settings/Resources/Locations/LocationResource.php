@@ -55,6 +55,8 @@ class LocationResource extends Resource
                 TextInput::make('state')->default('FL')->disabled()->dehydrated()->helperText('Florida only.'),
                 TextInput::make('zip')->label('ZIP')->length(5)->regex('/^3[2-4]\d{3}$/')->validationMessages(['regex' => 'Use a Florida ZIP code.']),
                 Textarea::make('instructions')->label('Meeting instructions')->rows(3)->columnSpanFull(),
+                TextInput::make('drive_miles')->label('Miles from our office')->numeric()->minValue(0)->maxValue(500)->helperText('Shown on the website page for this place.'),
+                TextInput::make('drive_minutes')->label('Drive time from our office')->numeric()->minValue(0)->maxValue(600)->suffix('minutes'),
             ]),
             Section::make('Fee')->description('Empty airport fee = the rule 15 airport fee.')->columns(3)->schema([
                 Select::make('fee_type')->label('Fee')->options(LocationFeeType::options())->required(),

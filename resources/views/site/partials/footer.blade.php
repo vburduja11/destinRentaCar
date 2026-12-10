@@ -13,7 +13,14 @@
                     <a href="mailto:{{ $business->email() }}" class="flex items-center gap-2.5 text-body-s text-[#cfdbdc] hover:text-white"><x-site-message class="size-[18px] text-gulf" aria-hidden="true" />{{ $business->email() }}</a>
                 @endif
             </div>
+            @php
+                $landing = app(\App\Domain\Site\Seo\LandingPages::class);
+                $carLinks = collect($landing->carSlugs())->mapWithKeys(fn ($s) => [str_replace(' Rental', '', \App\Domain\Site\Seo\LandingPages::CARS[$s]['label']) => route('cars.show', $s)])->all();
+                $placeLinks = collect($landing->placeSlugs())->mapWithKeys(fn ($s) => [$landing->isAirport($s) ? strtoupper(\App\Domain\Site\Seo\LandingPages::PLACES[$s]['location']).' airport' : \App\Domain\Site\Seo\LandingPages::PLACES[$s]['name'] => route('locations.show', $s)])->all();
+            @endphp
             @foreach ([
+                'Cars' => $carLinks,
+                'Locations' => $placeLinks,
                 'Explore' => ['Home' => route('home'), 'Rent a Car' => route('book'), 'About' => route('home').'#why', 'How it works' => route('how-it-works'), 'FAQ' => route('faq'), 'Contact' => route('home').'#contact'],
                 'Legal' => ['Rental Terms' => route('legal', 'terms'), 'Privacy' => route('legal', 'privacy'), 'Cancellation' => route('legal', 'cancellation')],
                 'Booking' => ['Manage my booking' => route('booking.manage'), 'Delivery & pickup' => route('delivery'), 'Extras' => route('book')],

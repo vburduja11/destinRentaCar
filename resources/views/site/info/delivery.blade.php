@@ -146,6 +146,16 @@
                     </li>
                 @endforeach
             </ul>
+            {{-- Guides per place (SEO part 3): how pickup works there, fees and the map. --}}
+            @php $landing = app(\App\Domain\Site\Seo\LandingPages::class); @endphp
+            <nav aria-label="Place guides" class="flex flex-col gap-3" x-reveal>
+                <p class="text-label-m font-medium text-ink">Guides for each place</p>
+                <ul class="flex flex-wrap gap-2">
+                    @foreach ($landing->placeSlugs() as $slug)
+                        <li><a href="{{ route('locations.show', $slug) }}" class="drc-press inline-flex rounded-full border border-border-strong bg-surface px-4 py-2 text-label-m font-medium text-ink hover:bg-brand-soft">{{ \App\Domain\Site\Seo\LandingPages::PLACES[$slug]['name'] }}</a></li>
+                    @endforeach
+                </ul>
+            </nav>
         </section>
     </div>
 
