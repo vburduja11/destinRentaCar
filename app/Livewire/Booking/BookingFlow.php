@@ -32,6 +32,7 @@ use App\Support\LocalTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Validation\Validator;
 use Livewire\Attributes\Computed;
@@ -104,6 +105,14 @@ class BookingFlow extends Component
     public array $license = ['number' => '', 'state' => '', 'issued' => '', 'expires' => ''];
 
     public bool $consent = false;
+
+    /** Honeypot (Notion I8): bots fill every field; people never see this one. */
+    public string $website = '';
+
+    /** Rate limits per visitor (Notion I8): car holds and payment starts in 10 minutes. */
+    public const HOLD_LIMIT = 30;
+
+    public const PAY_LIMIT = 10;
 
     /** Photos on their way in (Livewire temporary uploads); stored as encrypted WebP when the step is saved. */
     public ?TemporaryUploadedFile $licensePhoto = null;
@@ -207,6 +216,13 @@ class BookingFlow extends Component
         if ($class === null || $this->tripErrors !== []) {
             return;
         }
+        $key = 'booking-hold:'.request()->ip();
+        if (RateLimiter::tooManyAttempts($key, self::HOLD_LIMIT)) {
+            $this->addError('hold', 'Too many tries. Please wait a few minutes, or call us and we will book it for you.');
+
+            return;
+        }
+        RateLimiter::hit($key, 600);
         $previous = $this->chosen;
         $this->chosen = $class->slug;
         if (! $this->syncHold()) {
@@ -395,6 +411,13 @@ class BookingFlow extends Component
             ['agree.terms' => ['accepted'], 'agree.card' => ['accepted'], 'agree.same' => ['accepted']],
             ['accepted' => 'Please tick this to continue.'],
         );
+        $key = 'booking-pay:'.request()->ip();
+        if ($this->website !== '' || RateLimiter::tooManyAttempts($key, self::PAY_LIMIT)) {
+            $this->addError('pay', 'Too many tries. Please wait a few minutes, or call us and we will book it for you.');
+
+            return;
+        }
+        RateLimiter::hit($key, 600);
         if (! $this->bookable || $this->hold() === null) {
             $this->addError('pay', $this->notBookableMessage());
 

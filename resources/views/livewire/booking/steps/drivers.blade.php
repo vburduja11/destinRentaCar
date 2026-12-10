@@ -69,6 +69,8 @@
             <p class="text-body-s text-ink"><span class="block font-medium text-info">Our team checks your license by hand</span>Usually within a few hours. We email you when it is approved or if we need a new photo.</p>
         </div>
         <p class="text-caption font-medium text-ink-secondary">Photos are converted to WebP and the originals are not kept. They are stored encrypted and only seen by staff who check them.</p>
+        {{-- Honeypot (Notion I8): people never see or fill it. --}}
+        <div class="relative"><div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label>Leave this empty<input type="text" wire:model="website" tabindex="-1" autocomplete="off"></label></div></div>
         <label class="flex items-start gap-3 text-body-s text-ink">
             <input type="checkbox" wire:model="consent" class="mt-0.5 size-5 shrink-0 rounded-md accent-ink" @error('consent') aria-invalid="true" @enderror>
             <span>I agree that {{ $business->name() }} staff can view my license and insurance photos to check them.</span>

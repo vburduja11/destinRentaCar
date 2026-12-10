@@ -32,6 +32,9 @@ class FindBooking extends Component
     #[Locked]
     public string $state = 'form';
 
+    /** Honeypot: bots fill every field; people never see this one. */
+    public string $website = '';
+
     #[Locked]
     public string $sentTo = '';
 
@@ -42,6 +45,11 @@ class FindBooking extends Component
 
     public function sendLink(ManageAccess $access): void
     {
+        if ($this->website !== '') {
+            $this->state = 'sent';   // looks the same to a bot; nothing is sent
+
+            return;
+        }
         $reservation = $this->lookup($access);
         if ($this->state === 'too_many' || $this->state === 'not_found') {
             return;
@@ -54,6 +62,11 @@ class FindBooking extends Component
 
     public function sendCode(ManageAccess $access): void
     {
+        if ($this->website !== '') {
+            $this->state = 'code';
+
+            return;
+        }
         $reservation = $this->lookup($access);
         if ($this->state === 'too_many' || $this->state === 'not_found') {
             return;
