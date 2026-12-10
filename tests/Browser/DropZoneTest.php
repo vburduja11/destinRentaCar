@@ -74,3 +74,25 @@ it('shows the steps still needed in red at the top (screenshot)', function () {
     visit($this->open)->resize(1440, 1100)->assertSee('Send your license')->assertSee('Needed before pickup')
         ->assertNoJavaScriptErrors()->screenshot(true, 'p14-manage-todo');
 });
+
+it('turns an iPhone HEIC photo into a JPEG in the browser before it uploads', function () {
+    $heic = base64_encode((string) file_get_contents(base_path('tests/Fixtures/license.heic')));
+    $page = visit($this->open)->resize(1440, 900);
+    $page->navigate(route('manage.photo', [$this->reservation->number, $this->sam->public_id], false))->assertSee('Upload a new photo');
+
+    // What leaves the browser: Livewire sends the photo in an XHR FormData (files[]).
+    $page->assertScript(<<<JS
+        (async () => {
+            const send = XMLHttpRequest.prototype.send;
+            XMLHttpRequest.prototype.send = function (body) {
+                if (body instanceof FormData) window.__sent = body.getAll('files[]').map((f) => f.name + ' ' + f.type);
+                return send.call(this, body);
+            };
+            const bytes = Uint8Array.from(atob('{$heic}'), (c) => c.charCodeAt(0));
+            const state = Alpine.\$data(document.querySelector('[data-drop="license"]'));
+            state.take([new File([bytes], 'IMG_0420.HEIC', { type: 'image/heic' })]);
+            for (let i = 0; i < 150 && ! window.__sent; i++) await new Promise((r) => setTimeout(r, 100));
+            return JSON.stringify(window.__sent ?? state.error);
+        })()
+    JS, '["IMG_0420.jpg image/jpeg"]');
+});

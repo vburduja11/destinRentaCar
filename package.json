@@ -24,6 +24,7 @@
     "dependencies": {
         "@alpinejs/intersect": "^3.17.6",
         "alpinejs": "^3.17.6",
+        "heic2any": "^0.0.4",
         "signature_pad": "^5.1.9"
     }
 }

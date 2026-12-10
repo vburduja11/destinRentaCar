@@ -70,3 +70,10 @@ it('sends the security headers on admin pages too', function () {
     $this->actingAs(manager());
     expect($this->get('/admin')->headers->get('Content-Security-Policy'))->toContain("frame-ancestors 'self'");
 });
+
+it('lets the iPhone photo converter run its worker, and nothing else from blob:', function () {
+    $csp = (string) $this->get('/')->headers->get('Content-Security-Policy');
+
+    expect($csp)->toContain("worker-src 'self' blob:")
+        ->and($csp)->not->toMatch('/script-src[^;]*blob:/');
+});

@@ -24,6 +24,7 @@ use App\Domain\Site\FaqCatalog;
 use App\Domain\Site\SiteCatalog;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Site\HomeController;
+use App\Livewire\Concerns\ClearsPhotoErrors;
 use App\Models\Addon;
 use App\Models\Driver;
 use App\Models\Location;
@@ -60,6 +61,7 @@ use Stripe\Exception\ApiErrorException;
 #[Layout('site.booking-layout')]
 class BookingFlow extends Component
 {
+    use ClearsPhotoErrors;
     use WithFileUploads;
 
     /** @var array<string, string> step key => label, in order. Numbers in the stepper start at 2. */

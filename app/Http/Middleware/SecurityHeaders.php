@@ -57,6 +57,8 @@ class SecurityHeaders
             "frame-ancestors 'self'",
             "base-uri 'self'",
             "object-src 'none'",
+            // heic2any converts iPhone photos in a Web Worker started from a blob: URL (QA BUG-03).
+            "worker-src 'self' blob:",
         ]);
     }
 }
