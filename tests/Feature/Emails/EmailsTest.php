@@ -145,15 +145,9 @@ it('sends the pickup reminder the day before and the agreement email within thre
         ->and(emailsSent(EmailKind::PickupReminder)->first()->message->heading)->toBe('See you tomorrow at 10:00 AM');
 });
 
-it('shows the website logo at the top of every HTML email, embedded so it shows without remote images', function () {
+it('shows the website logo at the top of every HTML email, linked, not attached', function () {
     managedBooking($this);
-    $html = EmailLog::where('kind', 'c01')->first()->html;
-    expect($html)->toContain('alt="Destin Rent A Car"')->toContain('src="data:image/png;base64,');
 
-    Mail::swap(new MailManager(app()));
-    config(['mail.default' => 'array']);
-    app(Emails::class)->send(EmailKind::PaymentReceipt, Reservation::first());
-    $sent = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()->last()->getOriginalMessage();
-    expect($sent->getHtmlBody())->toContain('src="cid:')
-        ->and(collect($sent->getAttachments())->map(fn ($a) => $a->getContentType())->all())->toContain('image/png');
+    expect(EmailLog::where('kind', 'c01')->first()->html)->toContain('src="'.asset('images/email-logo.png').'"')->toContain('alt="Destin Rent A Car"')
+        ->and(collect(EmailLog::where('kind', 'c01')->first()->attachments)->filter(fn ($n) => str_ends_with($n, '.png')))->toBeEmpty();
 });

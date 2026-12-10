@@ -17,9 +17,8 @@
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:552px;background:#FFFFFF;border:1px solid #DDE8E6;border-radius:16px">
         <tr><td style="padding:48px 32px 32px">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-                {{-- Website logo (Figma 217:18408) as a PNG: mail clients don't show SVG. Sent mail embeds it (cid:), the stored copy inlines it. --}}
-                @php($logoPath = public_path('images/email-logo.png'))
-                <td style="{{ $font }};line-height:1"><img src="{{ isset($message) ? $message->embed($logoPath) : 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath)) }}" width="143" height="40" alt="Destin Rent A Car" style="display:block;border:0;outline:none;text-decoration:none;width:143px;height:40px"></td>
+                {{-- Website logo (Figma 217:18408) as a PNG (mail clients don't show SVG), linked from the site so nothing is attached. --}}
+                <td style="{{ $font }};line-height:1"><img src="{{ asset('images/email-logo.png') }}" width="143" height="40" alt="Destin Rent A Car" style="display:block;border:0;outline:none;text-decoration:none;width:143px;height:40px;font-size:15px;font-weight:600;color:#0F1A1C"></td>
                 @if ($m->pill)
                     <td align="right"><span style="display:inline-block;background:{{ $pillBg }};color:{{ $pillFg }};border-radius:999px;padding:6px 12px;font-size:13px;font-weight:500">{{ $m->pill }}</span></td>
                 @endif
