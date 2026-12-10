@@ -65,3 +65,10 @@ it('issues a new agreement PDF naming the car when the pickup inspection finishe
         ->and(app(Documents::class)->contents($latest))->toStartWith('%PDF');
     expect(agreementText($this->r->fresh(), $this->agreement))->toContain('Plate FL SAMPLE3');
 });
+
+it('fits the terms on one page in two columns: the agreement is 3 pages, signatures on page 3', function () {
+    $pdf = app(Documents::class)->pdf(DocumentKind::Agreement, $this->r, $this->agreement);
+
+    expect(preg_match_all('#/Type\s*/Page[^s]#', $pdf))->toBe(3)
+        ->and(agreementText($this->r, $this->agreement))->toContain('Terms on page 2. Signatures on page 3.');
+});
