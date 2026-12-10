@@ -4,12 +4,12 @@ namespace App\Http\Controllers\Payments;
 
 use App\Domain\Agreements\AgreementIssuer;
 use App\Domain\Agreements\AgreementSigning;
+use App\Domain\Documents\CalendarInvite;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
 use App\Domain\Settings\BusinessIdentity;
 use App\Models\Payment;
 use App\Models\Reservation;
-use App\Support\LocalTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -78,27 +78,10 @@ class BookingController
     }
 
     /** An .ics file with the pickup, in UTC. */
-    public function calendar(string $number, BusinessIdentity $business): Response
+    public function calendar(string $number, CalendarInvite $invite): Response
     {
-        $reservation = Reservation::query()->with(['vehicleClass', 'pickupLocation'])->where('number', $number)->firstOrFail();
-        $where = $reservation->pickupLocation->name ?? trim(($reservation->pickup_address ?? '').' '.($reservation->pickup_zip ?? ''));
-        $esc = fn (string $v) => addcslashes($v, ",;\\\n");
-
-        $ics = implode("\r\n", [
-            'BEGIN:VCALENDAR',
-            'VERSION:2.0',
-            'PRODID:-//'.$esc($business->name()).'//Booking//EN',
-            'BEGIN:VEVENT',
-            'UID:'.$reservation->number.'@'.parse_url((string) config('app.url'), PHP_URL_HOST),
-            'DTSTAMP:'.now()->utc()->format('Ymd\THis\Z'),
-            'DTSTART:'.$reservation->pickup_at->utc()->format('Ymd\THis\Z'),
-            'DTEND:'.$reservation->pickup_at->utc()->addMinutes(30)->format('Ymd\THis\Z'),
-            'SUMMARY:'.$esc('Pickup: '.$reservation->number.' · '.$reservation->vehicleClass->displayName()),
-            'LOCATION:'.$esc($where),
-            'DESCRIPTION:'.$esc('Return '.LocalTime::format($reservation->return_at, 'D, M j · g:i A').'. Manage your booking at '.route('booking.manage').'.'),
-            'END:VEVENT',
-            'END:VCALENDAR',
-        ])."\r\n";
+        $reservation = Reservation::query()->where('number', $number)->firstOrFail();
+        $ics = $invite->for($reservation);
 
         return response($ics, 200, [
             'Content-Type' => 'text/calendar; charset=utf-8',

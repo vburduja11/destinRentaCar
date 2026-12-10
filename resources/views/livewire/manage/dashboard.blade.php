@@ -106,6 +106,21 @@
                 </ul>
             </section>
 
+            {{-- Airport self-service pickup (spec §15): where the car and keys are, once staff parked it --}}
+            @if ($handoff && $r->status === ReservationStatus::Confirmed)
+                <section class="{{ $box }}" aria-labelledby="m-handoff">
+                    <div class="flex items-center gap-3"><span class="{{ $icon }}"><x-site-airport class="size-4" aria-hidden="true" /></span><h2 id="m-handoff" class="text-h4 font-semibold text-ink">Your car is at the airport</h2></div>
+                    <p class="text-body-m text-ink-secondary">Welcome to Destin! Everything is ready. Find the car, take the keys and enjoy your vacation.</p>
+                    <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-body-m">
+                        <dt class="text-ink-secondary">Parking</dt><dd class="font-medium text-ink">{{ $handoff->parking }}</dd>
+                        @if ($handoff->color)<dt class="text-ink-secondary">Color</dt><dd class="font-medium text-ink">{{ $handoff->color }}</dd>@endif
+                        @if ($r->vehicle?->plate)<dt class="text-ink-secondary">Plate</dt><dd class="font-medium text-ink">{{ $r->vehicle->plate_state }} {{ $r->vehicle->plate }}</dd>@endif
+                        <dt class="text-ink-secondary">Keys</dt><dd class="font-medium text-ink">{{ $handoff->key_spot }}</dd>
+                        @if ($handoff->key_code)<dt class="text-ink-secondary">Code</dt><dd class="font-medium text-ink">{{ $handoff->key_code }}</dd>@endif
+                    </dl>
+                </section>
+            @endif
+
             {{-- Airport self-service return (spec §15) --}}
             @if ($airportReturn && $r->status === ReservationStatus::CheckedOut)
                 <section class="{{ $box }}" aria-labelledby="m-dropoff">
@@ -238,16 +253,20 @@
             <section class="{{ $box }}" aria-labelledby="m-docs">
                 <h2 id="m-docs" class="text-h4 font-semibold text-ink">Documents</h2>
                 <ul class="flex flex-col gap-4">
+                    @foreach ($documents as $kind)
+                        <li class="flex items-center gap-3">
+                            <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary"><x-site-file class="size-4" aria-hidden="true" /></span>
+                            <p class="flex-1 text-body-m font-medium text-ink">{{ $kind->title() }}</p>
+                            <a href="{{ route('manage.document', ['number' => $r->number, 'kind' => $kind->value, 'download' => 1]) }}" class="text-label-m font-semibold text-gulf-deep hover:underline">Download<span class="sr-only"> {{ $kind->title() }} (PDF)</span></a>
+                        </li>
+                    @endforeach
+                    @unless ($agreement?->isSigned())
                     <li class="flex items-center gap-3">
                         <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary"><x-site-file class="size-4" aria-hidden="true" /></span>
                         <div class="flex-1"><p class="text-body-m font-medium text-ink">Rental agreement</p><p class="text-caption text-ink-secondary">{{ $agreement?->isSigned() ? 'Signed '.LocalTime::format($agreement->renter_signed_at ?? $agreement->clerk_signed_at ?? $agreement->updated_at, 'M j, Y') : ($agreementUrl ? 'Not signed yet' : 'Signs at pickup') }}</p></div>
                         @if ($agreementUrl)<a href="{{ $agreementUrl }}" class="text-label-m font-semibold text-gulf-deep hover:underline">Sign</a>@endif
                     </li>
-                    <li class="flex items-center gap-3">
-                        <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-subtle text-ink-secondary"><x-site-receipt class="size-4" aria-hidden="true" /></span>
-                        <div class="flex-1"><p class="text-body-m font-medium text-ink">Receipts</p><p class="text-caption text-ink-secondary">{{ $card ? 'Paid with '.$card->label() : 'Listed under Payments' }}</p></div>
-                        <a href="#payments" class="text-label-m font-semibold text-gulf-deep hover:underline">View</a>
-                    </li>
+                    @endunless
                 </ul>
             </section>
 

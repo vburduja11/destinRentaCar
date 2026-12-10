@@ -57,6 +57,35 @@
                 @else
                     <li class="py-3 text-admin-body text-ink-secondary">No delivery: pickup and return at {{ $r->pickupLocation?->siteTitle() }}.</li>
                 @endif
+                @php($air = $this->airportHandoff())
+                @if ($air['airport'])
+                    <li class="flex flex-col gap-3 py-3">
+                        <p class="text-admin-body font-semibold text-ink">Airport self-service pickup</p>
+                        <ul class="flex flex-wrap gap-2" aria-label="Before the car can be delivered">
+                            @foreach (['license' => 'License approved', 'signed' => 'Agreement signed online', 'paid' => 'Paid in full'] as $gate => $label)
+                                <li><x-status-badge :tone="$air['gates'][$gate] ? 'success' : 'warning'" :label="$label.($air['gates'][$gate] ? '' : ' · Waiting')" /></li>
+                            @endforeach
+                        </ul>
+                        @if ($air['record'])
+                            <p class="text-admin-body text-ink">Parked: {{ $air['record']->parking }}{{ $air['record']->color ? ' · '.$air['record']->color : '' }} · keys: {{ $air['record']->key_spot }}{{ $air['record']->key_code ? ' · code saved' : '' }}</p>
+                            <p class="text-label-s text-ink-secondary">Recorded {{ LocalTime::format($air['record']->recorded_at, 'M j, g:i A') }} by {{ $air['record']->recorder?->name }}</p>
+                        @endif
+                        @if (! in_array(false, $air['gates'], true) && $r->status === App\Domain\Reservations\ReservationStatus::Confirmed)
+                            @can('reservations.edit')
+                                <form wire:submit="recordHandoff" class="grid gap-3 sm:grid-cols-2">
+                                    @foreach (['parking' => ['Parking spot', 'Short-term lot · row C, spot 14', true], 'color' => ['Car color', 'Silver', false], 'key_spot' => ['Where the keys are', 'Lockbox on the driver-side rear wheel', true], 'key_code' => ['Key code (optional)', '0000', false]] as $field => [$label, $placeholder, $req])
+                                        <label class="flex flex-col gap-1 text-label-s font-medium text-ink">{{ $label }}
+                                            <input type="text" wire:model="handoff.{{ $field }}" placeholder="{{ $placeholder }}" @required($req) autocomplete="off" class="rounded-lg border border-border bg-surface px-3 py-2 text-admin-body text-ink" @if ($field === 'key_code') inputmode="numeric" @endif>
+                                            @error('handoff.'.$field)<span class="text-label-s text-danger">{{ $message }}</span>@enderror
+                                        </label>
+                                    @endforeach
+                                    <p class="text-label-s text-ink-secondary sm:col-span-2">The code is stored encrypted and shown only to the renter in their welcome email and booking.</p>
+                                    <button type="submit" class="w-fit rounded-full bg-ink px-4 py-2 text-button-m font-semibold text-white" wire:loading.attr="disabled">{{ $air['record'] ? 'Update (no new email)' : 'Save and send welcome email' }}</button>
+                                </form>
+                            @endcan
+                        @endif
+                    </li>
+                @endif
                 @break
             @case('inspections')
                 @forelse ($r->inspections()->orderBy('id')->get() as $i)
@@ -70,7 +99,6 @@
                 @endforelse
                 @break
             @case('agreements')
-            @case('documents')
                 @forelse ($r->agreements()->orderBy('id')->get() as $a)
                     <li class="{{ $item }}">
                         <span class="flex-1 text-admin-body text-ink">Rental agreement {{ $a->number }} · v{{ $a->version }}</span>
@@ -78,14 +106,49 @@
                         <a class="{{ $link }}" href="{{ Agreements::getUrl(['agreement' => $a->id]) }}">Open</a>
                     </li>
                 @empty
-                    <li class="py-3 text-admin-body text-ink-secondary">No documents yet.</li>
+                    <li class="py-3 text-admin-body text-ink-secondary">No agreement yet.</li>
                 @endforelse
                 @break
+            @case('documents')
+                @foreach ($this->documentRows() as $row)
+                    <li class="{{ $item }}">
+                        <span class="flex min-w-0 flex-1 flex-col">
+                            <span class="text-admin-body font-medium text-ink">{{ $row['kind']->title() }}</span>
+                            <span class="text-label-s text-ink-secondary">
+                                @if ($row['latest'])
+                                    {{ $row['latest']->number }} · v{{ $row['latest']->version }} · {{ LocalTime::format($row['latest']->created_at, 'M j, g:i A') }}{{ $row['versions'] > 1 ? ' · '.$row['versions'].' versions kept' : '' }}
+                                @else
+                                    Not issued yet
+                                @endif
+                            </span>
+                        </span>
+                        @if ($row['latest'])
+                            <a class="{{ $link }}" href="{{ route('admin.document', $row['latest']) }}" target="_blank" rel="noopener">View<span class="sr-only"> {{ $row['kind']->title() }}</span></a>
+                            <a class="{{ $link }}" href="{{ route('admin.document', ['document' => $row['latest'], 'download' => 1]) }}">Download<span class="sr-only"> {{ $row['kind']->title() }}</span></a>
+                        @endif
+                        @can('reservations.edit')
+                            @if (App\Domain\Emails\EmailKind::forDocument($row['kind']))
+                                <button type="button" class="{{ $link }}" wire:click="emailDocument('{{ $row['kind']->value }}')" wire:loading.attr="disabled">Email<span class="sr-only"> {{ $row['kind']->title() }} to the renter</span></button>
+                            @endif
+                            <button type="button" class="{{ $link }}" wire:click="issueDocument('{{ $row['kind']->value }}')" wire:loading.attr="disabled">{{ $row['latest'] ? 'Regenerate' : 'Create' }}<span class="sr-only"> {{ $row['kind']->title() }}</span></button>
+                        @endcan
+                    </li>
+                @endforeach
+                @break
             @case('emails')
-                @forelse ($this->activity()->filter(fn ($a) => str_contains(strtolower($a->description), 'sent') || str_contains(strtolower($a->description), 'email')) as $a)
-                    <li class="{{ $item }}"><span class="flex-1 text-admin-body text-ink">{{ $a->description }}</span><span class="text-label-s text-ink-secondary">{{ LocalTime::format($a->created_at, 'M j, g:i A') }}</span></li>
+                @forelse ($this->emailLogs() as $e)
+                    <li class="{{ $item }}">
+                        <span class="rounded-full bg-subtle px-2 py-0.5 text-label-s font-medium text-ink-secondary">{{ $e->kind->code() }}</span>
+                        <span class="flex min-w-0 flex-1 flex-col">
+                            <span class="text-admin-body font-medium text-ink">{{ $e->kind->label() }}</span>
+                            <span class="truncate text-label-s text-ink-secondary">{{ $e->subject }} · to {{ $e->to }}{{ $e->attachments ? ' · '.count($e->attachments).' '.str('attachment')->plural(count($e->attachments)) : '' }}</span>
+                        </span>
+                        @if ($e->status === 'failed')<x-status-badge tone="error" label="Not sent" />@endif
+                        <span class="text-label-s text-ink-secondary">{{ LocalTime::format($e->created_at, 'M j, g:i A') }}</span>
+                        <a class="{{ $link }}" href="{{ route('admin.email', $e) }}" target="_blank" rel="noopener">Preview<span class="sr-only"> {{ $e->kind->label() }}</span></a>
+                    </li>
                 @empty
-                    <li class="py-3 text-admin-body text-ink-secondary">No emails logged for this booking yet.</li>
+                    <li class="py-3 text-admin-body text-ink-secondary">No emails sent for this booking yet.</li>
                 @endforelse
                 @break
         @endswitch

@@ -3,7 +3,9 @@
 namespace App\Domain\Manage;
 
 use App\Domain\Deposits\Refunds;
+use App\Domain\Documents\DocumentFacts;
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Emails\BookingNotifier;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentIntentResult;
 use App\Domain\Payments\PaymentStatus;
@@ -264,6 +266,7 @@ final class BookingChanges
                 $driver = Driver::query()->find((int) $payload['driver_id']);
                 if ($driver !== null) {
                     $driver->update(['customer_id' => $reservation->customer_id, 'status' => DriverStatus::Pending, 'submitted_at' => now()]);
+                    app(BookingNotifier::class)->driverSubmitted($driver);
                     $reservation->drivers()->syncWithoutDetaching([$driver->id => ['role' => 'additional']]);
                 }
             }
@@ -279,9 +282,14 @@ final class BookingChanges
         if ($intent->succeeded()) {
             $payment->update(['status' => PaymentStatus::Succeeded, 'paid_at' => $payment->paid_at ?? now(), 'failure_code' => null]);
             $this->apply($change);
+            app(BookingNotifier::class)->paid($payment);
         } elseif (! in_array($intent->status, ['requires_action', 'processing', 'requires_confirmation'], true)) {
             $payment->update(['status' => PaymentStatus::Failed, 'failure_code' => $intent->declineCode ?? $intent->status]);
             $change->update(['status' => ChangeStatus::Failed]);
+            if ($change->source === 'staff') {   // approved by staff, charged with the renter away: tell the team
+                app(BookingNotifier::class)->paymentFailed($change->reservation, $payment->amount_cents, DocumentFacts::card($payment->card_brand, $payment->card_last4),
+                    (string) ($intent->declineCode ?? $intent->status), 'The approved change could not be charged to the saved card. Send a pay link or call the renter.', 'pay:'.$payment->id);
+            }
         }
 
         return $change->fresh() ?? $change;

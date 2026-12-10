@@ -2,6 +2,7 @@
 
 namespace App\Domain\Deposits;
 
+use App\Domain\Emails\BookingNotifier;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentStatus;
 use App\Models\Payment;
@@ -82,6 +83,9 @@ final class Refunds
             if ($payment->needs_refund && $this->refundable($payment) === 0) {
                 $payment->update(['needs_refund' => false]);
             }
+            if ($status === RefundStatus::Succeeded) {
+                app(BookingNotifier::class)->refunded($refund);
+            }
 
             return $refund;
         });
@@ -134,6 +138,9 @@ final class Refunds
                     'quantity' => 1, 'amount_cents' => $refund->amount_cents,
                 ]);
                 activity()->performedOn($refund->reservation)->log('Refund failed at the bank: '.($result->failureReason ?? 'no reason given'));
+            }
+            if ($status === RefundStatus::Succeeded) {
+                app(BookingNotifier::class)->refunded($refund);
             }
         });
 

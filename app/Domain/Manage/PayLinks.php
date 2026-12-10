@@ -2,11 +2,11 @@
 
 namespace App\Domain\Manage;
 
+use App\Domain\Emails\EmailKind;
+use App\Domain\Emails\Emails;
 use App\Domain\Payments\BalancePayments;
-use App\Mail\PayLink;
 use App\Models\Reservation;
 use App\Models\User;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -17,7 +17,7 @@ final class PayLinks
 {
     public const HOURS = 72;
 
-    public function __construct(private readonly ManageAccess $access, private readonly BalancePayments $balances) {}
+    public function __construct(private readonly ManageAccess $access, private readonly BalancePayments $balances, private readonly Emails $emails) {}
 
     public function send(Reservation $reservation, ?User $by = null): string
     {
@@ -31,7 +31,7 @@ final class PayLinks
         }
 
         $url = $this->access->link($reservation, self::HOURS * 60, 'pay');
-        Mail::to($email)->send(new PayLink($reservation, $url, $owed));
+        $this->emails->send(EmailKind::PayLink, $reservation, ['url' => $url, 'amount' => $owed], $by);
         activity()->performedOn($reservation)->causedBy($by)->withProperties(['email' => $email, 'amount_cents' => $owed])->log('Pay link sent');
 
         return $url;

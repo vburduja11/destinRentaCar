@@ -1,6 +1,7 @@
 <?php
 
 use App\Domain\Delivery\Place;
+use App\Domain\Emails\EmailKind;
 use App\Domain\Payments\Renter;
 use App\Domain\Reservations\PhoneBookings;
 use App\Domain\Reservations\ReservationStatus;
@@ -10,7 +11,7 @@ use App\Filament\Pages\Counter;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\NewBooking;
 use App\Filament\Pages\ReservationWorkspace;
-use App\Mail\PayLink;
+use App\Mail\BookingEmail;
 use App\Models\Location;
 use App\Models\Reservation;
 use App\Models\Vehicle;
@@ -99,7 +100,7 @@ it('books a phone renter in five steps at online prices, then sends the pay link
     $page->assertRedirect(ReservationWorkspace::getUrl(['number' => $r->number]));
     expect($r->status)->toBe(ReservationStatus::PendingPayment)->and($r->source)->toBe('phone')
         ->and($r->customer->email)->toBe('morgan.patel@example.com')->and($r->addons()->count())->toBe(1);
-    Mail::assertSent(PayLink::class, fn ($m) => $m->amountCents === $r->total_cents);
+    Mail::assertSent(BookingEmail::class, fn (BookingEmail $m) => $m->kind === EmailKind::PayLink && str_contains((string) $m->message->buttonLabel, Money::format($r->total_cents)));
     expect(Money::format($r->total_cents))->toStartWith('$');
 });
 

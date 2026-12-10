@@ -48,6 +48,16 @@ return [
             'visibility' => 'private',
         ],
 
+        // Issued PDFs (agreements, invoices, receipts…): private, served only through checked routes.
+        'documents' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/documents'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+            'visibility' => 'private',
+        ],
+
         'inspections' => [
             'driver' => 'local',
             'root' => storage_path('app/private/inspections'),

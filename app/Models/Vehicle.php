@@ -101,4 +101,10 @@ class Vehicle extends Model
             $this->odometer !== null ? number_format($this->odometer).' miles' : null,
         ])->filter()->implode(' · ');
     }
+
+    /** @return HasMany<Reservation, $this> */
+    public function reservations(): HasMany
+    {
+        return $this->hasMany(Reservation::class);
+    }
 }

@@ -72,6 +72,8 @@ class DemoBookingsSeeder extends Seeder
             return;
         }
         $this->gateway = $gateway;
+        // Emails go through the real steps and are kept in the email log (with their PDFs), but are not delivered.
+        Mail::fake();
         Vehicle::query()->where('status', '!=', VehicleStatus::Maintenance)->update(['status' => VehicleStatus::Available]);
 
         $today = LocalTime::now()->startOfDay();
@@ -130,7 +132,6 @@ class DemoBookingsSeeder extends Seeder
                 $phone = app(PhoneBookings::class)->book(
                     TripRequest::fromLocal(VehicleClass::query()->where('slug', 'ford-transit-cargo')->firstOrFail(), $at(0, '16:30'), $at(4, '16:30'), $office, $office),
                     new Renter('Kris D. Lane', 'kris.lane@example.com', '(555) 555-0164'), $this->staff);
-                Mail::fake();
                 app(PayLinks::class)->send($phone, $this->staff);
 
                 // Cars already assigned to tomorrow's pickups, so the calendar shows them on their units.
@@ -216,7 +217,7 @@ class DemoBookingsSeeder extends Seeder
         $inspections->saveCarAndMiles($inspection, $vehicleId, $miles, $fuel, UploadedFile::fake()->image('dashboard.jpg', 1200, 800));
         $inspections->saveQuickCheck($inspection, [], null);
         if ($damage) {
-            $inspections->addDamage($inspection, 'front', 0.32, 0.58, 'scratch', 'Front bumper', 'New scratch, about 4 inches', 25000, [UploadedFile::fake()->image('scratch.jpg', 1200, 800)]);
+            $inspections->addDamage($inspection, 'front', 32, 58, 'scratch', 'Front bumper', 'New scratch, about 4 inches', 25000, [UploadedFile::fake()->image('scratch.jpg', 1200, 800)]);
         }
         $inspections->damageDone($inspection);
         $inspections->saveCondition($inspection, [], 'good');

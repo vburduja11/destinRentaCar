@@ -2,14 +2,18 @@
 
 namespace App\Console\Commands;
 
+use App\Models\AirportHandoff;
 use App\Models\Customer;
+use App\Models\Document;
 use App\Models\Driver;
+use App\Models\EmailLog;
 use App\Models\Payment;
 use App\Models\Reservation;
 use App\Models\ReservationHold;
 use Database\Seeders\DemoBookingsSeeder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /** Local only: (re)creates the fictional demo bookings. --fresh first removes every booking and its records. */
 class DemoBookings extends Command
@@ -34,6 +38,12 @@ class DemoBookings extends Command
                         $i->damages()->delete();
                         $i->delete();
                     }
+                    foreach (Document::query()->where('reservation_id', $r->id)->get() as $doc) {
+                        Storage::disk('documents')->delete($doc->path);
+                        $doc->delete();
+                    }
+                    EmailLog::query()->where('reservation_id', $r->id)->delete();
+                    AirportHandoff::query()->where('reservation_id', $r->id)->delete();
                     $r->refunds()->delete();
                     $r->deposits()->delete();
                     $r->agreements()->delete();

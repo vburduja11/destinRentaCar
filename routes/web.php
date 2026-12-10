@@ -2,9 +2,13 @@
 
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
+use App\Http\Controllers\Documents\EmailPreviewController;
+use App\Http\Controllers\Documents\RenterDocumentController;
+use App\Http\Controllers\Documents\StaffDocumentController;
 use App\Http\Controllers\Manage\OpenBookingController;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
+use App\Http\Controllers\ReportCsvController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InfoPagesController;
 use App\Http\Middleware\EnsureManageAccess;
@@ -36,6 +40,9 @@ Route::post('/stripe/webhook', StripeWebhookController::class)->name('stripe.web
 // License photos for staff: signed, short-lived, never cached, each view logged (spec §11).
 Route::get('/admin/licenses/{image}', LicenseImageController::class)->middleware(['auth', 'signed'])->name('admin.license-image');
 Route::get('/admin/inspection-photos/{photo}', InspectionPhotoController::class)->middleware(['auth', 'signed'])->name('admin.inspection-photo');
+Route::get('/admin/documents/{document}', StaffDocumentController::class)->middleware('auth')->name('admin.document');
+Route::get('/admin/emails/{log}', EmailPreviewController::class)->middleware('auth')->name('admin.email');
+Route::get('/admin/reports/bookings.csv', ReportCsvController::class)->middleware('auth')->name('admin.reports.csv');
 
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');
@@ -52,6 +59,7 @@ Route::middleware(EnsureManageAccess::class)->prefix('/my-booking/{number}')->gr
     Route::get('/photo/{driver}', ReplacePhoto::class)->name('manage.photo');
     Route::get('/cancel', CancelBooking::class)->name('manage.cancel');
     Route::get('/pay', PayBalance::class)->name('manage.pay');
+    Route::get('/documents/{kind}', RenterDocumentController::class)->name('manage.document');
 });
 Route::get('/legal/{page}', fn (string $page) => view('site.legal', ['page' => $page]))
     ->whereIn('page', ['terms', 'privacy', 'cancellation'])

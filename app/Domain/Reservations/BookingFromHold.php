@@ -5,6 +5,7 @@ namespace App\Domain\Reservations;
 use App\Domain\Agreements\AgreementIssuer;
 use App\Domain\Deposits\Deposits;
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Emails\BookingNotifier;
 use App\Models\Driver;
 use App\Models\Reservation;
 use App\Models\ReservationHold;
@@ -66,6 +67,7 @@ final class BookingFromHold
         $driver = $hold->driver_id !== null ? Driver::query()->find($hold->driver_id) : null;
         if ($driver !== null) {
             $driver->update(['customer_id' => $hold->customer_id, 'status' => DriverStatus::Pending, 'submitted_at' => now()]);
+            app(BookingNotifier::class)->driverSubmitted($driver);
             $reservation->drivers()->attach($driver->id, ['role' => 'main']);
         }
 

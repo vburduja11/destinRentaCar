@@ -2,6 +2,7 @@
 
 namespace App\Domain\Drivers;
 
+use App\Domain\Emails\BookingNotifier;
 use App\Domain\Settings\Policy;
 use App\Models\Driver;
 use App\Models\User;
@@ -98,6 +99,7 @@ class DriverReview
         ]);
         // Never personal data in the log: who decided, and the reason staff typed.
         activity()->performedOn($driver)->causedBy($by)->withProperties(array_filter(['reason' => $reason]))->log($log);
+        app(BookingNotifier::class)->driverDecided($driver, $by);
     }
 
     private function reason(string $reason): string

@@ -3,8 +3,13 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Agreements\AgreementStatus;
+use App\Domain\Delivery\AirportHandoffs;
 use App\Domain\Deposits\DepositStatus;
+use App\Domain\Documents\DocumentKind;
+use App\Domain\Documents\Documents;
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Emails\EmailKind;
+use App\Domain\Emails\Emails;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
 use App\Domain\Manage\BookingChanges;
@@ -19,14 +24,20 @@ use App\Domain\Payments\PaymentStatus;
 use App\Domain\Reservations\BookingStatus;
 use App\Domain\Reservations\ReservationStatus;
 use App\Livewire\Concerns\ShowsGatewayErrors;
+use App\Models\AirportHandoff;
 use App\Models\BookingChange;
+use App\Models\Deposit;
+use App\Models\Document;
+use App\Models\EmailLog;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Support\LocalTime;
 use App\Support\Money;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
@@ -172,6 +183,102 @@ class ReservationWorkspace extends Page
             return;
         }
         Notification::make()->success()->title('Pay link sent to '.$this->booking()->customer?->email)->send();
+    }
+
+    /** Documents tab: issue a PDF (first copy, or a new version; earlier versions are kept). */
+    public function issueDocument(string $kind, Documents $documents): void
+    {
+        $this->authorizeEdit();
+        $rows = collect($this->documentRows());
+        $row = $rows->firstWhere('kind.value', $kind);
+        abort_if($row === null, 404);
+        $doc = $documents->issue($row['kind'], $this->booking(), $row['source'], $this->user());
+        activity()->performedOn($this->booking())->causedBy($this->user())->log($doc->kind->title().' v'.$doc->version.' issued ('.$doc->number.')');
+        Notification::make()->success()->title($doc->kind->title().' v'.$doc->version.' ready')->send();
+    }
+
+    /** @var array{parking: string, color: string, key_spot: string, key_code: string} Delivery tab: where staff parked the car at the airport. */
+    public array $handoff = ['parking' => '', 'color' => '', 'key_spot' => '', 'key_code' => ''];
+
+    /** Delivery tab, airport pickups: save the spot and keys, which sends the renter the welcome email (once). */
+    public function recordHandoff(AirportHandoffs $handoffs): void
+    {
+        $this->authorizeEdit();
+        $this->validate([
+            'handoff.parking' => ['required', 'string', 'max:200'], 'handoff.color' => ['nullable', 'string', 'max:40'],
+            'handoff.key_spot' => ['required', 'string', 'max:200'], 'handoff.key_code' => ['nullable', 'string', 'max:40'],
+        ], [], ['handoff.parking' => 'parking spot', 'handoff.key_spot' => 'key spot', 'handoff.key_code' => 'key code']);
+        try {
+            $handoffs->record($this->booking(), $this->handoff, $this->user());
+        } catch (ValidationException $e) {
+            $this->addError('handoff.parking', (string) collect($e->errors())->flatten()->first());
+
+            return;
+        }
+        Notification::make()->success()->title('Saved. The renter has the welcome email with the car and keys.')->send();
+    }
+
+    /** @return array{airport: bool, gates: array{license: bool, signed: bool, paid: bool}, record: ?AirportHandoff} */
+    public function airportHandoff(): array
+    {
+        $handoffs = app(AirportHandoffs::class);
+        $r = $this->booking();
+        $record = AirportHandoff::query()->firstWhere('reservation_id', $r->id);
+        if ($record !== null && $this->handoff['parking'] === '') {
+            $this->handoff = ['parking' => $record->parking, 'color' => (string) $record->color, 'key_spot' => $record->key_spot, 'key_code' => (string) $record->key_code];
+        }
+
+        return ['airport' => $handoffs->isAirport($r), 'gates' => $handoffs->gates($r), 'record' => $record];
+    }
+
+    /** Documents tab "Email to renter": the email that carries this document, sent again now. */
+    public function emailDocument(string $kind, Emails $emails): void
+    {
+        $this->authorizeEdit();
+        $row = collect($this->documentRows())->firstWhere('kind.value', $kind);
+        $email = $row !== null ? EmailKind::forDocument($row['kind']) : null;
+        abort_if($email === null, 404);
+        $ctx = array_filter(['deposit' => $row['source'] instanceof Deposit ? $row['source'] : null, 'refund' => $row['source'] instanceof Refund ? $row['source'] : null]);
+        $logs = $emails->send($email, $this->booking(), $ctx, $this->user());
+        $ok = $logs !== [] && $logs[0]->status === 'sent';
+        Notification::make()->{$ok ? 'success' : 'danger'}()->title($ok ? $row['kind']->title().' emailed to '.$logs[0]->to : 'The email could not be sent')->send();
+    }
+
+    /** @return Collection<int, EmailLog> */
+    public function emailLogs(): Collection
+    {
+        return EmailLog::query()->where('reservation_id', $this->booking()->id)->latest('id')->get();
+    }
+
+    /**
+     * Every PDF that applies to this booking, with its newest version (null if never issued).
+     *
+     * @return list<array{kind: DocumentKind, source: ?Model, latest: ?Document, versions: int}>
+     */
+    public function documentRows(): array
+    {
+        $documents = app(Documents::class);
+        $r = $this->booking();
+        $available = $documents->forRenter($r);
+        $agreement = $r->agreements()->latest('id')->first();
+        if (! array_key_exists('agreement', $available) && $agreement !== null) {
+            $available['agreement'] = $agreement;
+        }
+        $order = array_map(fn (DocumentKind $k) => $k->value, DocumentKind::cases());
+        uksort($available, fn ($a, $b) => array_search($a, $order, true) <=> array_search($b, $order, true));
+
+        $rows = [];
+        foreach ($available as $key => $source) {
+            $kind = DocumentKind::from($key);
+            $rows[] = [
+                'kind' => $kind,
+                'source' => $source,
+                'latest' => $documents->latest($r, $kind, $source),
+                'versions' => Document::query()->where('reservation_id', $r->id)->where('kind', $kind)->count(),
+            ];
+        }
+
+        return $rows;
     }
 
     /** "Pay on this iPad": Stripe's Payment Element in a dialog, for the full amount owed. */
