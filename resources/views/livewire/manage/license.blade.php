@@ -25,7 +25,7 @@
                     @foreach (['license' => 'Driver’s license', 'insurance' => 'Insurance card'] as $kind => $title)
                         @php $model = $kind.'Photo'; @endphp
                         <div class="flex flex-col gap-1.5">
-                            <div wire:ignore x-data="dropZone(@js($model))" @dragover.prevent="over = true" @dragleave.prevent="over = false" @drop.prevent="take($event.dataTransfer.files)"
+                            <div wire:ignore x-data="dropZone(@js($model))" @dragenter.prevent="over = true" @dragover.prevent="over = true; $event.dataTransfer.dropEffect = 'copy'" @dragleave.prevent="leave($event)" @drop.prevent="drop($event)"
                                 :class="file ? 'border-solid border-gulf bg-brand-soft' : (over ? 'border-gulf bg-brand-soft/60' : 'border-dashed border-border-strong bg-subtle')"
                                 class="relative flex min-h-[124px] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[20px] border-[1.5px] p-4 text-center transition-colors duration-200" data-drop="{{ $kind }}">
                                 <span class="drc-scan-beam pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-gulf/0 via-gulf/35 to-gulf/0" :class="scanning && 'is-scanning'" style="--scan-distance: 100px" aria-hidden="true"></span>

@@ -83,3 +83,10 @@ it('does not add a second main driver', function () {
     $page->call('addMainDriver')->assertHasErrors('intake');
     expect($this->phone->drivers()->count())->toBe(1);
 });
+
+it('puts what the renter still has to do first, marked as needed', function () {
+    app(ManageAccess::class)->grant($this->phone);
+
+    $this->get(route('manage.dashboard', $this->phone->number))->assertOk()
+        ->assertSeeInOrder(['Manage your booking', 'Send your license', 'Needed before pickup', 'Receipts']);
+});

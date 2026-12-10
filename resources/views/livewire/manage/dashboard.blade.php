@@ -40,11 +40,13 @@
         $canChange ? ['clock', 'Extend rental', 'Add days to your trip', route('manage.dates', ['number' => $r->number, 'extend' => 1]), true] : null,
         $canChange ? ['plus', 'Add extras', 'Seats, beach gear and more', route('manage.add', ['number' => $r->number, 'only' => 'extras']), true] : null,
         $canChange ? ['user', 'Add a driver', $perDay, route('manage.add', $r->number), true] : null,
-        $drivers->isEmpty() && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true) ? ['upload', 'Send your license', 'License and insurance card, checked by our team', route('manage.license', $r->number), true] : null,
-        $needsPhoto ? ['upload', 'Upload license photo', \Illuminate\Support\Str::before($needsPhoto->name, ' ').'’s photo needs replacing', route('manage.photo', [$r->number, $needsPhoto->public_id]), true] : null,
+        $drivers->isEmpty() && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true) ? ['upload', 'Send your license', 'License and insurance card, checked by our team', route('manage.license', $r->number), 'todo'] : null,
+        $needsPhoto ? ['upload', 'Upload license photo', \Illuminate\Support\Str::before($needsPhoto->name, ' ').'’s photo needs replacing', route('manage.photo', [$r->number, $needsPhoto->public_id]), 'todo'] : null,
         $agreementUrl ? ['sign', 'Sign agreement online', 'Or sign at pickup', $agreementUrl, true] : null,
         $cancel->blocked === null ? ['close', 'Cancel booking', null, route('manage.cancel', $r->number), false] : null,
     ]));
+    // Things the renter still has to do come first, in red (owner, Dec 10).
+    usort($actions, fn ($a, $b) => ($b[4] === 'todo') <=> ($a[4] === 'todo'));
 @endphp
 <div class="mx-auto flex max-w-[1280px] flex-col gap-6 lg:gap-8">
     <header class="drc-step-in flex flex-col gap-2">
@@ -162,6 +164,13 @@
                             @endif
                         </li>
                     @endforeach
+                    @if ($drivers->isEmpty() && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true))
+                        <li class="flex flex-wrap items-center gap-3 rounded-2xl border-[1.5px] border-error bg-error-bg p-4">
+                            <span class="flex size-9 shrink-0 items-center justify-center rounded-full bg-error text-white"><x-site-upload class="size-4" aria-hidden="true" /></span>
+                            <p class="min-w-0 flex-1 text-body-m font-medium text-error">We still need the driver’s license and insurance card. Staff check them by hand before pickup.</p>
+                            <a href="{{ route('manage.license', $r->number) }}" class="drc-press inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-error px-5 text-button-m font-semibold text-white hover:opacity-90">Send your license<x-site-arrow-right class="size-4" aria-hidden="true" /></a>
+                        </li>
+                    @endif
                 </ul>
             </section>
 
@@ -241,9 +250,10 @@
                     <h2 id="m-manage" class="text-h4 font-semibold text-ink">Manage your booking</h2>
                     <ul class="-mx-2 flex flex-col">
                         @foreach ($actions as [$ic, $title, $sub, $href, $calm])
-                            <li><a href="{{ $href }}" class="group flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors duration-quick hover:bg-subtle">
-                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full {{ $calm ? 'bg-brand-soft text-gulf-deep' : 'bg-error-bg text-error' }}"><x-dynamic-component :component="'site-'.$ic" class="size-4" aria-hidden="true" /></span>
-                                <span class="flex min-w-0 flex-1 flex-col"><span class="text-body-m font-medium {{ $calm ? 'text-ink' : 'text-error' }}">{{ $title }}</span>@if ($sub)<span class="text-caption text-ink-secondary">{{ $sub }}</span>@endif</span>
+                            @php $todo = $calm === "todo"; @endphp
+                            <li @class(['mb-1' => $todo])><a href="{{ $href }}" @class(['group flex items-center gap-3 rounded-2xl px-2 py-2.5 transition-colors duration-quick', 'border-[1.5px] border-error bg-error-bg hover:bg-error-bg/70' => $todo, 'hover:bg-subtle' => ! $todo])>
+                                <span class="flex size-9 shrink-0 items-center justify-center rounded-full {{ $todo ? 'bg-error text-white' : ($calm ? 'bg-brand-soft text-gulf-deep' : 'bg-error-bg text-error') }}"><x-dynamic-component :component="'site-'.$ic" class="size-4" aria-hidden="true" /></span>
+                                <span class="flex min-w-0 flex-1 flex-col"><span class="flex flex-wrap items-center gap-2 text-body-m font-medium {{ $calm && ! $todo ? 'text-ink' : 'text-error' }}">{{ $title }}@if ($todo)<span class="rounded-full bg-error px-2 py-0.5 text-caption font-semibold text-white">Needed before pickup</span>@endif</span>@if ($sub)<span class="text-caption {{ $todo ? 'text-error' : 'text-ink-secondary' }}">{{ $sub }}</span>@endif</span>
                                 <x-site-chevron-right class="size-5 text-ink-secondary transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden="true" />
                             </a></li>
                         @endforeach
