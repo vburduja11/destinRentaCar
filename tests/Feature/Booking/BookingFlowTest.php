@@ -3,6 +3,7 @@
 use App\Livewire\Booking\BookingFlow;
 use App\Models\Addon;
 use App\Models\AddonUnit;
+use App\Models\Driver;
 use App\Models\ReservationHold;
 use App\Models\Vehicle;
 use App\Models\VehicleClass;
@@ -124,6 +125,20 @@ it('reaches the review with the trip, renter and price breakdown', function () {
         ->assertSee('Sales tax 7.5%')
         ->assertSee('Waiting for staff check')
         ->assertDontSee('D000-0000-0000');
+});
+
+it('keeps the insurance company and policy number the renter typed', function () {
+    flow($this->trip)->call('select', 'ford-mustang')->call('next')
+        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(555) 555-0142', 'dob' => '1990-04-18', 'address' => '100 Example St, Springfield, IL 62701', 'insurer' => 'Example Mutual', 'policy' => 'EX-0000-4421'])
+        ->set('license', ['number' => 'D000-0000-0000', 'state' => 'Illinois, USA', 'issued' => '', 'expires' => '2029-04-18'])
+        ->set('consent', true)->photo('licensePhoto')->photo('insurancePhoto', 'insurance.png')
+        ->call('next')
+        ->assertSet('step', 'review');
+
+    $driver = Driver::query()->sole();
+    expect($driver->insurer)->toBe('Example Mutual')
+        ->and($driver->policy_number)->toBe('EX-0000-4421')
+        ->and($driver->license_issued)->toBeNull();
 });
 
 it('refuses an expired license', function () {

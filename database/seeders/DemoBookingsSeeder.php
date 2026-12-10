@@ -72,6 +72,15 @@ class DemoBookingsSeeder extends Seeder
             return;
         }
         $this->gateway = $gateway;
+        if ($gateway instanceof StripePaymentGateway) {
+            // Stripe keeps idempotency keys for 24 hours and ours are built from booking numbers and row ids,
+            // so a second seed the same day would replay the first one's keys and fail. Start them somewhere new.
+            $start = random_int(20000, 89999);
+            DB::table('sequences')->updateOrInsert(['name' => 'booking'], ['next' => $start, 'created_at' => now(), 'updated_at' => now()]);
+            foreach (['customers', 'reservations', 'payments', 'deposits', 'refunds'] as $table) {
+                DB::statement("ALTER TABLE {$table} AUTO_INCREMENT = {$start}");
+            }
+        }
         // Emails go through the real steps and are kept in the email log (with their PDFs), but are not delivered.
         Mail::fake();
         Vehicle::query()->where('status', '!=', VehicleStatus::Maintenance)->update(['status' => VehicleStatus::Available]);

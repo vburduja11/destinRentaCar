@@ -90,3 +90,11 @@ it('puts what the renter still has to do first, marked as needed', function () {
     $this->get(route('manage.dashboard', $this->phone->number))->assertOk()
         ->assertSeeInOrder(['Manage your booking', 'Send your license', 'Needed before pickup', 'Receipts']);
 });
+
+it('offers the unpaid balance as a step the renter still has to do', function () {
+    app(ManageAccess::class)->grant($this->phone);
+
+    $this->get(route('manage.dashboard', $this->phone->number))->assertOk()
+        ->assertSeeInOrder(['Manage your booking', 'Pay the balance', 'Needed before pickup', 'Receipts'])
+        ->assertSee(route('manage.pay', $this->phone->number), false);
+});
