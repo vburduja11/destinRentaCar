@@ -8,6 +8,7 @@ use App\Http\Controllers\CustomerExportController;
 use App\Http\Controllers\Documents\EmailPreviewController;
 use App\Http\Controllers\Documents\RenterDocumentController;
 use App\Http\Controllers\Documents\StaffDocumentController;
+use App\Http\Controllers\LlmsController;
 use App\Http\Controllers\Manage\OpenBookingController;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
@@ -34,6 +35,8 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', HomeController::class)->name('home');
 Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
 Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
+Route::get('/llms.txt', [LlmsController::class, 'summary'])->name('llms');
+Route::get('/llms-full.txt', [LlmsController::class, 'full'])->name('llms.full');
 
 // Booking flow (Figma "Website — Booking flow"): steps 1–4 in one Livewire component.
 Route::get('/book', BookingFlow::class)->name('book');

@@ -49,6 +49,7 @@
                 <p class="drc-step-in max-w-[560px] text-body-m text-ink-secondary [animation-delay:160ms] lg:text-body-l">
                     {{ $intro }}
                 </p>
+                <x-site::last-updated class="!mt-0" />
                 <div class="drc-step-in flex flex-col gap-2.5 [animation-delay:240ms] sm:flex-row lg:gap-3">
                     <x-site::button :href="route('book')" size="lg">Find a car</x-site::button>
                     @if ($business->phone())

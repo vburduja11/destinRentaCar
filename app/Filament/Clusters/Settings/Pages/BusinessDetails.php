@@ -9,6 +9,7 @@ use App\Domain\Settings\RuleField;
 use App\Filament\Clusters\Settings\SettingsCluster;
 use App\Models\User;
 use BackedEnum;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -78,6 +79,16 @@ class BusinessDetails extends Page
                     $input('business.whatsapp')->tel(),
                     $input('business.facebook_url')->url(),
                     $input('business.instagram_url')->url(),
+                ]),
+                Section::make('Website answers')->description('Shown on the FAQ and the car pages. Leave empty and the site asks people to call or text.')->schema([
+                    Textarea::make(self::stateKey('site.golf_cart_rules'))->label($fields['site.golf_cart_rules']->label)->helperText($fields['site.golf_cart_rules']->help)->rows(3),
+                    Textarea::make(self::stateKey('site.passenger_van_license'))->label($fields['site.passenger_van_license']->label)->helperText($fields['site.passenger_van_license']->help)->rows(3),
+                ]),
+                Section::make('Search and reviews')->description('Optional. Empty fields add nothing to the website.')->columns(2)->schema([
+                    $input('business.google_review_url')->url()->columnSpanFull(),
+                    $input('seo.ga4_id')->regex('/^G-[A-Z0-9]{4,}$/')->validationMessages(['regex' => 'A GA4 ID looks like G-ABC123XYZ.']),
+                    $input('seo.google_verification')->maxLength(100),
+                    $input('seo.bing_verification')->maxLength(100),
                 ]),
                 Section::make('Numbering')->columns(3)->schema([
                     $input('numbering.booking_prefix')->required()->maxLength(10),

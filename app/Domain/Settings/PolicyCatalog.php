@@ -125,6 +125,14 @@ final class PolicyCatalog
             $b('business.whatsapp', 'WhatsApp number'),
             $b('business.facebook_url', 'Facebook page'),
             $b('business.instagram_url', 'Instagram page'),
+            // Website answers (SEO): shown on the FAQ and car pages; empty = "call or text us", never guessed.
+            $b('site.golf_cart_rules', 'Golf cart street rules', null, 'Where renters may drive the golf cart in Walton County. Shown on the FAQ and the golf cart page.'),
+            $b('site.passenger_van_license', 'Passenger van license', null, 'Which license a renter needs for the passenger van. Shown on the FAQ and the van page.'),
+            // Search and reviews (SEO part 6). Empty = nothing is added to the site.
+            $b('business.google_review_url', 'Google review link', null, 'The "Write a review" link from your Google Business Profile. Added to the trip-complete email.'),
+            $b('seo.ga4_id', 'Google Analytics 4 ID', null, 'G-XXXXXXX. Analytics load only after a visitor accepts cookies.'),
+            $b('seo.google_verification', 'Google Search Console code', null, 'The content of the google-site-verification meta tag.'),
+            $b('seo.bing_verification', 'Bing Webmaster code', null, 'The content of the msvalidate.01 meta tag.'),
             $b('numbering.booking_prefix', 'Booking number prefix', 'DRC-', 'Example: DRC-10458'),
             $b('numbering.agreement_prefix', 'Agreement number prefix', 'RA-', 'Example: RA-10458'),
             $b('numbering.invoice_prefix', 'Invoice number prefix', 'INV-', 'Example: INV-2027-0458'),

@@ -25,6 +25,7 @@
             <p class="drc-step-in text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">How it works</p>
             <h1 id="how-title" class="drc-step-in max-w-[880px] text-[44px] font-semibold leading-[46px] tracking-[-0.04em] text-ink text-balance [animation-delay:80ms] lg:text-[64px] lg:leading-[64px]">From booking to beach in <span class="text-gulf-deep">four</span> steps.</h1>
             <p class="drc-step-in max-w-[640px] text-body-m text-ink-secondary [animation-delay:160ms] lg:text-body-l">Book online, do the paperwork before you arrive, and pick up at our office{{ $airports ? ' or straight from airport parking' : '' }}.</p>
+            <x-site::last-updated class="!mt-0" />
         </section>
 
         {{-- 02 Road: sticky, the car follows the step in view --}}
