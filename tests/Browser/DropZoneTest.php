@@ -1,0 +1,76 @@
+<?php
+
+use App\Domain\Drivers\DriverStatus;
+use App\Domain\Manage\ManageAccess;
+use App\Models\Driver;
+use Illuminate\Support\Facades\Mail;
+
+/* Drag and drop a photo onto the tiles (owner, Dec 10: "drag and drop is not working, only browse"). */
+
+beforeEach(function () {
+    paymentsWorld($this);
+    Mail::fake();
+    $this->reservation = managedBooking($this);
+    $sam = Driver::create(['name' => 'Sam R. Ortiz', 'dob' => '1992-02-02', 'license_number' => 'S000', 'license_state' => 'Florida, USA', 'license_expires' => '2030-02-02', 'status' => DriverStatus::NeedsPhoto]);
+    $this->reservation->drivers()->attach($sam, ['role' => 'main']);
+    $this->sam = $sam;
+    $link = parse_url(app(ManageAccess::class)->link($this->reservation, 30));
+    $this->open = $link['path'].'?'.$link['query'];
+});
+
+function dropOn(string $selector, bool $itemsOnly = false, string $type = 'image/png'): string
+{
+    $items = $itemsOnly ? 'true' : 'false';
+
+    return <<<JS
+        (() => {
+            const dt = new DataTransfer();
+            dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'license.png', { type: '{$type}' }));
+            if ({$items}) Object.defineProperty(dt, 'files', { value: [] });
+            const tile = document.querySelector('[data-drop="license"]');
+            const target = document.querySelector('{$selector}');
+            const event = (type) => {
+                const e = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt });
+                target.dispatchEvent(e);
+                return e;
+            };
+            event('dragenter'); const over = event('dragover');
+            const hovering = Alpine.\$data(tile).over && over.defaultPrevented;
+            event('drop');
+            const state = Alpine.\$data(tile);
+            return hovering && (state.scanning || state.file === 'license.png') && state.error === '';
+        })()
+    JS;
+}
+
+it('takes a photo dropped anywhere on the license tile, even from the Photos app', function () {
+    $page = visit($this->open)->resize(1440, 900);
+    $page->navigate(route('manage.photo', [$this->reservation->number, $this->sam->public_id], false))->assertSee('Upload a new photo');
+
+    $page->assertScript(dropOn('[data-drop="license"] p'), true);
+    $page->navigate(route('manage.photo', [$this->reservation->number, $this->sam->public_id], false));
+    $page->assertScript(dropOn('[data-drop="license"]', itemsOnly: true), true);
+    $page->navigate(route('manage.photo', [$this->reservation->number, $this->sam->public_id], false));
+    $page->assertScript(dropOn('[data-drop="license"] span', type: ''), true);
+});
+
+it('keeps the page when a photo is dropped next to the tile', function () {
+    $page = visit($this->open)->resize(1440, 900);
+    $page->navigate(route('manage.photo', [$this->reservation->number, $this->sam->public_id], false));
+
+    $page->assertScript(<<<'JS'
+        (() => {
+            const dt = new DataTransfer();
+            dt.items.add(new File(['x'], 'license.png', { type: 'image/png' }));
+            const e = new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt });
+            document.querySelector('h1').dispatchEvent(e);
+            return e.defaultPrevented;
+        })()
+    JS, true);
+});
+
+it('shows the steps still needed in red at the top (screenshot)', function () {
+    $this->reservation->drivers()->detach();
+    visit($this->open)->resize(1440, 1100)->assertSee('Send your license')->assertSee('Needed before pickup')
+        ->assertNoJavaScriptErrors()->screenshot(true, 'p14-manage-todo');
+});

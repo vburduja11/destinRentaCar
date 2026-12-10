@@ -5,8 +5,11 @@ namespace App\Providers;
 use App\Domain\Payments\FakePaymentGateway;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\StripePaymentGateway;
+use App\Models\User;
 use BladeUI\Icons\Factory as IconFactory;
+use Illuminate\Auth\Events\Login;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 use Stripe\StripeClient;
@@ -46,6 +49,12 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Staff list "Last login" (Notion I3); quiet so it doesn't fill the activity log.
+        Event::listen(Login::class, function (Login $e): void {
+            if ($e->user instanceof User) {
+                $e->user->forceFill(['last_login_at' => now()])->saveQuietly();
+            }
+        });
         // Website building blocks from Figma: <x-site::logo>, <x-site::button>, <x-site::car-card>, ...
         Blade::anonymousComponentPath(resource_path('views/site/partials'), 'site');
         // PDF building blocks (spec §6): <x-pdf::layout>, <x-pdf::parts.hero>

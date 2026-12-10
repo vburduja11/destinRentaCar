@@ -20,8 +20,8 @@ class VehicleForm
             Section::make('Car')->columns(2)->schema([
                 Select::make('vehicle_class_id')->label('Class')->required()
                     ->options(fn () => VehicleClass::orderBy('sort')->get()->mapWithKeys(fn (VehicleClass $c) => [$c->id => $c->displayName()])),
-                TextInput::make('unit_number')->label('Unit number')->required()->maxLength(40)
-                    ->unique(ignoreRecord: true)->placeholder('Unit 3')
+                TextInput::make('unit_number')->label('Fleet number (internal, not shown)')->required()->maxLength(40)
+                    ->unique(ignoreRecord: true)->placeholder('3')
                     ->helperText('The number on the paper form and the key tag.'),
                 Select::make('status')->options(VehicleStatus::options())->required()->default(VehicleStatus::Available->value),
                 TextInput::make('odometer')->label('Miles')->numeric()->minValue(0)->suffix('miles'),

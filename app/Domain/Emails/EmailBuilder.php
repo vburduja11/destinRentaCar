@@ -107,7 +107,7 @@ final class EmailBuilder
                 subject: "New booking {$no} · ".$r->customer?->name,
                 eyebrow: 'New booking', heading: $no.' · '.$r->customer?->name,
                 intro: ($f->balance() === 0 ? 'Paid in full online.' : 'Awaiting payment.').' '.$this->driversWaiting($r).'.',
-                rows: [['Car', $car.' · '.($r->vehicle ? $r->vehicle->unit_number : 'Unit not assigned')], ['Trip', $trip],
+                rows: [['Car', $r->vehicle?->label() ?? $car], ['Trip', $trip],
                     ['Paid', Money::format($f->paid()).' · '.$f->cardLine()], ['Drivers', (string) $r->drivers()->count()]],
                 buttonLabel: 'Open booking', buttonUrl: $admin, pill: 'New', tone: 'brand',
             ),

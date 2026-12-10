@@ -20,7 +20,7 @@
     $allowed = $f->allowedMiles();
     $hash = null;
 @endphp
-<x-pdf::layout :business="$business" :title="$kind->title()" :meta="'RA-'.$f->digits().' · '.$r->vehicleClass->displayName().($v ? ' · '.$v->unit_number : '')">
+<x-pdf::layout :business="$business" :title="$kind->title()" :meta="'RA-'.$f->digits().' · '.($v?->label() ?? $r->vehicleClass->displayName())">
 <style>
     .cmp th { width: auto; } .cmp td.k { font-weight: 600; }
     .diagram { border: 0.75pt solid #c7d6d3; padding: 8pt 10pt; margin-bottom: 10pt; }

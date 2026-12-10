@@ -41,10 +41,10 @@
                             @if ($logo = $car->vehicleClass->makeLogoUrl())
                                 <img src="{{ $logo }}" alt="{{ $car->vehicleClass->make }}" class="h-[13.6px] w-auto">
                             @endif
-                            <span class="min-w-0 flex-1 truncate text-h4 font-semibold text-ink">{{ $car->unit_number }}</span>
+                            <span class="min-w-0 flex-1 truncate text-h4 font-semibold text-ink">{{ $car->vehicleClass->name }}</span>
                             <x-status-badge :tone="$car->status->tone()" :label="$car->status->label()" />
                         </span>
-                        <span class="text-label-m font-medium text-ink-secondary">{{ $car->vehicleClass->displayName() }}</span>
+                        <span class="text-label-m font-medium text-ink-secondary">{{ $car->plateLine() }}</span>
                         <span class="flex items-center gap-1.5 text-label-s font-medium text-ink-muted">
                             <x-filament::icon icon="drc-calendar" class="size-4 shrink-0" />
                             {{ $car->nextEventLine() ?? 'No bookings yet' }}

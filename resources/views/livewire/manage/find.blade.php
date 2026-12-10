@@ -74,7 +74,9 @@
                         <p class="text-body-s text-ink"><span class="block font-medium text-info">Open your booking again</span>For your security, we ask again after a few hours. We will email you a new link.</p>
                     </div>
                 @endif
-                <form wire:submit="sendLink" class="flex flex-col gap-4">
+                <form wire:submit="sendLink" class="relative flex flex-col gap-4">
+                    {{-- Honeypot (Notion I8): people never see or fill it. --}}
+                    <div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label>Leave this empty<input type="text" wire:model="website" tabindex="-1" autocomplete="off"></label></div>
                     @include('livewire.booking.parts.field', ['model' => 'number', 'label' => 'Booking number', 'icon' => 'receipt', 'placeholder' => 'DRC-', 'autocomplete' => 'off'])
                     @include('livewire.booking.parts.field', ['model' => 'email', 'label' => 'Email you booked with', 'type' => 'email', 'icon' => 'message', 'autocomplete' => 'email'])
                     <x-site::button type="submit" class="w-full" wire:loading.attr="disabled">Email me a secure link</x-site::button>

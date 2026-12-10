@@ -3,6 +3,9 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Http\Middleware\CounterIdleTimeout;
+use App\Http\Middleware\SecurityHeaders;
+use Filament\Auth\MultiFactor\App\AppAuthentication;
 use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -31,6 +34,14 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->passwordReset()
+            ->profile(isSimple: false)
+            // Notion I8: authenticator app + recovery codes. Required only once live (DRC_MFA_REQUIRED, on in
+            // production); before that staff may turn it on from their profile, so test logins stay simple.
+            ->multiFactorAuthentication(
+                [AppAuthentication::make()->recoverable()->brandName('Destin Rent A Car')],
+                isRequired: fn (): bool => (bool) config('drc.mfa_required'),
+            )
             ->brandName('Destin Rent A Car')
             // Shell from Figma: Admin sidebar (375:891) + Admin top bar (375:1286).
             ->brandLogo(fn () => view('filament.admin.brand'))
@@ -75,9 +86,11 @@ class AdminPanelProvider extends PanelProvider
                 AuthenticateSession::class,
                 SubstituteBindings::class,
                 DispatchServingFilamentEvent::class,
+                SecurityHeaders::class,
             ])
             ->authMiddleware([
                 Authenticate::class,
+                CounterIdleTimeout::class,
             ]);
     }
 }

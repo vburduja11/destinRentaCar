@@ -107,4 +107,15 @@ class Vehicle extends Model
     {
         return $this->hasMany(Reservation::class);
     }
+
+    /** What staff and renters see for a car: its model and plate, e.g. "Toyota Camry · FL ABC123" (owner, Dec 10: no "Unit 12"). */
+    public function label(): string
+    {
+        return $this->vehicleClass->name.' · '.$this->plateLine();
+    }
+
+    public function plateLine(): string
+    {
+        return $this->plate ? $this->plate_state.' '.$this->plate : 'no plate yet';
+    }
 }

@@ -12,6 +12,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\NewBooking;
 use App\Filament\Pages\ReservationWorkspace;
 use App\Mail\BookingEmail;
+use App\Models\Addon;
 use App\Models\Location;
 use App\Models\Reservation;
 use App\Models\Vehicle;
@@ -71,10 +72,10 @@ it('shows one row per car with bookings on it, and moves a booking to a free car
     Livewire::test(Calendar::class)
         ->assertSee('One row per car. Drag a booking to another car: we re-check it is free first.')
         ->assertSee('Jun 9 – 15, 2027')->assertSee('Fri 11 · today')
-        ->assertSee($units[0]->unit_number)->assertSee('Riley J. Brooks · out')
+        ->assertSee($units[0]->plateLine())->assertSee('Riley J. Brooks · out')
         ->assertSee('Not assigned yet')->assertSee('Sam R. Ortiz · not paid')
-        ->call('move', $this->jordan->id, $units[1]->id)->assertNotified('#'.$this->jordan->number.' is on '.$units[1]->unit_number)
-        ->call('move', $this->sam->id, $units[1]->id)->assertNotified($units[1]->unit_number.' is booked then (#'.$this->jordan->number.').')
+        ->call('move', $this->jordan->id, $units[1]->id)->assertNotified('#'.$this->jordan->number.' is on '.$units[1]->label())
+        ->call('move', $this->sam->id, $units[1]->id)->assertNotified($units[1]->label().' is booked then (#'.$this->jordan->number.').')
         ->call('shift', 1)->assertSee('Jun 16 – 22, 2027');
 
     expect($this->jordan->fresh()->vehicle_id)->toBe($units[1]->id)->and($this->sam->fresh()->vehicle_id)->toBeNull();
@@ -109,4 +110,13 @@ it('refuses dates in the past', function () {
 
     Livewire::test(NewBooking::class)->set('pickupAt', '2027-06-01T10:00')->set('returnAt', '2027-06-03T10:00')
         ->call('next')->assertHasErrors('pickupAt')->assertSet('step', 1);
+});
+
+it('offers every active extra on a staff booking, showing "Price to be confirmed" when it has no price yet', function () {
+    $this->actingAs(manager());
+    Addon::factory()->create(['name' => 'Cooler', 'price_cents' => null, 'is_active' => true]);
+    Addon::factory()->create(['name' => 'Child seat', 'price_cents' => 1200, 'is_active' => true]);
+
+    Livewire::test(NewBooking::class)->set('step', 3)
+        ->assertSee('Cooler')->assertSee('Price to be confirmed')->assertSee('Child seat')->assertSee('$12.00');
 });

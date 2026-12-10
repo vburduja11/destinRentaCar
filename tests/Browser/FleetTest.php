@@ -11,17 +11,17 @@ use Database\Seeders\FleetCatalogSeeder;
 beforeEach(function () {
     seedSettings();
     $this->seed(FleetCatalogSeeder::class);
-    Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'ford-mustang'), 'vehicleClass')->create(['unit_number' => 'Unit 3']);
-    Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'ford-expedition-max'), 'vehicleClass')->create(['unit_number' => 'Unit 7', 'status' => VehicleStatus::Rented]);
+    Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'ford-mustang'), 'vehicleClass')->create(['unit_number' => 'Unit 3', 'plate' => 'MUS003']);
+    Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'ford-expedition-max'), 'vehicleClass')->create(['unit_number' => 'Unit 7', 'plate' => 'EXP007', 'status' => VehicleStatus::Rented]);
 });
 
 it('filters the fleet cards with the chips (1440)', function () {
     $this->actingAs(manager());
 
     visit('/admin/vehicles')->resize(1440, 1024)
-        ->assertSee('Unit 3')->assertSee('Unit 7')
-        ->click('SUVs')->assertDontSee('Unit 3')->assertSee('Unit 7')
-        ->click('All classes')->click('Ready')->assertSee('Unit 3')->assertDontSee('Unit 7')
+        ->assertSee('FL MUS003')->assertSee('FL EXP007')
+        ->click('SUVs')->assertDontSee('FL MUS003')->assertSee('FL EXP007')
+        ->click('All classes')->click('Ready')->assertSee('FL MUS003')->assertDontSee('FL EXP007')
         ->assertNoJavaScriptErrors()->assertNoConsoleLogs();
 });
 
@@ -30,7 +30,7 @@ it('adds a cost from the vehicle detail and shows it in the Costs tab', function
     $car = Vehicle::firstWhere('unit_number', 'Unit 3');
 
     visit("/admin/vehicles/{$car->id}")->resize(1440, 1024)
-        ->assertSee('Unit 3 · Ford Mustang or Similar')
+        ->assertSee('Ford Mustang · FL MUS003')
         ->click('Add cost')
         ->fill('[id$="amount"]', '89.00')
         ->click('Save cost')
@@ -60,7 +60,7 @@ it('lays the fleet out on a phone without sideways scrolling (390)', function ()
     $this->actingAs(counterStaff());
 
     visit('/admin/vehicles')->resize(390, 844)
-        ->assertSee('Unit 3')->assertDontSee('Add car')
+        ->assertSee('FL MUS003')->assertDontSee('Add car')
         ->assertScript('document.documentElement.scrollWidth <= window.innerWidth', true)
         ->assertNoJavaScriptErrors();
 });

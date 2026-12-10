@@ -16,6 +16,7 @@
             $insurance = $driver->image('insurance');
             $soon = $trip !== null && $trip->pickup_at->lessThanOrEqualTo(now()->addHours(48));
             $expiresBeforeReturn = $trip !== null && $driver->license_expires->lessThan($trip->return_at);
+            $insuranceEndsEarly = $trip !== null && $driver->insurance_expires !== null && $driver->insurance_expires->lessThan($trip->return_at);
             $min = $this->minimumAge();
             $tooYoung = $trip !== null && is_int($min) && $driver->age($trip->pickup_at) < $min;
         @endphp
@@ -82,6 +83,7 @@
                             'Issued / expires' => ($driver->license_issued ? $driver->license_issued->format('M j, Y').' → ' : 'Expires ').$driver->license_expires->format('M j, Y').($expiresBeforeReturn ? ' · ends before the return' : ''),
                             'Home address' => $driver->address,
                             'Insurance' => $driver->insurer ? $driver->insurer.($driver->maskedPolicy() ? ' · policy '.$driver->maskedPolicy() : '') : 'Not given',
+                            'Insurance ends' => $driver->insurance_expires ? $driver->insurance_expires->format('M j, Y').($insuranceEndsEarly ? ' · ends before the return' : '') : 'Not recorded yet',
                         ], fn ($v) => $v !== null) as $label => $value)
                             <div class="flex gap-4 border-b border-border py-2.5 last:border-b-0">
                                 <dt class="w-[130px] shrink-0 text-label-m text-ink-secondary">{{ $label }}</dt>
@@ -89,6 +91,15 @@
                             </div>
                         @endforeach
                     </dl>
+
+                    {{-- Read the end date off the insurance card. --}}
+                    <form wire:submit="saveInsuranceExpiry" class="flex flex-wrap items-end gap-2">
+                        <label class="flex flex-col gap-1 text-label-s font-medium text-ink">Insurance card ends
+                            <input type="date" wire:model="insuranceExpires" class="h-10 rounded-lg border border-border bg-surface px-3 text-label-m text-ink" @error('insuranceExpires') aria-invalid="true" @enderror>
+                        </label>
+                        <button type="submit" class="h-10 rounded-full border-[1.5px] border-border-strong bg-surface px-4 text-label-m font-medium text-ink hover:bg-subtle">Save date</button>
+                        @error('insuranceExpires')<p class="w-full text-label-s text-error">{{ $message }}</p>@enderror
+                    </form>
 
                     <p class="flex gap-2.5 rounded-2xl bg-info-bg px-4 py-3 text-label-s font-medium text-info">
                         <x-filament::icon icon="drc-lock" class="mt-0.5 size-4 shrink-0" />

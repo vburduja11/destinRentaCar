@@ -30,7 +30,7 @@ class VehicleResource extends Resource
 
     protected static ?int $navigationSort = 1;
 
-    protected static ?string $recordTitleAttribute = 'unit_number';
+    protected static ?string $recordTitleAttribute = 'plate';
 
     public static function form(Schema $schema): Schema
     {

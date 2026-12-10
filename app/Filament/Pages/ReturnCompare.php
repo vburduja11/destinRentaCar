@@ -57,7 +57,7 @@ class ReturnCompare extends Page
 
     public function getTitle(): string
     {
-        return 'Return compare · '.($this->comparison()->return->vehicle->unit_number ?? 'car');
+        return 'Return compare · '.($this->comparison()->return->vehicle?->label() ?? 'car');
     }
 
     public function getSubheading(): HtmlString

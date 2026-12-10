@@ -8,6 +8,7 @@ use App\Domain\Inspections\Fuel;
 use App\Domain\Inspections\InspectionChecklist;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
+use App\Domain\Reservations\AvailabilityService;
 use App\Models\Inspection;
 use App\Models\User;
 use App\Models\Vehicle;
@@ -124,7 +125,7 @@ class InspectionWizard extends Page
     {
         $i = $this->inspection();
 
-        return $i->kind->label().' inspection'.($i->vehicle ? ' · '.$i->vehicle->unit_number : '');
+        return $i->kind->label().' inspection'.($i->vehicle ? ' · '.$i->vehicle->label() : '');
     }
 
     public function getSubheading(): HtmlString
@@ -148,10 +149,22 @@ class InspectionWizard extends Page
     public function cars(): Collection
     {
         $r = $this->inspection()->reservation;
-
-        return Vehicle::query()->where('vehicle_class_id', $r->vehicle_class_id)
-            ->where(fn ($q) => $q->where('status', VehicleStatus::Available)->orWhere('id', $this->vehicleId))
+        $unusable = [VehicleStatus::Maintenance, VehicleStatus::OutOfService, VehicleStatus::Retired];
+        $own = Vehicle::query()->with('vehicleClass')->where('vehicle_class_id', $r->vehicle_class_id)
+            ->where(fn ($q) => $q->where('status', VehicleStatus::Available)
+                ->orWhere(fn ($q) => $q->whereIn('id', array_filter([$this->vehicleId, $r->vehicle_id]))->whereNotIn('status', $unusable)))
             ->orderBy('unit_number')->get();
+        if ($r->vehicle !== null && $r->vehicle->vehicle_class_id !== $r->vehicle_class_id) {
+            $own->push($r->vehicle);   // a similar car already given from the calendar
+        }
+        if ($own->isNotEmpty() || $this->inspection()->kind !== InspectionKind::Pickup) {
+            return $own;
+        }
+
+        // None of the booked class ready: offer similar cars (price stays as booked).
+        return Vehicle::query()->with('vehicleClass')->where('status', VehicleStatus::Available)->orderBy('unit_number')->get()
+            ->filter(fn (Vehicle $v) => app(AvailabilityService::class)
+                ->availableUnits($v->vehicleClass, $r->pickup_at, $r->return_at, ignoreReservationId: $r->id) > 0)->values();
     }
 
     public function goTo(int $step): void

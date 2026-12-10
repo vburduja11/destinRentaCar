@@ -8,6 +8,7 @@ use App\Domain\Deposits\DepositStatus;
 use App\Domain\Documents\DocumentKind;
 use App\Domain\Documents\Documents;
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Drivers\MainDriverIntake;
 use App\Domain\Emails\EmailKind;
 use App\Domain\Emails\Emails;
 use App\Domain\Inspections\InspectionKind;
@@ -29,6 +30,7 @@ use App\Models\BookingChange;
 use App\Models\Deposit;
 use App\Models\Document;
 use App\Models\EmailLog;
+use App\Models\LicenseImage;
 use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Reservation;
@@ -43,6 +45,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
 use Spatie\Activitylog\Models\Activity;
 
 /**
@@ -52,6 +56,7 @@ use Spatie\Activitylog\Models\Activity;
 class ReservationWorkspace extends Page
 {
     use ShowsGatewayErrors;
+    use WithFileUploads;
 
     protected static ?string $slug = 'reservations/{number}';
 
@@ -231,6 +236,66 @@ class ReservationWorkspace extends Page
         return ['airport' => $handoffs->isAirport($r), 'gates' => $handoffs->gates($r), 'record' => $record];
     }
 
+    /**
+     * Drivers tab, phone or walk-in booking with no driver yet: the renter’s license typed in at the counter.
+     *
+     * @var array<string, string>
+     */
+    public array $intake = MainDriverIntake::EMPTY;
+
+    public ?TemporaryUploadedFile $intakeLicense = null;
+
+    public ?TemporaryUploadedFile $intakeInsurance = null;
+
+    public function addMainDriver(MainDriverIntake $intake): void
+    {
+        abort_unless($this->user()->can('reservations.edit'), 403);
+        $r = $this->booking();
+        if (! $intake->needsLicense($r)) {
+            $this->addError('intake', 'This booking already has its main driver.');
+
+            return;
+        }
+        [$rules, $messages, $names] = $intake->rules($r, 'intake', 'intakeLicense', 'intakeInsurance');
+        $this->withValidator($intake->ageCheck($r, 'intake', $this->intake))->validate($rules, $messages, $names);
+        /** @var TemporaryUploadedFile $license */
+        $license = $this->intakeLicense;
+        try {
+            $driver = $intake->submit($r, $this->intake, $license, $this->intakeInsurance, $this->user());
+        } catch (ValidationException $e) {
+            $this->addError('intake', (string) collect($e->errors())->flatten()->first());
+
+            return;
+        }
+        $this->intake = MainDriverIntake::EMPTY;
+        $this->intakeLicense = $this->intakeInsurance = null;
+        Notification::make()->success()->title('License added for '.$driver->name)->body('Check it in Driver approval before pickup.')->send();
+    }
+
+    /** Drivers tab: the driver whose full ID details are open (after a logged "Show ID details"). */
+    public ?int $idDriver = null;
+
+    /** For an incident, ticket or claim: full license and insurance details of a driver on this booking. Logged. */
+    public function showIdDetails(int $driverId): void
+    {
+        abort_unless($this->user()->can('drivers.view'), 403);
+        $driver = $this->booking()->drivers()->whereKey($driverId)->first();
+        abort_if($driver === null, 404);
+        activity()->performedOn($driver)->causedBy($this->user())->log('ID details shown on booking '.$this->booking()->number);
+        $this->idDriver = $driver->id;
+    }
+
+    public function hideIdDetails(): void
+    {
+        $this->idDriver = null;
+    }
+
+    /** Signed 5-minute link; the photo controller logs each view. */
+    public function licensePhotoUrl(LicenseImage $image): string
+    {
+        return \Illuminate\Support\Facades\URL::temporarySignedRoute('admin.license-image', now()->addMinutes(5), ['image' => $image->public_id]);
+    }
+
     /** Documents tab "Email to renter": the email that carries this document, sent again now. */
     public function emailDocument(string $kind, Emails $emails): void
     {
@@ -385,7 +450,7 @@ class ReservationWorkspace extends Page
             ['label' => 'Customer', 'sub' => (string) $r->customer?->name, 'url' => $r->customer_id ? CustomerProfile::getUrl(['customer' => $r->customer_id]) : null,
                 'tone' => $drivers->isNotEmpty() && $drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'success' : null,
                 'badge' => $drivers->isNotEmpty() && $drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'License OK' : null, 'icon' => 'drc-customers'],
-            ['label' => 'Car', 'sub' => $r->vehicleClass->displayName().($r->vehicle ? ' · '.$r->vehicle->unit_number : ''), 'url' => $r->vehicle_id ? route('filament.admin.resources.vehicles.view', $r->vehicle_id) : null, 'tone' => null, 'badge' => null, 'icon' => 'drc-fleet'],
+            ['label' => 'Car', 'sub' => $r->vehicle?->label() ?? $r->vehicleClass->displayName(), 'url' => $r->vehicle_id ? route('filament.admin.resources.vehicles.view', $r->vehicle_id) : null, 'tone' => null, 'badge' => null, 'icon' => 'drc-fleet'],
             ['label' => 'Rental agreement', 'sub' => $agreement ? $agreement->number.' · v'.$agreement->version : 'Not issued', 'url' => $agreement ? Agreements::getUrl(['agreement' => $agreement->id]) : null,
                 'tone' => $agreement?->status === AgreementStatus::Signed ? 'success' : ($agreement ? 'warning' : null), 'badge' => $agreement ? ($agreement->status === AgreementStatus::Signed ? 'Signed' : 'Not signed') : null, 'icon' => 'drc-agreements'],
             ['label' => 'Payments', 'sub' => ($card ? ucfirst((string) $card->card_brand).' •• '.$card->card_last4 : 'No card yet').($this->payLinkSent() ? ' · pay link sent' : ''), 'url' => static::getUrl(['number' => $r->number, 'tab' => 'payments']),

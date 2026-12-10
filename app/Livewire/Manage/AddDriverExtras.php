@@ -5,6 +5,7 @@ namespace App\Livewire\Manage;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
 use App\Domain\Drivers\MinimumAge;
+use App\Domain\Fleet\WebpImageStore;
 use App\Domain\Manage\BookingChanges;
 use App\Domain\Manage\BookingTrip;
 use App\Domain\Manage\ChangeQuote;
@@ -167,9 +168,8 @@ class AddDriverExtras extends Component
     {
         $isPhoto = function (string $attribute, mixed $file, \Closure $fail): void {
             $path = $file instanceof TemporaryUploadedFile ? (string) $file->getRealPath() : '';
-            $info = is_file($path) ? @getimagesize($path) : false;
-            if ($info === false || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
-                $fail('Use a photo (JPEG, PNG or WebP).');
+            if (! WebpImageStore::isAcceptedImage($path)) {
+                $fail(WebpImageStore::MESSAGE);
             }
         };
         $insuranceRequired = app(Policy::class)->get('drivers.insurance_card_required') !== false;

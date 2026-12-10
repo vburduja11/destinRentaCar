@@ -65,7 +65,7 @@
 
     <div class="section">Vehicle</div>
     <table class="grid">
-        <tr><td colspan="2"><span class="k">Vehicle</span>{{ $r->vehicleClass->displayName() }}</td><td><span class="k">Unit no.</span>{{ $v?->unit_number ?? '—' }}</td><td><span class="k">Color</span>{{ $v?->color ?? '—' }}</td></tr>
+        <tr><td colspan="2"><span class="k">Vehicle</span>{{ $v?->vehicleClass->name ?? $r->vehicleClass->displayName() }}</td><td><span class="k">Plate</span>{{ $v?->plateLine() ?? '—' }}</td><td><span class="k">Color</span>{{ $v?->color ?? '—' }}</td></tr>
         <tr><td colspan="2"><span class="k">Year / make / model</span>{{ $v ? trim($v->year.' '.$v->make.' '.$v->model) : '—' }}</td><td colspan="2"><span class="k">Plate</span>{{ $v?->plate ? $v->plate_state.' '.$v->plate : '—' }}</td></tr>
         <tr><td colspan="4"><span class="k">VIN</span>{{ $v?->vin ?? '—' }}</td></tr>
     </table>

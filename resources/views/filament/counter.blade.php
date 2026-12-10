@@ -29,7 +29,7 @@
                 </div>
                 <div class="min-w-0 flex-1">
                     <a href="{{ ReservationWorkspace::getUrl(['number' => $r->number]) }}" class="text-h3 font-semibold text-ink hover:underline">{{ $r->customer?->name }}</a>
-                    <p class="text-h5 text-ink-secondary">{{ $r->vehicleClass->displayName() }} · {{ ($card['kind'] === 'pickup' ? $r->pickup_address : $r->return_address) ? ($card['kind'] === 'pickup' ? 'Delivery' : 'Collection') : ($r->vehicle ? $r->vehicle->unit_number : 'No car assigned yet') }}</p>
+                    <p class="text-h5 text-ink-secondary">{{ $r->vehicleClass->displayName() }} · {{ ($card['kind'] === 'pickup' ? $r->pickup_address : $r->return_address) ? ($card['kind'] === 'pickup' ? 'Delivery' : 'Collection') : ($r->vehicle ? $r->vehicle->plateLine() : 'No car assigned yet') }}</p>
                     @if ($card['kind'] === 'pickup')
                         <div class="mt-2 flex flex-wrap gap-2">
                             <x-status-badge :tone="$c['paid'] ? 'success' : 'error'" :label="$c['paid'] ? 'Paid' : 'Awaiting payment'" />

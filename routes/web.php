@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
+use App\Http\Controllers\CustomerExportController;
 use App\Http\Controllers\Documents\EmailPreviewController;
 use App\Http\Controllers\Documents\RenterDocumentController;
 use App\Http\Controllers\Documents\StaffDocumentController;
@@ -15,6 +16,7 @@ use App\Http\Middleware\EnsureManageAccess;
 use App\Livewire\Booking\BookingFlow;
 use App\Livewire\Booking\SignAgreement;
 use App\Livewire\Manage\AddDriverExtras;
+use App\Livewire\Manage\AddLicense;
 use App\Livewire\Manage\CancelBooking;
 use App\Livewire\Manage\ChangeDates;
 use App\Livewire\Manage\Dashboard;
@@ -43,6 +45,7 @@ Route::get('/admin/inspection-photos/{photo}', InspectionPhotoController::class)
 Route::get('/admin/documents/{document}', StaffDocumentController::class)->middleware('auth')->name('admin.document');
 Route::get('/admin/emails/{log}', EmailPreviewController::class)->middleware('auth')->name('admin.email');
 Route::get('/admin/reports/bookings.csv', ReportCsvController::class)->middleware('auth')->name('admin.reports.csv');
+Route::get('/admin/customers/{customer}/export', CustomerExportController::class)->middleware('auth')->name('admin.customers.export');
 
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');
@@ -57,6 +60,7 @@ Route::middleware(EnsureManageAccess::class)->prefix('/my-booking/{number}')->gr
     Route::get('/dates', ChangeDates::class)->name('manage.dates');
     Route::get('/add', AddDriverExtras::class)->name('manage.add');
     Route::get('/photo/{driver}', ReplacePhoto::class)->name('manage.photo');
+    Route::get('/license', AddLicense::class)->name('manage.license');
     Route::get('/cancel', CancelBooking::class)->name('manage.cancel');
     Route::get('/pay', PayBalance::class)->name('manage.pay');
     Route::get('/documents/{kind}', RenterDocumentController::class)->name('manage.document');

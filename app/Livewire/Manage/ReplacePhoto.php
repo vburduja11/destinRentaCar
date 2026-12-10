@@ -5,6 +5,7 @@ namespace App\Livewire\Manage;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
 use App\Domain\Emails\BookingNotifier;
+use App\Domain\Fleet\WebpImageStore;
 use App\Livewire\Manage\Concerns\LoadsBooking;
 use App\Models\Driver;
 use Illuminate\Contracts\View\View;
@@ -44,9 +45,9 @@ class ReplacePhoto extends Component
     public function save(LicenseImageStore $store): void
     {
         $isPhoto = function (string $attribute, mixed $file, \Closure $fail): void {
-            $info = $file instanceof TemporaryUploadedFile && is_file((string) $file->getRealPath()) ? @getimagesize((string) $file->getRealPath()) : false;
-            if ($info === false || ! in_array($info[2], [IMAGETYPE_JPEG, IMAGETYPE_PNG, IMAGETYPE_WEBP], true)) {
-                $fail('Use a photo (JPEG, PNG or WebP).');
+            $path = $file instanceof TemporaryUploadedFile ? (string) $file->getRealPath() : '';
+            if (! WebpImageStore::isAcceptedImage($path)) {
+                $fail(WebpImageStore::MESSAGE);
             }
         };
         $this->validate([

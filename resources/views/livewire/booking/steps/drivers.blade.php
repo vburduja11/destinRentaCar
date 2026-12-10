@@ -47,7 +47,7 @@
             @foreach (['license' => 'Driver’s license', 'insurance' => 'Insurance card'] as $kind => $title)
                 @php($model = $kind.'Photo')
                 <div class="flex flex-col gap-1.5">
-                    <div wire:ignore x-data="dropZone(@js($model), @js($this->hasPhoto($kind) ? $title : null))" @dragover.prevent="over = true" @dragleave.prevent="over = false" @drop.prevent="take($event.dataTransfer.files)"
+                    <div wire:ignore x-data="dropZone(@js($model), @js($this->hasPhoto($kind) ? $title : null))" @dragenter.prevent="over = true" @dragover.prevent="over = true; $event.dataTransfer.dropEffect = 'copy'" @dragleave.prevent="leave($event)" @drop.prevent="drop($event)"
                         :class="file ? 'border-solid border-gulf bg-brand-soft' : (over ? 'border-gulf bg-brand-soft/60' : 'border-dashed border-border-strong bg-subtle')"
                         class="relative flex min-h-[124px] flex-col items-center justify-center gap-1.5 overflow-hidden rounded-[20px] border-[1.5px] p-4 text-center transition-colors duration-200" data-drop="{{ $kind }}">
                         <span class="drc-scan-beam pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-gulf/0 via-gulf/35 to-gulf/0" :class="scanning && 'is-scanning'" style="--scan-distance: 100px" aria-hidden="true"></span>
@@ -56,8 +56,8 @@
                             <template x-if="! file || scanning"><x-site-plus class="size-5" aria-hidden="true" /></template>
                         </span>
                         <p class="text-label-m font-medium text-ink">{{ $title }}@unless ($kind === 'license' || $insuranceRequired) <span class="text-ink-secondary">(optional)</span>@endunless</p>
-                        <p class="text-caption font-medium text-ink-secondary" x-show="! file && ! error">Drag and drop or <label class="cursor-pointer text-gulf-deep underline underline-offset-2">browse<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" @change="take($event.target.files)" aria-label="Choose a photo of your {{ strtolower($title) }}"></label> · photo</p>
-                        <p class="text-caption font-medium text-ink-secondary" x-show="file" x-cloak aria-live="polite"><span :class="scanning && 'drc-shimmer-text'" x-text="scanning ? 'Uploading the photo… ' + progress + '%' : 'Added · ' + file">{{ $this->hasPhoto($kind) ? 'Added · '.$title : '' }}</span> <label x-show="! scanning" class="cursor-pointer text-gulf-deep underline underline-offset-2">Replace<input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" @change="take($event.target.files)" aria-label="Replace the photo of your {{ strtolower($title) }}"></label></p>
+                        <p class="text-caption font-medium text-ink-secondary" x-show="! file && ! error">Drag and drop or <label class="cursor-pointer text-gulf-deep underline underline-offset-2">browse<input type="file" accept="image/*" class="sr-only" @change="take($event.target.files)" aria-label="Choose a photo of your {{ strtolower($title) }}"></label> · photo</p>
+                        <p class="text-caption font-medium text-ink-secondary" x-show="file" x-cloak aria-live="polite"><span :class="scanning && 'drc-shimmer-text'" x-text="scanning ? 'Uploading the photo… ' + progress + '%' : 'Added · ' + file">{{ $this->hasPhoto($kind) ? 'Added · '.$title : '' }}</span> <label x-show="! scanning" class="cursor-pointer text-gulf-deep underline underline-offset-2">Replace<input type="file" accept="image/*" class="sr-only" @change="take($event.target.files)" aria-label="Replace the photo of your {{ strtolower($title) }}"></label></p>
                         <p class="drc-error text-caption font-medium text-error" x-show="error" x-text="error" x-cloak role="alert"></p>
                     </div>
                     @error($model)<p class="drc-error text-label-s font-medium text-error" role="alert">{{ $message }}</p>@enderror
@@ -69,6 +69,8 @@
             <p class="text-body-s text-ink"><span class="block font-medium text-info">Our team checks your license by hand</span>Usually within a few hours. We email you when it is approved or if we need a new photo.</p>
         </div>
         <p class="text-caption font-medium text-ink-secondary">Photos are converted to WebP and the originals are not kept. They are stored encrypted and only seen by staff who check them.</p>
+        {{-- Honeypot (Notion I8): people never see or fill it. --}}
+        <div class="relative"><div class="absolute -left-[9999px] h-px w-px overflow-hidden" aria-hidden="true"><label>Leave this empty<input type="text" wire:model="website" tabindex="-1" autocomplete="off"></label></div></div>
         <label class="flex items-start gap-3 text-body-s text-ink">
             <input type="checkbox" wire:model="consent" class="mt-0.5 size-5 shrink-0 rounded-md accent-ink" @error('consent') aria-invalid="true" @enderror>
             <span>I agree that {{ $business->name() }} staff can view my license and insurance photos to check them.</span>

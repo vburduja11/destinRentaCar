@@ -109,7 +109,8 @@ class NewBooking extends Page
     /** @return Collection<int, Addon> */
     public function extras(): Collection
     {
-        return Addon::query()->where('is_active', true)->whereNotNull('price_cents')->orderBy('sort')->get()->toBase();
+        // Same list as the website: an extra without a price yet shows "Price to be confirmed" and adds no charge.
+        return Addon::query()->where('is_active', true)->orderBy('sort')->get()->toBase();
     }
 
     public function chosen(): ?VehicleClass

@@ -27,19 +27,39 @@ export default function registerBooking(Alpine, Livewire) {
     }));
 
     // Drop zone: drag over tints gulf; a chosen photo uploads straight away (Livewire temporary upload) with the
-    // scan sweep while it goes, then a check. Next stores it as encrypted WebP. JPEG, PNG or WebP only (iPhones
-    // convert HEIC to JPEG when the accept list asks for it).
+    // scan sweep while it goes, then a check. Next stores it as encrypted WebP. Any common photo format; iPhones
+    // hand HEIC over as JPEG because the accept list is plain image/*.
+    // A file dropped next to a tile must not make the browser leave the page to show the image.
+    ['dragover', 'drop'].forEach((type) => window.addEventListener(type, (e) => {
+        if (e.dataTransfer?.types?.includes('Files') && !e.target.closest?.('[data-drop]')) e.preventDefault();
+    }));
+
     Alpine.data('dropZone', (model, existing = null) => ({
         over: false,
         file: existing,
         error: '',
         scanning: false,
         progress: 0,
+        // Hovering children fires dragleave on the tile: only clear when the pointer really left it.
+        leave(e) {
+            if (!this.$el.contains(e.relatedTarget)) this.over = false;
+        },
+        // Dropped files arrive as dataTransfer.files, or only as items (Photos app, another browser tab).
+        drop(e) {
+            const dt = e.dataTransfer;
+            const fromItems = [...(dt?.items ?? [])].filter((i) => i.kind === 'file').map((i) => i.getAsFile()).filter(Boolean);
+            this.take(dt?.files?.length ? dt.files : fromItems);
+        },
         take(files) {
             this.over = false;
             const f = files?.[0];
-            if (!f) return;
-            if (!/^image\/(jpeg|png|webp)$/.test(f.type)) { this.error = 'Use a photo (JPEG, PNG or WebP).'; return; }
+            if (!f) { this.error = 'That did not come through as a photo. Try browse instead.'; return; }
+            if (/\.(heic|heif)$/i.test(f.name) || /^image\/hei[cf]/.test(f.type)) {
+                this.error = 'This is an iPhone HEIC file. Upload it straight from your iPhone, or save it as JPEG first.';
+                return;
+            }
+            const looksLikePhoto = /^image\/(jpeg|png|webp|gif|bmp|avif)$/.test(f.type) || (f.type === '' && /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name));
+            if (!looksLikePhoto) { this.error = 'Use a photo (JPEG, PNG, WebP, GIF, BMP or AVIF).'; return; }
             if (f.size > 15 * 1024 * 1024) { this.error = 'That photo is over 15 MB. Try a smaller one.'; return; }
             this.error = '';
             this.scanning = true;

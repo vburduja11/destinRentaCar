@@ -3,6 +3,7 @@
 namespace App\Domain\Inspections;
 
 use App\Domain\Deposits\Deposits;
+use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Fleet\WebpImageStore;
 use App\Domain\Reservations\ReservationStatus;
@@ -82,8 +83,14 @@ final class Inspections
     {
         $this->guardOpen($inspection);
         $vehicle = Vehicle::query()->findOrFail($vehicleId);
-        if ($vehicle->vehicle_class_id !== $inspection->reservation->vehicle_class_id) {
-            throw ValidationException::withMessages(['vehicleId' => 'Pick a '.$inspection->reservation->vehicleClass->displayName().'.']);
+        $r = $inspection->reservation;
+        if ($inspection->kind === InspectionKind::Pickup && $vehicle->vehicle_class_id !== $r->vehicle_class_id && $vehicle->id !== $r->vehicle_id) {
+            // A similar car of another class: only when none of the booked class is free (UnitAssignment checks and logs it).
+            try {
+                app(UnitAssignment::class)->assign($r, $vehicle, $inspection->creator ?? User::query()->firstOrFail());
+            } catch (ValidationException $e) {
+                throw ValidationException::withMessages(['vehicleId' => (string) collect($e->errors())->flatten()->first()]);
+            }
         }
         if ($inspection->kind === InspectionKind::Return) {
             $pickup = $this->completed($inspection->reservation, InspectionKind::Pickup);
@@ -233,7 +240,7 @@ final class Inspections
         try {
             $bytes = $this->webp->toWebp((string) $file->getRealPath(), self::MAX_EDGE);
         } catch (InvalidArgumentException) {
-            throw ValidationException::withMessages([$kind === 'dashboard' ? 'dashboardPhoto' : 'damagePhoto' => 'Upload a photo (JPEG, PNG or WebP).']);
+            throw ValidationException::withMessages([$kind === 'dashboard' ? 'dashboardPhoto' : 'damagePhoto' => WebpImageStore::MESSAGE]);
         }
         $size = getimagesizefromstring($bytes) ?: [0, 0];
         $path = 'reservations/'.$inspection->reservation_id.'/'.Str::random(40).'.webp';

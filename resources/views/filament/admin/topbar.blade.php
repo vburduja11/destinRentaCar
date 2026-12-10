@@ -27,6 +27,14 @@
         </div>
     </div>
 
+    {{-- Notion I8: one tap locks the shared counter iPad (signs out to the login screen). --}}
+    <form method="POST" action="{{ filament()->getLogoutUrl() }}">
+        @csrf
+        <button type="submit" class="drc-icon-btn" data-testid="lock" aria-label="Lock the screen" title="Lock the screen">
+            <x-filament::icon icon="drc-lock" class="size-[22px]" />
+        </button>
+    </form>
+
     @if ($newBookingUrl)
         <a href="{{ $newBookingUrl }}" class="drc-btn-primary">New booking <x-filament::icon icon="drc-arrow-right" class="size-5" /></a>
     @else

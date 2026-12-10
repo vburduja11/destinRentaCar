@@ -24,7 +24,7 @@ beforeEach(function () {
     $this->clerk = counterStaff();
     $this->actingAs($this->clerk);
     $car = Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'ford-mustang'), 'vehicleClass')
-        ->create(['unit_number' => 'Unit 3', 'odometer' => 12480, 'tank_gallons' => 16]);
+        ->create(['unit_number' => 'Unit 3', 'plate' => 'MUS003', 'odometer' => 12480, 'tank_gallons' => 16]);
     $this->reservation = reservationWithAgreement('DRC-10460', 'Riley J. Brooks', '2027-06-11 15:00')->reservation;
     $this->reservation->update(['vehicle_id' => $car->id]);
 
@@ -83,7 +83,7 @@ it('adds the ticked charges to the booking once, as return lines, with 7% tax on
     setPolicy('money.cleaning_fee_cents', 7500);
 
     Livewire::test(ReturnComparePage::class, ['inspection' => $this->return->id])
-        ->assertSee('Return compare · Unit 3')->assertSee('12,480 → 12,912')->assertSee('432 driven')->assertSee('F → 1/2')
+        ->assertSee('Return compare · Ford Mustang · FL MUS003')->assertSee('12,480 → 12,912')->assertSee('432 driven')->assertSee('F → 1/2')
         ->assertSee('1 new damage')
         ->set('selected', ['damage-2', 'cleaning', 'fuel'])
         ->assertSee('Sales tax 7% on refuel, miles and cleaning')->assertSee('$5.25')
