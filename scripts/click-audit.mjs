@@ -21,7 +21,7 @@ if (/:8000\b/.test(BASE)) { console.error('Refusing :8000 (your local data). Use
 
 const EMAILS = { owner: process.env.ADMIN_EMAIL, manager: 'manager@example.com', counter: 'counter@example.com' };
 const SKIP_LINK = /\/(logout|livewire|storage\/|_debugbar|telescope)|^mailto:|^tel:|^sms:|^javascript:|\/stripe\/webhook/;
-const SKIP_BUTTON = /^(sign out|log out|logout)$/i;
+const SKIP_BUTTON = /^(sign out|log out|logout|lock the screen)$/i; // lock = sign out (shared iPad)
 const pattern = (u) => {
     const url = new URL(u, BASE);
     const p = url.pathname.replace(/\/(\d+|[0-9a-f-]{36}|DRC-\d+|RA-[\w-]+|[A-Za-z0-9]{32,})(?=\/|$)/g, '/:id');
@@ -121,10 +121,12 @@ async function clickAll(role, state, url) {
     const visible = 'button:visible, [role="button"]:visible, a[wire\\:click]:visible';
     const label = (el) => el.evaluate((b) => (b.getAttribute('aria-label') || b.innerText || b.title || '').replace(/\s+/g, ' ').trim().slice(0, 60));
     await p.goto(BASE + url); await settle(p); drain(log);
+    if (/\/admin\/login/.test(p.url())) { problem(role, url, 'signed out before clicking'); await c.close(); return 0; }
     const count = await p.locator(visible).count();
     const done = new Set(); let clicked = 0;
     for (let i = 0; i < count; i++) {
         if (i > 0) { await p.goto(BASE + url).catch(() => {}); await settle(p); drain(log); }
+        if (/\/admin\/login/.test(p.url())) { problem(role, url, `signed out after clicking "${[...done].pop()}"`); break; }
         const btn = p.locator(visible).nth(i);
         if (!(await btn.count())) break;
         const text = await label(btn).catch(() => '');
