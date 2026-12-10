@@ -237,6 +237,8 @@ final class PolicyCatalog
                     new RuleField('booking.free_cancellation_hours', 'Free cancellation up to', T::Integer, unit: 'hours before pickup', min: 0, max: 720),
                     new RuleField('booking.late_cancellation_refund_bps', 'Refund after that', T::Percent),
                     new RuleField('booking.no_show_refund_bps', 'Refund for a no-show', T::Percent),
+                    new RuleField('booking.instant_changes', 'Date and extra changes confirm instantly', T::Boolean, true,
+                        help: 'As designed in Figma (Manage My Booking 03). Off: the button becomes "Send request" and staff confirm.'),
                 ]),
 
             new Rule(11, G::Trip, 'Late return',

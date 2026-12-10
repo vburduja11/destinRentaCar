@@ -49,11 +49,12 @@ interface PaymentGateway
     public function cancel(string $paymentIntentId, string $idempotencyKey): PaymentIntentResult;
 
     /**
-     * Charges the saved card with nobody present, e.g. return charges above the hold.
+     * Charges the saved card: off session with nobody present (return charges above the hold), or
+     * on session from Manage My Booking, where 3-D Secure can come back as requires_action.
      *
      * @param  array<string, string>  $metadata
      */
-    public function chargeSavedCard(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = []): PaymentIntentResult;
+    public function chargeSavedCard(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = [], bool $offSession = true): PaymentIntentResult;
 
     /** @param array<string, string> $metadata */
     public function refund(string $paymentIntentId, int $amountCents, string $idempotencyKey, array $metadata = []): RefundResult;

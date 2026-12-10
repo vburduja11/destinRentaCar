@@ -72,6 +72,12 @@ class Payment extends Model
         return $this->hasMany(Refund::class);
     }
 
+    /** @return BelongsTo<BookingChange, $this> */
+    public function bookingChange(): BelongsTo
+    {
+        return $this->belongsTo(BookingChange::class);
+    }
+
     /** What the payment was for, as staff read it. */
     public function purposeLabel(): string
     {
@@ -80,6 +86,7 @@ class Payment extends Model
             'balance' => 'Balance',
             'deposit_kept' => 'Kept from deposit',
             'extra_charge' => 'Return charges',
+            'change' => 'Trip change',
             default => str($this->purpose)->replace('_', ' ')->ucfirst()->toString(),
         };
     }

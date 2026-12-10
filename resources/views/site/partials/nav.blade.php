@@ -1,5 +1,5 @@
 {{-- Desktop nav (Figma 274:1292). Fades in and slides down 12 px, 300 ms tide-out, 100 ms delay. --}}
-@props(['business'])
+@props(['business', 'current' => null])
 <header {{ $attributes->class('drc-hero-nav relative z-20 flex h-14 items-center justify-between') }}>
     <x-site::logo />
     <nav aria-label="Main">
@@ -8,7 +8,7 @@
             <li><a href="{{ route('delivery') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">Delivery</a></li>
             <li><a href="{{ route('how-it-works') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">How it works</a></li>
             <li><a href="{{ route('faq') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">FAQ</a></li>
-            <li><a href="{{ route('booking.manage') }}" class="rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep">My booking</a></li>
+            <li><a href="{{ route('booking.manage') }}" @if ($current === 'manage') aria-current="page" @endif @class(['relative rounded-md py-1 transition-colors duration-quick ease-standard hover:text-gulf-deep', 'after:absolute after:inset-x-1/4 after:-bottom-1.5 after:h-[3px] after:rounded-full after:bg-gulf' => $current === 'manage'])>My booking</a></li>
         </ul>
     </nav>
     @if ($business->phone())

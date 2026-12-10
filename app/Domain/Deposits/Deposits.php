@@ -5,6 +5,7 @@ namespace App\Domain\Deposits;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentIntentResult;
 use App\Domain\Payments\PaymentStatus;
+use App\Domain\Payments\SavedCard;
 use App\Domain\Reservations\ReservationStatus;
 use App\Models\Deposit;
 use App\Models\Payment;
@@ -312,15 +313,9 @@ final class Deposits
     /** @return array{0: string, 1: string} the Stripe customer and the card saved at booking */
     private function savedCard(Reservation $reservation): array
     {
-        $customerId = $reservation->customer?->stripe_customer_id;
-        $methodId = $reservation->deposits()->whereNotNull('stripe_payment_method_id')->latest('attempt')->value('stripe_payment_method_id')
-            ?? $reservation->payments()->where('status', PaymentStatus::Succeeded)->whereNotNull('stripe_payment_method_id')->latest('id')->value('stripe_payment_method_id');
+        $card = SavedCard::require($reservation);
 
-        if ($customerId === null || $methodId === null) {
-            throw ValidationException::withMessages(['deposit' => 'There is no saved card on this booking. Use another card for the deposit.']);
-        }
-
-        return [$customerId, (string) $methodId];
+        return [$card->customerId, $card->paymentMethodId];
     }
 
     private function guardHeld(Deposit $deposit): void

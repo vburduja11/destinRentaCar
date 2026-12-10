@@ -2,12 +2,20 @@
 
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
+use App\Http\Controllers\Manage\OpenBookingController;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InfoPagesController;
+use App\Http\Middleware\EnsureManageAccess;
 use App\Livewire\Booking\BookingFlow;
 use App\Livewire\Booking\SignAgreement;
+use App\Livewire\Manage\AddDriverExtras;
+use App\Livewire\Manage\CancelBooking;
+use App\Livewire\Manage\ChangeDates;
+use App\Livewire\Manage\Dashboard;
+use App\Livewire\Manage\FindBooking;
+use App\Livewire\Manage\ReplacePhoto;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
@@ -33,7 +41,16 @@ Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('deliver
 Route::get('/how-it-works', [InfoPagesController::class, 'howItWorks'])->name('how-it-works');
 Route::get('/faq', [InfoPagesController::class, 'faq'])->name('faq');
 
-Route::get('/my-booking', [InfoPagesController::class, 'myBooking'])->name('booking.manage');
+// Manage My Booking (spec §4.3, Figma 334:897 …): booking number + email → emailed link or code.
+Route::get('/my-booking', FindBooking::class)->name('booking.manage');
+Route::get('/my-booking/{number}/open', OpenBookingController::class)->middleware('signed:relative')->name('manage.open');
+Route::middleware(EnsureManageAccess::class)->prefix('/my-booking/{number}')->group(function () {
+    Route::get('/', Dashboard::class)->name('manage.dashboard');
+    Route::get('/dates', ChangeDates::class)->name('manage.dates');
+    Route::get('/add', AddDriverExtras::class)->name('manage.add');
+    Route::get('/photo/{driver}', ReplacePhoto::class)->name('manage.photo');
+    Route::get('/cancel', CancelBooking::class)->name('manage.cancel');
+});
 Route::get('/legal/{page}', fn (string $page) => view('site.legal', ['page' => $page]))
     ->whereIn('page', ['terms', 'privacy', 'cancellation'])
     ->name('legal');

@@ -6,6 +6,7 @@ use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentStatus;
 use App\Models\Payment;
 use App\Models\Refund;
+use App\Models\Reservation;
 use App\Models\User;
 use App\Support\Money;
 use Illuminate\Support\Facades\DB;
@@ -30,14 +31,17 @@ final class Refunds
         return max(0, $payment->amount_cents - $sent);
     }
 
-    public function refund(Payment $payment, int $cents, string $reason, ?User $by = null): Refund
+    /**
+     * @param  bool  $lowersPrice  false when the booking total was already lowered (a shorter trip): no extra line
+     */
+    public function refund(Payment $payment, int $cents, string $reason, ?User $by = null, bool $lowersPrice = true): Refund
     {
         $reason = trim($reason);
         if ($reason === '') {
             throw ValidationException::withMessages(['reason' => 'Write why the money goes back.']);
         }
 
-        return DB::transaction(function () use ($payment, $cents, $reason, $by) {
+        return DB::transaction(function () use ($payment, $cents, $reason, $by, $lowersPrice) {
             $payment = Payment::query()->lockForUpdate()->findOrFail($payment->id);
             $left = $this->refundable($payment);
             if ($left === 0) {
@@ -68,7 +72,7 @@ final class Refunds
                 'refunded_at' => $status === RefundStatus::Succeeded ? now() : null,
             ]);
 
-            if ($payment->reservation !== null) {
+            if ($payment->reservation !== null && $lowersPrice) {
                 $payment->reservation->lines()->create([
                     'kind' => 'other', 'stage' => 'adjustment', 'label' => 'Refund · '.mb_substr($reason, 0, 200),
                     'quantity' => 1, 'amount_cents' => -$cents, 'created_by' => $by?->id,
@@ -81,6 +85,29 @@ final class Refunds
 
             return $refund;
         });
+    }
+
+    /**
+     * Sends money back across the card payments, newest first, until the amount is covered.
+     *
+     * @return list<Refund>
+     */
+    public function refundBooking(Reservation $reservation, int $cents, string $reason, ?User $by = null, bool $lowersPrice = true): array
+    {
+        $done = [];
+        $payments = $reservation->payments()->where('status', PaymentStatus::Succeeded)->where('method', 'card')->latest('id')->get();
+        foreach ($payments as $payment) {
+            if ($cents <= 0) {
+                break;
+            }
+            $part = min($cents, $this->refundable($payment));
+            if ($part > 0) {
+                $done[] = $this->refund($payment, $part, $reason, $by, $lowersPrice);
+                $cents -= $part;
+            }
+        }
+
+        return $done;
     }
 
     /** refund.updated / refund.failed: Stripe has the final word on a refund's state. */

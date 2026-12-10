@@ -113,7 +113,7 @@ final class StripePaymentGateway implements PaymentGateway
         return $this->retrievePaymentIntent($paymentIntentId);
     }
 
-    public function chargeSavedCard(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = []): PaymentIntentResult
+    public function chargeSavedCard(int $amountCents, string $customerId, string $paymentMethodId, string $idempotencyKey, array $metadata = [], bool $offSession = true): PaymentIntentResult
     {
         return $this->confirmOnSavedCard([
             'amount' => $amountCents,
@@ -121,7 +121,7 @@ final class StripePaymentGateway implements PaymentGateway
             'customer' => $customerId,
             'payment_method' => $paymentMethodId,
             'metadata' => $metadata,
-            'off_session' => true,
+            'off_session' => $offSession,
         ], $idempotencyKey);
     }
 
