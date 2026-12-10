@@ -1,8 +1,10 @@
 <?php
 
 use App\Domain\Delivery\Place;
+use App\Domain\Emails\EmailKind;
 use App\Domain\Manage\BookingChanges;
 use App\Domain\Manage\ChangeStatus;
+use App\Domain\Manage\PayLinks;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\Renter;
 use App\Domain\Reservations\PhoneBookings;
@@ -13,9 +15,10 @@ use App\Filament\Pages\CustomerProfile;
 use App\Filament\Pages\Customers;
 use App\Filament\Pages\ReservationWorkspace;
 use App\Filament\Pages\SignAtCounter;
-use App\Mail\PayLink;
+use App\Mail\BookingEmail;
 use App\Models\Document;
 use App\Models\Driver;
+use App\Models\EmailLog;
 use App\Models\Location;
 use App\Support\LocalTime;
 use App\Support\Money;
@@ -59,7 +62,7 @@ it('sends a pay link and logs it', function () {
         ->assertSee('pay link sent')
         ->set('tab', 'activity')->assertSee('Pay link sent')->assertSee('Casey Lin');
 
-    Mail::assertSent(PayLink::class);
+    Mail::assertSent(BookingEmail::class, fn (BookingEmail $m) => $m->kind === EmailKind::PayLink);
 });
 
 it('takes payment on the iPad: the booking is confirmed once Stripe says paid', function () {
@@ -148,4 +151,25 @@ it('lists the booking documents with view and download links, and regenerates a 
     expect($doc->version)->toBe(2)->and($doc->created_by)->not->toBeNull();
     $page->assertSee(route('admin.document', $doc), false);
     expect(Activity::where('description', 'like', 'Invoice & Payment Receipt v2 issued%')->exists())->toBeTrue();
+});
+
+it('lists the emails sent for the booking with a preview of exactly what went out', function () {
+    $this->actingAs(counterStaff());
+    app(PayLinks::class)->send($this->phone, manager());
+    $log = EmailLog::where('kind', 'c12')->firstOrFail();
+
+    Livewire::test(ReservationWorkspace::class, ['number' => $this->phone->number])->set('tab', 'emails')
+        ->assertSee('Pay link')->assertSee('sam.ortiz@example.com')->assertSee(route('admin.email', $log), false);
+    $this->get(route('admin.email', $log))->assertOk()->assertSee('Pay to confirm your booking')
+        ->assertHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; img-src data:");
+});
+
+it('emails a document to the renter from the Documents tab', function () {
+    Storage::fake('documents');
+    $this->actingAs(counterStaff());
+
+    Livewire::test(ReservationWorkspace::class, ['number' => $this->phone->number])->set('tab', 'documents')
+        ->call('emailDocument', 'confirmation');
+
+    Mail::assertSent(BookingEmail::class, fn ($m) => $m->kind === EmailKind::BookingConfirmed && $m->hasTo('sam.ortiz@example.com'));
 });

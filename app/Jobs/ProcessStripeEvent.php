@@ -4,12 +4,15 @@ namespace App\Jobs;
 
 use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\Refunds;
+use App\Domain\Emails\BookingNotifier;
 use App\Domain\Manage\BookingChanges;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
 use App\Models\Deposit;
 use App\Models\Payment;
 use App\Models\StripeEvent;
+use App\Support\LocalTime;
+use Carbon\Carbon;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
@@ -47,10 +50,24 @@ class ProcessStripeEvent implements ShouldQueue
             $event->type === 'payment_intent.succeeded' => $recorder->succeeded($gateway->retrievePaymentIntent($id)),
             $event->type === 'payment_intent.payment_failed' => $recorder->failed($gateway->retrievePaymentIntent($id)),
             in_array($event->type, ['refund.created', 'refund.updated', 'refund.failed'], true) => $refunds->refresh($id),
+            $event->type === 'charge.dispute.created' => $this->dispute($event),
             default => null,
         };
 
         DB::table('stripe_events')->where('id', $event->id)->whereNull('processed_at')->update(['processed_at' => now(), 'error' => null]);
+    }
+
+    /** A card holder disputed a charge: tell the bookings team (S05); the answer is given in Stripe. */
+    private function dispute(StripeEvent $event): void
+    {
+        $object = (array) data_get($event->payload, 'data.object', []);
+        $payment = Payment::query()->with('reservation')->firstWhere('stripe_payment_intent_id', (string) ($object['payment_intent'] ?? ''));
+        if ($payment?->reservation === null) {
+            return;
+        }
+        $due = data_get($object, 'evidence_details.due_by');
+        app(BookingNotifier::class)->disputeOpened($payment->reservation, (string) ($object['id'] ?? $event->object_id), (int) ($object['amount'] ?? 0),
+            str((string) ($object['reason'] ?? 'unknown'))->replace('_', ' ')->ucfirst()->toString(), is_numeric($due) ? LocalTime::format(Carbon::createFromTimestamp((int) $due), 'M j, Y') : null);
     }
 
     public function failed(\Throwable $e): void

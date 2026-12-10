@@ -2,6 +2,8 @@
 
 namespace App\Domain\Deposits;
 
+use App\Domain\Documents\DocumentFacts;
+use App\Domain\Emails\BookingNotifier;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentIntentResult;
 use App\Domain\Payments\PaymentStatus;
@@ -130,6 +132,7 @@ final class Deposits
             $this->gateway->cancel((string) $deposit->stripe_payment_intent_id, $deposit->idempotency_key.':release');
             $deposit->update(['status' => DepositStatus::Released, 'settled_by' => $by?->id, 'settled_at' => now(), 'settle_reason' => $reason, 'release_at' => null, 'client_secret' => null]);
             activity()->performedOn($deposit->reservation)->causedBy($by)->log('Deposit released in full');
+            app(BookingNotifier::class)->depositSettled($deposit);
 
             return $deposit;
         });
@@ -154,6 +157,7 @@ final class Deposits
         if ($owed > $deposit->amount_cents) {
             $this->chargeDifference($reservation, $kept, $owed - $deposit->amount_cents);
         }
+        app(BookingNotifier::class)->depositSettled($kept);
 
         return $kept;
     }
@@ -200,6 +204,7 @@ final class Deposits
                     $done['renewed']++;
                 } elseif ($d->expiry_alerted_at === null) {
                     $d->update(['expiry_alerted_at' => now()]);
+                    app(BookingNotifier::class)->depositExpiring($d);
                     $done['alerted']++;
                 }
             });
@@ -273,6 +278,9 @@ final class Deposits
             default => $deposit->fill(['status' => DepositStatus::Failed, 'client_secret' => null, 'failure_code' => $intent->declineCode ?? $intent->status]),
         };
         $deposit->save();
+        if ($deposit->status === DepositStatus::Held && $deposit->wasChanged('status')) {
+            app(BookingNotifier::class)->depositHeld($deposit);
+        }
 
         return $deposit;
     }
@@ -306,6 +314,10 @@ final class Deposits
         activity()->performedOn($reservation)->log($paid
             ? 'Return charges above the deposit charged to the saved card'
             : 'Return charges above the deposit: the saved card was declined. Send a pay link.');
+        if (! $paid && $payment->status === PaymentStatus::Failed) {
+            app(BookingNotifier::class)->paymentFailed($reservation, $cents, DocumentFacts::card($payment->card_brand, $payment->card_last4),
+                (string) ($payment->failure_code ?? 'declined'), 'The after-return charge above the deposit was declined. Send the renter a pay link.', 'pay:'.$payment->id);
+        }
 
         return $payment;
     }

@@ -8,6 +8,9 @@
 return [
     'approval_labels' => (bool) env('DRC_APPROVAL_LABELS', false),
 
+    // Attach the PDFs to emails. Off in the test suite for speed; the email tests turn it on.
+    'email_pdfs' => (bool) env('DRC_EMAIL_PDFS', true),
+
     // Tests only: milliseconds a hold waits inside its lock, so the concurrency test truly overlaps.
     'hold_lock_delay_ms' => (int) env('DRC_HOLD_LOCK_DELAY_MS', 0),
 ];

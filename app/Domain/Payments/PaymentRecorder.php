@@ -3,6 +3,7 @@
 namespace App\Domain\Payments;
 
 use App\Domain\Delivery\Place;
+use App\Domain\Emails\BookingNotifier;
 use App\Domain\Reservations\AvailabilityService;
 use App\Domain\Reservations\BookingFromHold;
 use App\Domain\Reservations\ReservationStatus;
@@ -24,6 +25,7 @@ final class PaymentRecorder
     public function __construct(
         private readonly AvailabilityService $availability,
         private readonly BookingFromHold $fromHold,
+        private readonly BookingNotifier $notifier,
         private readonly BalancePayments $balances,
     ) {}
 
@@ -56,7 +58,12 @@ final class PaymentRecorder
 
             if ($payment->reservation_id !== null) {
                 // A balance paid by pay link or on the counter iPad: the booking is confirmed once nothing is owed.
-                return $payment->purpose === 'balance' ? $this->balances->settle($payment->reservation) : $payment->reservation;
+                $reservation = $payment->purpose === 'balance' ? $this->balances->settle($payment->reservation) : $payment->reservation;
+                if ($payment->purpose === 'balance') {
+                    $this->notifier->paid($payment);
+                }
+
+                return $reservation;
             }
             if ($payment->purpose !== 'booking' || $payment->needs_refund || $payment->reservation_hold_id === null) {
                 return null;
@@ -91,6 +98,7 @@ final class PaymentRecorder
 
         $reservation = $this->fromHold->create($hold, ReservationStatus::Confirmed, 'web');
         $payment->update(['reservation_id' => $reservation->id]);
+        $this->notifier->booked($reservation);
 
         return $reservation;
     }

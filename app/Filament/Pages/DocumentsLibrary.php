@@ -3,7 +3,12 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Documents\DocumentKind;
+use App\Domain\Emails\EmailKind;
+use App\Domain\Emails\Emails;
+use App\Models\Deposit;
 use App\Models\Document;
+use App\Models\Refund;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -51,6 +56,20 @@ class DocumentsLibrary extends Page
     public function getSubheading(): string
     {
         return 'Latest version of every PDF. Older versions stay on the booking.';
+    }
+
+    /** "Email": send the renter the email that carries this document. */
+    public function emailDocument(int $id, Emails $emails): void
+    {
+        abort_unless(Auth::user()?->can('reservations.edit'), 403);
+        $doc = Document::query()->with('reservation', 'source')->findOrFail($id);
+        $kind = EmailKind::forDocument($doc->kind);
+        abort_if($kind === null, 404);
+        $source = $doc->source;
+        $ctx = array_filter(['deposit' => $source instanceof Deposit ? $source : null, 'refund' => $source instanceof Refund ? $source : null]);
+        $logs = $emails->send($kind, $doc->reservation, $ctx, Auth::user());
+        $ok = $logs !== [] && $logs[0]->status === 'sent';
+        Notification::make()->{$ok ? 'success' : 'danger'}()->title($ok ? $doc->kind->title().' emailed to '.$logs[0]->to : 'The email could not be sent')->send();
     }
 
     /** @return Collection<int, Document> */

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
+use App\Http\Controllers\Documents\EmailPreviewController;
 use App\Http\Controllers\Documents\RenterDocumentController;
 use App\Http\Controllers\Documents\StaffDocumentController;
 use App\Http\Controllers\Manage\OpenBookingController;
@@ -39,6 +40,7 @@ Route::post('/stripe/webhook', StripeWebhookController::class)->name('stripe.web
 Route::get('/admin/licenses/{image}', LicenseImageController::class)->middleware(['auth', 'signed'])->name('admin.license-image');
 Route::get('/admin/inspection-photos/{photo}', InspectionPhotoController::class)->middleware(['auth', 'signed'])->name('admin.inspection-photo');
 Route::get('/admin/documents/{document}', StaffDocumentController::class)->middleware('auth')->name('admin.document');
+Route::get('/admin/emails/{log}', EmailPreviewController::class)->middleware('auth')->name('admin.email');
 
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');

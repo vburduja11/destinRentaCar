@@ -37,6 +37,11 @@
                         <span class="flex gap-2">
                             <a class="{{ $btn }}" href="{{ route('admin.document', $d) }}" target="_blank" rel="noopener">View<span class="sr-only"> {{ $d->kind->title() }} {{ $d->number }}</span></a>
                             <a class="{{ $btn }}" href="{{ route('admin.document', ['document' => $d, 'download' => 1]) }}">Download<span class="sr-only"> {{ $d->kind->title() }} {{ $d->number }}</span></a>
+                            @if (App\Domain\Emails\EmailKind::forDocument($d->kind))
+                                @can('reservations.edit')
+                                    <button type="button" class="{{ $btn }}" wire:click="emailDocument({{ $d->id }})" wire:loading.attr="disabled">Email<span class="sr-only"> {{ $d->kind->title() }} {{ $d->number }} to the renter</span></button>
+                                @endcan
+                            @endif
                         </span>
                     </li>
                 @endforeach

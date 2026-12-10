@@ -2,6 +2,7 @@
 
 use App\Domain\Agreements\AgreementStatus;
 use App\Domain\Delivery\Place;
+use App\Domain\Emails\EmailKind;
 use App\Domain\Manage\ManageAccess;
 use App\Domain\Manage\PayLinks;
 use App\Domain\Payments\BalancePayments;
@@ -14,7 +15,7 @@ use App\Domain\Reservations\PhoneBookings;
 use App\Domain\Reservations\ReservationStatus;
 use App\Domain\Reservations\TripRequest;
 use App\Livewire\Manage\PayBalance;
-use App\Mail\PayLink;
+use App\Mail\BookingEmail;
 use App\Models\Location;
 use App\Support\Money;
 use Illuminate\Support\Facades\Mail;
@@ -51,7 +52,7 @@ it('keeps the car for a phone booking that is awaiting payment', function () {
 it('emails a pay link that opens the payment page', function () {
     $url = app(PayLinks::class)->send($this->r, manager());
 
-    Mail::assertSent(PayLink::class, fn (PayLink $m) => $m->hasTo('sam.ortiz@example.com') && $m->amountCents === $this->r->total_cents);
+    Mail::assertSent(BookingEmail::class, fn (BookingEmail $m) => $m->kind === EmailKind::PayLink && $m->hasTo('sam.ortiz@example.com') && str_contains((string) $m->message->buttonLabel, Money::format($this->r->total_cents)));
     $path = parse_url($url, PHP_URL_PATH).'?'.parse_url($url, PHP_URL_QUERY);
     $this->get($path)->assertRedirect(route('manage.pay', $this->r->number));
 });

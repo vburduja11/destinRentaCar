@@ -98,16 +98,28 @@
                             <a class="{{ $link }}" href="{{ route('admin.document', ['document' => $row['latest'], 'download' => 1]) }}">Download<span class="sr-only"> {{ $row['kind']->title() }}</span></a>
                         @endif
                         @can('reservations.edit')
+                            @if (App\Domain\Emails\EmailKind::forDocument($row['kind']))
+                                <button type="button" class="{{ $link }}" wire:click="emailDocument('{{ $row['kind']->value }}')" wire:loading.attr="disabled">Email<span class="sr-only"> {{ $row['kind']->title() }} to the renter</span></button>
+                            @endif
                             <button type="button" class="{{ $link }}" wire:click="issueDocument('{{ $row['kind']->value }}')" wire:loading.attr="disabled">{{ $row['latest'] ? 'Regenerate' : 'Create' }}<span class="sr-only"> {{ $row['kind']->title() }}</span></button>
                         @endcan
                     </li>
                 @endforeach
                 @break
             @case('emails')
-                @forelse ($this->activity()->filter(fn ($a) => str_contains(strtolower($a->description), 'sent') || str_contains(strtolower($a->description), 'email')) as $a)
-                    <li class="{{ $item }}"><span class="flex-1 text-admin-body text-ink">{{ $a->description }}</span><span class="text-label-s text-ink-secondary">{{ LocalTime::format($a->created_at, 'M j, g:i A') }}</span></li>
+                @forelse ($this->emailLogs() as $e)
+                    <li class="{{ $item }}">
+                        <span class="rounded-full bg-subtle px-2 py-0.5 text-label-s font-medium text-ink-secondary">{{ $e->kind->code() }}</span>
+                        <span class="flex min-w-0 flex-1 flex-col">
+                            <span class="text-admin-body font-medium text-ink">{{ $e->kind->label() }}</span>
+                            <span class="truncate text-label-s text-ink-secondary">{{ $e->subject }} · to {{ $e->to }}{{ $e->attachments ? ' · '.count($e->attachments).' '.str('attachment')->plural(count($e->attachments)) : '' }}</span>
+                        </span>
+                        @if ($e->status === 'failed')<x-status-badge tone="danger" label="Not sent" />@endif
+                        <span class="text-label-s text-ink-secondary">{{ LocalTime::format($e->created_at, 'M j, g:i A') }}</span>
+                        <a class="{{ $link }}" href="{{ route('admin.email', $e) }}" target="_blank" rel="noopener">Preview<span class="sr-only"> {{ $e->kind->label() }}</span></a>
+                    </li>
                 @empty
-                    <li class="py-3 text-admin-body text-ink-secondary">No emails logged for this booking yet.</li>
+                    <li class="py-3 text-admin-body text-ink-secondary">No emails sent for this booking yet.</li>
                 @endforelse
                 @break
         @endswitch

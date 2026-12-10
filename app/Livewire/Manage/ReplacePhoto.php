@@ -4,6 +4,7 @@ namespace App\Livewire\Manage;
 
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
+use App\Domain\Emails\BookingNotifier;
 use App\Livewire\Manage\Concerns\LoadsBooking;
 use App\Models\Driver;
 use Illuminate\Contracts\View\View;
@@ -61,6 +62,7 @@ class ReplacePhoto extends Component
             }
         }
         $driver->update(['status' => DriverStatus::Pending, 'submitted_at' => now()]);
+        app(BookingNotifier::class)->driverSubmitted($driver);
         activity()->performedOn($this->booking())->log('New license photo uploaded online for '.$driver->name);
 
         session()->flash('manage.notice', 'Thank you. Our team checks the new photo and emails you.');

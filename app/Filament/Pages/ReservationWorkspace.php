@@ -7,6 +7,8 @@ use App\Domain\Deposits\DepositStatus;
 use App\Domain\Documents\DocumentKind;
 use App\Domain\Documents\Documents;
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Emails\EmailKind;
+use App\Domain\Emails\Emails;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
 use App\Domain\Manage\BookingChanges;
@@ -22,8 +24,11 @@ use App\Domain\Reservations\BookingStatus;
 use App\Domain\Reservations\ReservationStatus;
 use App\Livewire\Concerns\ShowsGatewayErrors;
 use App\Models\BookingChange;
+use App\Models\Deposit;
 use App\Models\Document;
+use App\Models\EmailLog;
 use App\Models\Payment;
+use App\Models\Refund;
 use App\Models\Reservation;
 use App\Models\User;
 use App\Support\LocalTime;
@@ -188,6 +193,25 @@ class ReservationWorkspace extends Page
         $doc = $documents->issue($row['kind'], $this->booking(), $row['source'], $this->user());
         activity()->performedOn($this->booking())->causedBy($this->user())->log($doc->kind->title().' v'.$doc->version.' issued ('.$doc->number.')');
         Notification::make()->success()->title($doc->kind->title().' v'.$doc->version.' ready')->send();
+    }
+
+    /** Documents tab "Email to renter": the email that carries this document, sent again now. */
+    public function emailDocument(string $kind, Emails $emails): void
+    {
+        $this->authorizeEdit();
+        $row = collect($this->documentRows())->firstWhere('kind.value', $kind);
+        $email = $row !== null ? EmailKind::forDocument($row['kind']) : null;
+        abort_if($email === null, 404);
+        $ctx = array_filter(['deposit' => $row['source'] instanceof Deposit ? $row['source'] : null, 'refund' => $row['source'] instanceof Refund ? $row['source'] : null]);
+        $logs = $emails->send($email, $this->booking(), $ctx, $this->user());
+        $ok = $logs !== [] && $logs[0]->status === 'sent';
+        Notification::make()->{$ok ? 'success' : 'danger'}()->title($ok ? $row['kind']->title().' emailed to '.$logs[0]->to : 'The email could not be sent')->send();
+    }
+
+    /** @return Collection<int, EmailLog> */
+    public function emailLogs(): Collection
+    {
+        return EmailLog::query()->where('reservation_id', $this->booking()->id)->latest('id')->get();
     }
 
     /**
