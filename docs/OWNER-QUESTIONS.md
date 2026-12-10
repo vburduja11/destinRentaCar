@@ -3,7 +3,7 @@
 Every value that is still a **sample** or **"Needs client approval"**, grouped by topic. Each one says where it is used and what customers see while it is empty.
 
 **How to answer.**
-- Values in Settings: in admin, go to **Settings › Business rules** (or **Business details**) and turn on the **"Needs client approval"** filter. Type the answer and switch on **Approve**.
+- Values in Settings: in admin, go to **Settings › Needs approval**. The **"Needs client approval"** filter is on by default and lists only unanswered values. Type the answer, tap **Save**, then switch on **Approve** (Owner only; a Manager can edit but not approve).
 - Cars and places: they live under **Fleet** and **Settings › Places**.
 - Wording marked *attorney*: a Florida attorney must write it; the current text is a placeholder that starts with "SAMPLE".
 
