@@ -1,4 +1,4 @@
-{{-- Figma: Admin sidebar › Signed in (375:1101). Opens a small menu with Sign out. --}}
+{{-- Figma: Admin sidebar › Signed in (375:1101). Opens a small menu: Account (password, two-step login) and Sign out. --}}
 @php
     $user = filament()->auth()->user();
     $initials = collect(preg_split('/\s+/', trim((string) $user?->name)))
@@ -10,6 +10,7 @@
 @if ($user)
     <div class="drc-signed-in" x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false">
         <div x-cloak x-show="open" x-transition.opacity class="drc-popover bottom-full start-2.5 end-2.5 mb-2" id="drc-user-menu">
+            <a href="{{ filament()->getProfileUrl() }}" class="drc-popover-item" data-testid="account">Account &amp; two-step login</a>
             <form method="POST" action="{{ filament()->getLogoutUrl() }}">
                 @csrf
                 <button type="submit" class="drc-popover-item" data-testid="sign-out">Sign out</button>

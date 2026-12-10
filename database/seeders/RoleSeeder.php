@@ -28,6 +28,7 @@ class RoleSeeder extends Seeder
         'deposits.release' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff], // release in full: no money is taken (owner, Dec 9)
         'deposits.settle' => [StaffRole::Owner, StaffRole::Manager],                          // keep part or all of a hold (owner, Dec 9)
         'refunds.create' => [StaffRole::Owner, StaffRole::Manager],                           // money out: Owner and Manager only (owner, Dec 9)
+        'staff.manage' => [StaffRole::Owner],                                                 // Notion I4: Staff screen is Owner only
         'reports.view' => [StaffRole::Owner, StaffRole::Manager],                             // Figma A13: "Owner and Manager only"
     ];
 
