@@ -6,7 +6,13 @@
     $business = app(\App\Domain\Settings\BusinessIdentity::class);
     $title = ['terms' => 'Rental terms', 'privacy' => 'Privacy', 'cancellation' => 'Cancellation'][$page];
     $call = $business->phone() ? 'Call or text us at <a href="tel:'.e($business->phoneE164()).'">'.e($business->phone()).'</a>' : 'Contact us';
-    $prose = 'mt-8 max-w-[760px] text-body-m text-ink-secondary [&_a]:font-medium [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-2 [&_blockquote]:border-l-2 [&_blockquote]:border-gulf [&_blockquote]:pl-4 [&_h2]:mb-3 [&_h2]:mt-10 [&_h2]:text-h3 [&_h2]:font-semibold [&_h2]:text-ink [&_li]:mt-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_strong]:text-ink [&_ul]:list-disc [&_ul]:pl-6';
+    // A white card; warnings (markdown "> " blocks) get a small red frame (owner, Dec 10).
+    $prose = 'mt-8 max-w-[820px] rounded-[28px] border border-border bg-surface px-5 py-6 text-body-m text-ink-secondary shadow-sm lg:px-10 lg:py-9'
+        .' [&>*:first-child]:mt-0 [&_a]:font-medium [&_a]:text-ink [&_a]:underline [&_a]:underline-offset-2'
+        .' [&_h2]:mb-3 [&_h2]:mt-9 [&_h2]:border-t [&_h2]:border-border [&_h2]:pt-7 [&_h2]:text-h4 [&_h2]:font-semibold [&_h2]:text-ink lg:[&_h2]:text-h3'
+        .' [&_li]:mt-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_p]:mt-4 [&_strong]:font-semibold [&_strong]:text-ink [&_ul]:list-disc [&_ul]:pl-6 [&_li]:marker:text-gulf-deep'
+        .' [&_blockquote]:my-5 [&_blockquote]:rounded-2xl [&_blockquote]:border [&_blockquote]:border-l-4 [&_blockquote]:border-error/30 [&_blockquote]:border-l-error [&_blockquote]:bg-error-bg [&_blockquote]:px-4 [&_blockquote]:py-3.5 [&_blockquote]:text-body-s [&_blockquote]:font-medium [&_blockquote]:text-ink lg:[&_blockquote]:px-5'
+        .' [&_blockquote_p]:mt-0 [&_blockquote_ul]:mt-0 [&_blockquote_li]:marker:text-error [&_blockquote_strong]:text-error';
     $c = $cancel;
 @endphp
 <x-site::page :title="$title">

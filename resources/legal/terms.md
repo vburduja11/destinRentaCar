@@ -2,7 +2,7 @@
 
 **Rentor hereby rents to the Rentee identified on the booking, the vehicle described, subject to all the terms and provisions of the Agreement.** "Rentor" is {business_name}. "Rentee" is the renter named on the booking.
 
-**NO DRIVER YOUNGER THAN {min_age}.**
+> **NO DRIVER YOUNGER THAN {min_age}.**
 
 ## 1. Drivers
 
@@ -33,7 +33,7 @@ IN NO EVENT SHALL RENTEE SUBRENT OR RELEASE THE VEHICLE TO ANOTHER PERSON OR COR
 
 This Agreement is one of rental only. The Vehicle is the property of the Rentor and shall be returned to the Rentor's address or at a place designated by Rentor and on the date shown on the booking or earlier if demanded, together with all tires, tools, accessories, and equipment in the same condition as when received, ordinary wear and tear expected. Failure to return the Vehicle to the place and on the date as set forth in this Agreement, will terminate the Rentor's permission for the Rentee to use the Vehicle and thus will terminate the extension of all insurance coverage herein provided. If the rented Vehicle is returned to Rentor at any place other than that listed herein, Rentee agrees to pay all expenses incurred by Rentor to have the Vehicle returned. Rentor or any of its agents or employees, may peacefully repossess the Vehicle without demand wherever found and terminate this Rental Agreement if the Vehicle is illegally parked, is used in violation of law, or in violation of the Agreement, or was abandoned. Rentor shall not in any way be liable to Rentee for damages resulting from such repossession nor shall it be responsible for the loss or damage to any property of Rentee contained therein.
 
-THIS AGREEMENT SHOULD NOT EXCEED {max_days}. Under NO CIRCUMSTANCES CAN THE MAXIMUM LIMIT of {max_days} BE EXCEEDED. RENTEE MAY BE PROSECUTED IF VEHICLE IS NOT RETURNED WHEN DUE BACK.
+> THIS AGREEMENT SHOULD NOT EXCEED {max_days}. Under NO CIRCUMSTANCES CAN THE MAXIMUM LIMIT of {max_days} BE EXCEEDED. RENTEE MAY BE PROSECUTED IF VEHICLE IS NOT RETURNED WHEN DUE BACK.
 
 ## 4. Amounts due Rentor
 
@@ -54,7 +54,7 @@ The rental is paid in full by card when booked. A deposit hold is placed on Rent
 
 Rentor provides liability coverage for persons using the Vehicle with the permission of the Rentor, as provided for in Paragraph 1 thereof (and not otherwise), in accordance with the provisions of an automobile liability insurance policy with limits equal to the minimum requirements of any applicable state financial responsibility law or other similar law or statute. All coverages afforded under this Agreement are applicable only after all other valid and collectible insurance (whether primary, excess or contingent) has been paid and exhausted to the full limits of all such policies. Unless required by law, the policy does not include No-Fault, Supplemental No-Fault, Uninsured/Underinsured Motorists coverage or other optional coverages, and Rentee hereby rejects such coverage to the extent permitted by law. Where such coverages are required by law, they are provided at the minimum required limits.
 
-**Florida Note:** The valid and collectible liability insurance and personal injury protection insurance of any authorized rental or leasing driver is primary for the limits of liability and personal injury protection coverage required by ss. 324.021(7) and 627.736, Florida Statutes.
+> **Florida Note:** The valid and collectible liability insurance and personal injury protection insurance of any authorized rental or leasing driver is primary for the limits of liability and personal injury protection coverage required by ss. 324.021(7) and 627.736, Florida Statutes.
 
 **RENTOR'S POLICY SHALL NOT PAY:**
 
@@ -91,13 +91,13 @@ Rentor records the condition of the Vehicle at pickup and at return on the Vehic
 
 ## 12. Warning
 
-- Read carefully all conditions of this Agreement.
-- Report all accidents immediately.
-- You are responsible for all traffic violations.
-- Only minimum liability insurance on an excess basis is provided as stated in section 5.
+> - Read carefully all conditions of this Agreement.
+> - Report all accidents immediately.
+> - You are responsible for all traffic violations.
+> - Only minimum liability insurance on an excess basis is provided as stated in section 5.
 
 RENTEE HAS READ THIS AGREEMENT AND AGREES TO THE TERMS AND CONDITIONS THEREOF. RENTEE AUTHORIZES RENTOR TO PROCESS A CREDIT CARD VOUCHER, IF ANY, IN RENTEE'S NAME. This Rental Agreement supersedes any and all previous Rental Agreements.
 
 ## 13. Attention law enforcement
 
-IF THIS AUTO IS STOPPED FOR ANY REASON AND THE DRIVER IS NOT AUTHORIZED ON THIS RENTAL AGREEMENT, CONSIDER THIS AUTO STOLEN. PLEASE IMPOUND AUTO, TAKE NECESSARY ACTION AGAINST THE DRIVER AND CALL OUR RENTAL OFFICE: {business_name}, {business_phone}.
+> IF THIS AUTO IS STOPPED FOR ANY REASON AND THE DRIVER IS NOT AUTHORIZED ON THIS RENTAL AGREEMENT, CONSIDER THIS AUTO STOLEN. PLEASE IMPOUND AUTO, TAKE NECESSARY ACTION AGAINST THE DRIVER AND CALL OUR RENTAL OFFICE: {business_name}, {business_phone}.
