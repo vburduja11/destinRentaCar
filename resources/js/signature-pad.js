@@ -1,14 +1,21 @@
 // Finger, stylus or mouse signature on a 600 × 200 pad. Strokes go to the Livewire property `model`
 // as [[x, y], …] lists in pad units, sent with the next action (no request per stroke).
+//
+// Each pad keeps its own canvas in this closure, found inside its own element. ($refs is not used:
+// Alpine runs init() before the pad's children register their refs, so with two pads on one page,
+// the renter's pad could pick up the clerk's canvas.)
 export default function signaturePad(model) {
+    let canvas = null;
+    let ctx = null;
+
     return {
         strokes: [],
         empty: true,
         drawing: false,
 
         init() {
-            const canvas = this.$refs.canvas;
-            this.ctx = canvas.getContext('2d');
+            canvas = this.$el.querySelector('canvas');
+            ctx = canvas.getContext('2d');
             const existing = this.$wire.get(model);
             if (Array.isArray(existing) && existing.length) {
                 this.strokes = existing;
@@ -20,7 +27,7 @@ export default function signaturePad(model) {
         },
 
         point(e) {
-            const r = this.$refs.canvas.getBoundingClientRect();
+            const r = canvas.getBoundingClientRect();
             const x = Math.min(600, Math.max(0, ((e.clientX - r.left) / r.width) * 600));
             const y = Math.min(200, Math.max(0, ((e.clientY - r.top) / r.height) * 200));
             return [Math.round(x * 10) / 10, Math.round(y * 10) / 10];
@@ -29,7 +36,7 @@ export default function signaturePad(model) {
         start(e) {
             e.preventDefault();
             try {
-                this.$refs.canvas.setPointerCapture(e.pointerId);
+                canvas.setPointerCapture(e.pointerId);
             } catch {
                 // Synthetic or already-released pointer: drawing still works without capture.
             }
@@ -63,17 +70,17 @@ export default function signaturePad(model) {
         },
 
         redraw() {
-            const c = this.ctx;
-            c.clearRect(0, 0, 600, 200);
-            c.lineWidth = 3;
-            c.lineCap = 'round';
-            c.lineJoin = 'round';
-            c.strokeStyle = getComputedStyle(this.$refs.canvas).color || '#0f1a1c';
+            if (!ctx) return;
+            ctx.clearRect(0, 0, 600, 200);
+            ctx.lineWidth = 3;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = getComputedStyle(canvas).color || '#0f1a1c';
             for (const stroke of this.strokes) {
-                c.beginPath();
-                stroke.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-                if (stroke.length === 1) c.lineTo(stroke[0][0] + 0.1, stroke[0][1]);
-                c.stroke();
+                ctx.beginPath();
+                stroke.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+                if (stroke.length === 1) ctx.lineTo(stroke[0][0] + 0.1, stroke[0][1]);
+                ctx.stroke();
             }
             this.empty = this.strokes.length === 0;
         },
