@@ -6,12 +6,12 @@
             <li class="w-[236px] shrink-0 snap-start" x-reveal style="--i: {{ min($i, 3) }}">
                 <article class="drc-car-card group/card relative flex h-full flex-col gap-2 rounded-[22px] border border-transparent bg-surface p-3 shadow-sm">
                     <div class="relative h-[118px] w-full overflow-hidden rounded-[14px] bg-subtle">
-                        @if ($class->imageUrl())<img src="{{ $class->imageUrl() }}" alt="" loading="lazy" class="drc-car-photo size-full object-cover">@endif
+                        @if ($class->imageUrl())<img src="{{ $class->imageUrl() }}" alt="" loading="lazy" decoding="async" width="695" height="443" class="drc-car-photo size-full object-cover">@endif
                         @if (config('drc.approval_labels'))<span class="absolute left-2 top-2 rounded-full bg-surface px-2 py-[3px] text-caption font-medium text-ink-secondary">Photo rights to confirm</span>@endif
                     </div>
                     <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">{{ $class->category->singular() }}</p>
                     <div class="flex items-center gap-2">
-                        @if ($class->makeLogoUrl())<img src="{{ $class->makeLogoUrl() }}" alt="" class="h-[15px] w-auto max-w-[54px] shrink-0">@endif
+                        @if ($class->makeLogoUrl())<img src="{{ $class->makeLogoUrl() }}" alt="" loading="lazy" decoding="async" width="54" height="15" class="h-[15px] w-auto max-w-[54px] shrink-0">@endif
                         <h3 class="min-w-0 flex-1 text-label-m font-medium text-ink">{{ $class->displayName() }}</h3>
                     </div>
                     <ul class="flex gap-3 text-caption font-medium text-ink-secondary">

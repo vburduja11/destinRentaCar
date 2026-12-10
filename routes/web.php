@@ -10,6 +10,7 @@ use App\Http\Controllers\Manage\OpenBookingController;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
 use App\Http\Controllers\ReportCsvController;
+use App\Http\Controllers\SeoController;
 use App\Http\Controllers\Site\HomeController;
 use App\Http\Controllers\Site\InfoPagesController;
 use App\Http\Middleware\EnsureManageAccess;
@@ -27,6 +28,8 @@ use App\Livewire\Manage\ReplacePhoto;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', HomeController::class)->name('home');
+Route::get('/sitemap.xml', [SeoController::class, 'sitemap'])->name('sitemap');
+Route::get('/robots.txt', [SeoController::class, 'robots'])->name('robots');
 
 // Booking flow (Figma "Website — Booking flow"): steps 1–4 in one Livewire component.
 Route::get('/book', BookingFlow::class)->name('book');

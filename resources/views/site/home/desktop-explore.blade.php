@@ -2,7 +2,7 @@
 <section class="mx-auto max-w-[1440px] px-20 py-16" aria-labelledby="explore-title">
     <div class="flex items-center gap-16">
         <div class="relative h-[520px] w-[700px] shrink-0 overflow-hidden rounded-[40px]" x-reveal>
-            <img src="{{ asset('images/site/hero-mustang.webp') }}" alt="A white Mustang parked by the Gulf, with emerald water and white sand" loading="lazy" class="absolute left-0 top-[-6.67%] h-[133.33%] w-[181.82%] max-w-none">
+            <img src="{{ asset('images/site/hero-mustang.webp') }}" srcset="{{ asset('images/site/hero-mustang-768.webp') }} 768w, {{ asset('images/site/hero-mustang.webp') }} 1536w" sizes="(min-width: 1024px) 50vw, 100vw" width="1536" height="864" decoding="async" alt="A white Mustang parked by the Gulf, with emerald water and white sand" loading="lazy" class="absolute left-0 top-[-6.67%] h-[133.33%] w-[181.82%] max-w-none">
             <span class="absolute left-[507px] top-[137px] size-9" aria-hidden="true">
                 <span class="drc-callout-halo absolute inset-0 rounded-full bg-gulf/50"></span>
                 <x-site-hotspot class="relative size-9" />

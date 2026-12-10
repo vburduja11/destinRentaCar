@@ -27,7 +27,7 @@
     </div>
     <div class="relative flex flex-col items-start gap-2.5 px-5 pb-1">
         <p class="drc-hero-item flex items-center gap-1.5 rounded-full bg-brand-soft py-1.5 pl-2 pr-2.5 text-label-s font-medium text-gulf-deep" style="--i:0"><x-site-map-pin class="size-3.5" aria-hidden="true" />Destin · 30A · Miramar Beach</p>
-        <h1 id="m-hero-title" class="drc-hero-item text-[44px] font-semibold leading-[46px] tracking-[-0.03em] text-ink" style="--i:0">Drive the Emerald Coast.</h1>
+        <p id="m-hero-title" role="heading" aria-level="1" class="drc-hero-item text-[44px] font-semibold leading-[46px] tracking-[-0.03em] text-ink" style="--i:0">Drive the Emerald Coast.</p>
         <p class="drc-hero-item text-body-m text-ink-secondary" style="--i:0">Free pickup at our Miramar Beach office, or contactless delivery to VPS, ECP or DTS airport.</p>
     </div>
 </section>

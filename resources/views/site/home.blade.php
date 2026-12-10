@@ -3,6 +3,7 @@
   The two layouts differ in order and shape, so each has its own tree built from the same data.
 --}}
 <x-site-layout>
+    <x-slot:head>@include('site.partials.business-jsonld')</x-slot:head>
     <main id="main">
         <div class="hidden lg:block">
             @include('site.home.desktop-hero')
