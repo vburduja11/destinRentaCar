@@ -41,6 +41,8 @@ The real Stripe gateway arrives in Phase 6; until then `FakePaymentGateway` is u
 
 ## Deploy notes
 
+The full production checklist (nginx compression and cache headers, HTTPS and HSTS, Supervisor and cron, Stripe live keys, backups and a restore test) is in [`docs/DEPLOY.md`](docs/DEPLOY.md). Run `make prod-check` on the server to check it.
+
 **PHP upload limits.** License and insurance photos may be up to 15 MB (phone photos are often 3–8 MB). PHP's defaults (2 MB / 8 MB) refuse them, so set in the server's `php.ini` (and locally):
 
 ```ini

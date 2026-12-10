@@ -1,5 +1,5 @@
 # Destin Rent A Car — local commands. Same as the composer scripts.
-.PHONY: up down fresh test browser test-all test-stripe lint fix serve dev stripe e2e audit e2e-booking demo demo-clips demo-approve click-audit lighthouse share-images seo-health
+.PHONY: up down fresh test browser test-all test-stripe lint fix serve dev stripe e2e audit e2e-booking demo demo-clips demo-approve click-audit lighthouse share-images seo-health prod-check
 
 up:        ## Start MySQL + Mailpit (Docker)
 	docker compose up -d --wait
@@ -45,3 +45,5 @@ share-images: ## Re-make the 1200x630 share cards in public/images/og (needs the
 	node scripts/share-images.mjs
 seo-health: ## Check every public page's title, description, structured data, images and links
 	php artisan seo:health
+prod-check: ## Check this environment against docs/DEPLOY.md (HTTPS, debug, uploads, queue, cron, Stripe live keys, backups) and print pass or fail
+	php artisan prod:check

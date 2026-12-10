@@ -1,7 +1,10 @@
 <?php
 
+use App\Domain\Ops\ProductionCheck;
+use App\Jobs\QueueHeartbeat;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -21,3 +24,6 @@ Schedule::command('stripe:reconcile')->dailyAt('04:00')->timezone('America/Chica
 // Rule 23 (QA BUG-07): a license waiting past the approval target reminds staff once.
 Schedule::command('licenses:remind')->hourly()->withoutOverlapping();
 Schedule::command('seo:health')->dailyAt('05:00')->timezone('America/Chicago')->withoutOverlapping();
+// `make prod-check` (docs/DEPLOY.md): proof that the cron and the queue worker are running.
+Schedule::call(fn () => Cache::put(ProductionCheck::SCHEDULE_HEARTBEAT, now()->timestamp, now()->addDay()))->everyMinute()->name('ops:schedule-heartbeat');
+Schedule::job(new QueueHeartbeat)->everyMinute()->name('ops:queue-heartbeat');
