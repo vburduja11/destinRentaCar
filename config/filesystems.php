@@ -48,6 +48,15 @@ return [
             'visibility' => 'private',
         ],
 
+        'inspections' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/inspections'),
+            'serve' => false,
+            'throw' => true,
+            'report' => false,
+            'visibility' => 'private',
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

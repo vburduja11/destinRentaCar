@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
 use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
@@ -25,6 +26,7 @@ Route::post('/stripe/webhook', StripeWebhookController::class)->name('stripe.web
 
 // License photos for staff: signed, short-lived, never cached, each view logged (spec §11).
 Route::get('/admin/licenses/{image}', LicenseImageController::class)->middleware(['auth', 'signed'])->name('admin.license-image');
+Route::get('/admin/inspection-photos/{photo}', InspectionPhotoController::class)->middleware(['auth', 'signed'])->name('admin.inspection-photo');
 
 // Info pages (Figma page 3:3).
 Route::get('/delivery', [InfoPagesController::class, 'delivery'])->name('delivery');

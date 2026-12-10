@@ -1,0 +1,27 @@
+<svg viewBox="0 0 180 130" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g>
+<path d="M28 60L44 22H136L152 60H28Z" fill="white" stroke-width="2" stroke-linejoin="round" stroke="#C7D6D3"/>
+<path d="M36 56L50 28H130L144 56H36Z" fill="#E7F0F8"/>
+<rect x="22" y="104" width="22" height="20" rx="5" fill="#0F1A1C"/>
+<rect x="136" y="104" width="22" height="20" rx="5" fill="#0F1A1C"/>
+<rect x="15" y="61" width="150" height="44" rx="11" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<g>
+<ellipse cx="36" cy="79" rx="10" ry="7" fill="#ECFAF6"/>
+<mask id="drc-minivan-front-m0" fill="white">
+<path d="M46 79C46 82.866 41.5228 86 36 86C30.4772 86 26 82.866 26 79C26 75.134 30.4772 72 36 72C41.5228 72 46 75.134 46 79Z"/>
+</mask>
+<ellipse cx="36" cy="79" rx="10" ry="7" stroke-width="4" stroke="#C7D6D3" mask="url(#drc-minivan-front-m0)"/>
+</g>
+<g>
+<ellipse cx="144" cy="79" rx="10" ry="7" fill="#ECFAF6"/>
+<mask id="drc-minivan-front-m1" fill="white">
+<path d="M154 79C154 82.866 149.523 86 144 86C138.477 86 134 82.866 134 79C134 75.134 138.477 72 144 72C149.523 72 154 75.134 154 79Z"/>
+</mask>
+<ellipse cx="144" cy="79" rx="10" ry="7" stroke-width="4" stroke="#C7D6D3" mask="url(#drc-minivan-front-m1)"/>
+</g>
+<rect x="61" y="75" width="58" height="10" rx="3" fill="#EDF5F3" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="3" y="53" width="10" height="7" rx="2" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="167" y="53" width="10" height="7" rx="2" fill="white" stroke-width="2" stroke="#C7D6D3"/>
+<rect x="11" y="101" width="158" height="8" rx="4" fill="#EDF5F3" stroke-width="2" stroke="#C7D6D3"/>
+</g>
+</svg>

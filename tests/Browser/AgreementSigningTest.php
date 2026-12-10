@@ -61,6 +61,7 @@ it('passes the accessibility check on the signing page (390)', function () {
 
     visit(URL::signedRoute('booking.agreement', ['number' => 'DRC-10458']))->resize(390, 844)
         ->assertSee('Initial the key terms')
+        ->wait(1) // let the step's fade-in finish so axe measures the final colours
         ->assertNoAccessibilityIssues()
         ->assertNoJavaScriptErrors();
 });

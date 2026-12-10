@@ -1,0 +1,293 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Domain\Agreements\AgreementSigning;
+use App\Domain\Fleet\VehicleStatus;
+use App\Domain\Inspections\Fuel;
+use App\Domain\Inspections\InspectionChecklist;
+use App\Domain\Inspections\InspectionKind;
+use App\Domain\Inspections\Inspections;
+use App\Models\Inspection;
+use App\Models\User;
+use App\Models\Vehicle;
+use App\Support\LocalTime;
+use App\Support\Money;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
+
+/** Figma A07 "iPad · Inspection" (388:2714): Car & miles → Quick check → Damage → Condition → Sign. */
+class InspectionWizard extends Page
+{
+    use WithFileUploads;
+
+    protected static ?string $slug = 'inspections/{inspection}';
+
+    protected static bool $shouldRegisterNavigation = false;
+
+    protected string $view = 'filament.inspections.wizard';
+
+    #[Locked]
+    public int $inspectionId;
+
+    public int $step = 1;
+
+    public ?int $vehicleId = null;
+
+    public string $odometer = '';
+
+    public string $fuel = '';
+
+    public ?TemporaryUploadedFile $dashboardPhoto = null;
+
+    /** @var array<string, string> */
+    public array $checks = [];
+
+    public bool $somethingWrong = false;
+
+    public string $checkNote = '';
+
+    public string $damageSide = '';
+
+    public ?float $damageX = null;
+
+    public ?float $damageY = null;
+
+    public string $damageKind = '';
+
+    public string $damagePart = '';
+
+    public string $damageNote = '';
+
+    public string $damageCost = '';
+
+    public ?TemporaryUploadedFile $damagePhoto = null;
+
+    /** @var array<string, array{rating: string, cost: string, note: string}> */
+    public array $areas = [];
+
+    public string $cleanliness = 'good';
+
+    /** @var list<list<array{0: float|int, 1: float|int}>> */
+    public array $signature = [];
+
+    public static function canAccess(): bool
+    {
+        return Auth::user()?->can('inspections.view') ?? false;
+    }
+
+    public function mount(int|string $inspection): void
+    {
+        $model = Inspection::query()->findOrFail((int) $inspection);
+        $this->inspectionId = $model->id;
+        if ($model->isDone()) {
+            $this->redirect($model->kind === InspectionKind::Return ? ReturnCompare::getUrl(['inspection' => $model->id]) : InspectionsList::getUrl());
+
+            return;
+        }
+        $this->fillFrom($model);
+    }
+
+    private function fillFrom(Inspection $model): void
+    {
+        $this->step = $model->step;
+        $this->vehicleId = $model->vehicle_id ?? $model->reservation->vehicle_id;
+        $this->odometer = $model->odometer !== null ? number_format($model->odometer) : '';
+        $this->fuel = $model->fuel?->label() ?? '';
+        $this->checks = collect(InspectionChecklist::CHECKS)->map(fn ($_, string $k) => $model->checks[$k] ?? 'ok')->all();
+        $this->somethingWrong = in_array('issue', $this->checks, true);
+        $this->checkNote = (string) $model->check_note;
+        $this->areas = collect(InspectionChecklist::AREAS)->map(fn ($_, string $k) => [
+            'rating' => $model->conditions[$k]['rating'] ?? 'good',
+            'cost' => isset($model->conditions[$k]['cost_cents']) ? number_format($model->conditions[$k]['cost_cents'] / 100, 2, '.', '') : '',
+            'note' => (string) ($model->conditions[$k]['note'] ?? ''),
+        ])->all();
+        $this->cleanliness = $model->cleanliness ?? 'good';
+    }
+
+    public function inspection(): Inspection
+    {
+        return Inspection::query()->with(['reservation.customer', 'reservation.vehicleClass', 'vehicle', 'damages.photos', 'photos'])->findOrFail($this->inspectionId);
+    }
+
+    public function getTitle(): string
+    {
+        $i = $this->inspection();
+
+        return $i->kind->label().' inspection'.($i->vehicle ? ' · '.$i->vehicle->unit_number : '');
+    }
+
+    public function getSubheading(): string
+    {
+        $r = $this->inspection()->reservation;
+
+        return collect(['#'.$r->number, $r->customer?->name, $r->vehicleClass?->displayName()])->filter()->implode(' · ');
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        return [];
+    }
+
+    public function savedLine(): string
+    {
+        return 'Saved '.LocalTime::format($this->inspection()->updated_at, 'g:i A').' · you can resume';
+    }
+
+    /** @return Collection<int, Vehicle> */
+    public function cars(): Collection
+    {
+        $r = $this->inspection()->reservation;
+
+        return Vehicle::query()->where('vehicle_class_id', $r->vehicle_class_id)
+            ->where(fn ($q) => $q->where('status', VehicleStatus::Available)->orWhere('id', $this->vehicleId))
+            ->orderBy('unit_number')->get();
+    }
+
+    public function goTo(int $step): void
+    {
+        if ($step >= 1 && $step <= $this->inspection()->step) {
+            $this->step = $step;
+            $this->resetErrorBag();
+        }
+    }
+
+    public function saveCarAndMiles(Inspections $inspections): void
+    {
+        $miles = preg_replace('/[^\d]/', '', $this->odometer);
+        $this->odometer = $miles === null ? '' : $miles;
+        $hasPhoto = $this->inspection()->photos->contains('kind', 'dashboard');
+        $this->validate([
+            'vehicleId' => ['required', 'integer'],
+            'odometer' => ['required', 'digits_between:1,7'],
+            'fuel' => ['required', 'in:E,1/4,1/2,3/4,F'],
+            'dashboardPhoto' => [$hasPhoto ? 'nullable' : 'required', 'file', 'max:15360'],
+        ], [
+            'vehicleId.required' => 'Pick the car.',
+            'odometer.required' => 'Type the miles from the dashboard.',
+            'fuel.required' => 'Tap the fuel level.',
+            'dashboardPhoto.required' => 'Take a photo of the dashboard. It is the proof of the miles and fuel.',
+        ]);
+
+        $this->run(fn () => $inspections->saveCarAndMiles($this->inspection(), (int) $this->vehicleId, (int) $this->odometer, Fuel::fromLabel($this->fuel) ?? Fuel::Full, $this->dashboardPhoto));
+        $this->odometer = number_format((int) $this->odometer);
+        $this->dashboardPhoto = null;
+        $this->advance(2);
+    }
+
+    public function allGood(Inspections $inspections): void
+    {
+        $this->checks = array_map(fn () => 'ok', InspectionChecklist::CHECKS);
+        $this->somethingWrong = false;
+        $this->checkNote = '';
+        $this->saveQuickCheck($inspections);
+    }
+
+    public function saveQuickCheck(Inspections $inspections): void
+    {
+        $this->run(fn () => $inspections->saveQuickCheck($this->inspection(), $this->checks, $this->checkNote));
+        $this->advance(3);
+    }
+
+    public function addDamage(Inspections $inspections): void
+    {
+        $this->validate([
+            'damageSide' => ['required', 'in:'.implode(',', array_keys(InspectionChecklist::SIDES))],
+            'damageX' => ['required', 'numeric', 'between:0,100'],
+            'damageY' => ['required', 'numeric', 'between:0,100'],
+            'damageKind' => ['required', 'in:'.implode(',', array_keys(InspectionChecklist::DAMAGE_KINDS))],
+            'damagePart' => ['nullable', 'string', 'max:80'],
+            'damageNote' => ['nullable', 'string', 'max:500'],
+            'damageCost' => ['nullable', 'regex:/^\$?[\d,]{1,9}(\.\d{1,2})?$/'],
+            'damagePhoto' => ['nullable', 'file', 'max:15360'],
+        ], [
+            'damageSide.required' => 'Tap the side of the car where the damage is.',
+            'damageX.required' => 'Tap the spot on the drawing.',
+            'damageKind.required' => 'Pick what kind of damage it is.',
+            'damageCost.regex' => 'Type the cost in dollars, for example 180 or 180.00.',
+        ]);
+
+        $this->run(fn () => $inspections->addDamage($this->inspection(), $this->damageSide, (float) $this->damageX, (float) $this->damageY,
+            $this->damageKind, $this->damagePart, $this->damageNote, Money::parse($this->damageCost), $this->damagePhoto ? [$this->damagePhoto] : []));
+        $this->reset(['damageSide', 'damageX', 'damageY', 'damageKind', 'damagePart', 'damageNote', 'damageCost', 'damagePhoto']);
+        $this->dispatch('damage-added');
+    }
+
+    public function removeDamage(int $id, Inspections $inspections): void
+    {
+        $this->run(fn () => $inspections->removeDamage($this->inspection(), $id));
+    }
+
+    public function saveDamage(Inspections $inspections): void
+    {
+        $this->run(fn () => $inspections->damageDone($this->inspection()));
+        $this->advance(4);
+    }
+
+    public function saveCondition(Inspections $inspections): void
+    {
+        $this->validate([
+            'areas.*.rating' => ['required', 'in:good,fair,poor'],
+            'areas.*.cost' => ['nullable', 'regex:/^\$?[\d,]{1,9}(\.\d{1,2})?$/'],
+            'areas.*.note' => ['nullable', 'string', 'max:300'],
+            'cleanliness' => ['required', 'in:good,fair,poor'],
+        ], ['areas.*.cost.regex' => 'Type the cost in dollars, for example 25 or 25.00.']);
+
+        $areas = collect($this->areas)->map(fn (array $a) => ['rating' => $a['rating'], 'cost_cents' => Money::parse($a['cost']), 'note' => $a['note']])->all();
+        $this->run(fn () => $inspections->saveCondition($this->inspection(), $areas, $this->cleanliness));
+        $this->advance(5);
+    }
+
+    public function finish(Inspections $inspections): void
+    {
+        $this->validate(['signature' => ['required', 'array', AgreementSigning::signatureRule()]], ['signature.required' => 'The renter signs in the box.']);
+        $staff = Auth::user();
+        abort_unless($staff instanceof User, 403);
+        $inspection = $this->inspection();
+
+        $this->run(fn () => $inspections->finish($inspection, $this->signature, $staff));
+        if ($this->getErrorBag()->isNotEmpty()) {
+            return;
+        }
+
+        Notification::make()->success()->title($inspection->kind->label().' inspection done')
+            ->body($inspection->kind === InspectionKind::Pickup ? 'The car is out. Hand over the keys.' : 'Check the return compare and add any charges.')->send();
+        $this->redirect($inspection->kind === InspectionKind::Return ? ReturnCompare::getUrl(['inspection' => $inspection->id]) : InspectionsList::getUrl());
+    }
+
+    /** Runs a domain step and shows its validation messages on the form. */
+    private function run(callable $step): void
+    {
+        try {
+            $step();
+        } catch (ValidationException $e) {
+            foreach ($e->errors() as $key => $messages) {
+                $this->addError($key, $messages[0]);
+            }
+            throw $e;
+        }
+    }
+
+    private function advance(int $to): void
+    {
+        $this->step = $to;
+        $this->resetErrorBag();
+    }
+
+    public function isReturn(): bool
+    {
+        return $this->inspection()->kind === InspectionKind::Return;
+    }
+
+    /** current | done | later, for the step pills. */
+    public function statusOf(int $n): string
+    {
+        return $n === $this->step ? 'current' : ($n < $this->inspection()->step ? 'done' : 'later');
+    }
+}
