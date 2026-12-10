@@ -26,6 +26,8 @@ use Illuminate\Support\Carbon;
  * @property array<string, array{rating: string, cost_cents: int|null, note: string|null}>|null $conditions
  * @property string|null $cleanliness
  * @property list<list<array{0: float|int, 1: float|int}>>|null $renter_signature
+ * @property bool $renter_absent
+ * @property string|null $renter_signed_via
  * @property int|null $staff_id
  * @property int|null $started_by
  * @property Carbon|null $completed_at

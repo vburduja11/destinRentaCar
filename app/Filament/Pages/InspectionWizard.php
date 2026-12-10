@@ -303,13 +303,15 @@ class InspectionWizard extends Page
     {
         $inspection = $this->inspection();
         $absent = $this->renterAbsent && $inspection->kind === InspectionKind::Return;
-        if (! $absent) {
+        // Signed online with the agreement: the domain takes that signature, nothing to draw here.
+        $signedOnline = $inspections->onlineAgreementSignature($inspection) !== null;
+        if (! $absent && ! $signedOnline) {
             $this->validate(['signature' => ['required', 'array', AgreementSigning::signatureRule()]], ['signature.required' => 'The renter signs in the box.']);
         }
         $staff = Auth::user();
         abort_unless($staff instanceof User, 403);
 
-        $this->run(fn () => $inspections->finish($inspection, $absent ? [] : $this->signature, $staff, $absent));
+        $this->run(fn () => $inspections->finish($inspection, $absent || $signedOnline ? [] : $this->signature, $staff, $absent));
         if ($this->getErrorBag()->isNotEmpty()) {
             return;
         }

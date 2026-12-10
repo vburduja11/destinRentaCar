@@ -230,6 +230,24 @@ final class Inspections
     }
 
     /**
+     * The renter's signature from an agreement they signed online, for a pickup; null otherwise.
+     *
+     * @return list<list<array{0: float|int, 1: float|int}>>|null
+     */
+    public function onlineAgreementSignature(Inspection $inspection): ?array
+    {
+        if ($inspection->kind !== InspectionKind::Pickup) {
+            return null;
+        }
+        $agreement = (new DocumentFacts($inspection->reservation))->agreement();
+
+        return $agreement !== null && $agreement->isSigned() && $agreement->signed_via === 'online'
+            && is_array($agreement->renter_signature) && $agreement->renter_signature !== []
+            ? $agreement->renter_signature
+            : null;
+    }
+
+    /**
      * Step 5: the renter signs; the staff name comes from the login.
      *
      * @param  list<list<array{0: float|int, 1: float|int}>>  $signature
@@ -239,6 +257,12 @@ final class Inspections
         $this->guardOpen($inspection);
         // Only a self-service drop-off may finish without the renter; a pickup always has them there.
         $renterAbsent = $renterAbsent && $inspection->kind === InspectionKind::Return;
+        // Owner, Dec 10: a renter who signed the rental agreement online also acknowledged the pickup condition
+        // report with that signature, so nobody has to check the car in with them.
+        $signedVia = null;
+        if ($signature === [] && ! $renterAbsent && ($online = $this->onlineAgreementSignature($inspection)) !== null) {
+            [$signature, $signedVia] = [$online, 'agreement_online'];
+        }
         if ($signature === [] && ! $renterAbsent) {
             throw ValidationException::withMessages(['signature' => 'Ask the renter to sign.']);
         }
@@ -246,9 +270,9 @@ final class Inspections
             throw ValidationException::withMessages(['signature' => 'Finish the earlier steps first.']);
         }
 
-        DB::transaction(function () use ($inspection, $signature, $staff, $renterAbsent) {
+        DB::transaction(function () use ($inspection, $signature, $staff, $renterAbsent, $signedVia) {
             $inspection->update([
-                'renter_signature' => $renterAbsent ? null : $signature, 'renter_absent' => $renterAbsent,
+                'renter_signature' => $renterAbsent ? null : $signature, 'renter_absent' => $renterAbsent, 'renter_signed_via' => $signedVia,
                 'staff_id' => $staff->id, 'status' => InspectionStatus::Completed, 'completed_at' => now(),
             ]);
             $vehicle = $inspection->vehicle;

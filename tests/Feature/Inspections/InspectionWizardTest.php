@@ -1,5 +1,7 @@
 <?php
 
+use App\Domain\Documents\DocumentKind;
+use App\Domain\Documents\Documents;
 use App\Domain\Fleet\VehicleStatus;
 use App\Domain\Inspections\Fuel;
 use App\Domain\Inspections\InspectionChecklist;
@@ -188,4 +190,53 @@ it('finishes a self-service drop-off without the renter, but never a pickup', fu
     expect($return->fresh()->renter_absent)->toBeTrue()
         ->and($return->fresh()->renter_signature)->toBeNull()
         ->and($this->reservation->fresh()->status)->toBe(ReservationStatus::Returned);
+});
+
+/** The renter signed the rental agreement online when booking (owner, Dec 10: nobody checks the car in with them). */
+function signedOnline(object $test): void
+{
+    $test->reservation->agreements()->first()->update([
+        'signed_via' => 'online', 'renter_signature' => [[[5, 30], [25, 8], [45, 50]]], 'renter_signed_at' => '2027-06-09 18:20',
+    ]);
+}
+
+function pickupToSignStep(object $test): Inspection
+{
+    $inspection = app(Inspections::class)->start($test->reservation, InspectionKind::Pickup, $test->clerk);
+    wizard($inspection)->set('vehicleId', $test->car->id)->set('odometer', '12480')->set('fuel', 'F')
+        ->photo('dashboardPhoto', 'dash.jpg')->call('saveCarAndMiles')->call('allGood')->call('saveDamage')->call('saveCondition');
+
+    return $inspection->fresh();
+}
+
+it('signs the pickup condition report with the agreement signature when the renter signed online', function () {
+    signedOnline($this);
+    $inspection = pickupToSignStep($this);
+
+    wizard($inspection)->assertSee('Signed online with the rental agreement')->call('finish')->assertHasNoErrors();
+
+    $inspection->refresh();
+    expect($inspection->status)->toBe(InspectionStatus::Completed)
+        ->and($inspection->renter_signature)->toBe([[[5, 30], [25, 8], [45, 50]]])
+        ->and($inspection->renter_signed_via)->toBe('agreement_online')
+        ->and($this->reservation->fresh()->status)->toBe(ReservationStatus::CheckedOut);
+});
+
+it('still asks for a drawn signature when the agreement was signed at the counter', function () {
+    $this->reservation->agreements()->first()->update(['signed_via' => 'counter', 'renter_signature' => [[[5, 30], [25, 8]]]]);
+    $inspection = pickupToSignStep($this);
+
+    wizard($inspection)->assertDontSee('Signed online with the rental agreement')->call('finish')->assertHasErrors('signature');
+});
+
+it('prints the online agreement signature on the condition report', function () {
+    signedOnline($this);
+    $inspection = pickupToSignStep($this);
+    wizard($inspection)->call('finish');
+
+    $html = app(Documents::class)->html(DocumentKind::Inspection, $this->reservation->fresh());
+
+    expect($html)->toContain('We hereby acknowledge the vehicle condition as outlined on this form.')
+        ->toContain('Signed online with the rental agreement')
+        ->toContain('Authorized signature of Destin Rent A Car');
 });

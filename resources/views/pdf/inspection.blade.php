@@ -112,19 +112,20 @@
 
 
 <div class="section">Signatures</div>
-<div style="margin-bottom: 6pt">We acknowledge the vehicle condition as shown on this report.</div>
+<div style="margin-bottom: 6pt">We hereby acknowledge the vehicle condition as outlined on this form.</div>
 <table><tr>
     @foreach ([['Renter · at pickup', $pickup, $r->customer?->name], ['Renter · at return', $return, $r->customer?->name]] as [$label, $insp, $who])
         @php($sig = F::signatureImage($insp?->signaturePath()))
         <td style="width: 33%; padding-right: 6pt"><div class="sig">
             <div class="label">{{ $label }}</div>
             <div style="height: 26pt">@if ($sig)<img src="{{ $sig }}" alt="" style="height: 24pt">@elseif ($insp?->renter_absent)<span class="ink2 small">Renter not present (self-service)</span>@endif</div>
+            @if ($insp?->renter_signed_via === 'agreement_online')<div class="ink2 small">Signed online with the rental agreement</div>@endif
             <div class="b">{{ $insp ? $who : '—' }}</div>
             <div class="ink2 small">{{ $insp?->completed_at ? LocalTime::format($insp->completed_at, 'M j · g:i A') : 'Not done yet' }}</div>
         </div></td>
     @endforeach
     <td><div class="sig">
-        <div class="label">Staff</div>
+        <div class="label">Authorized signature of {{ $business->name() }}</div>
         <div style="height: 26pt"></div>
         <div class="b">{{ collect([$pickup?->staff?->name, $return?->staff?->name])->filter()->unique()->implode(' · ') ?: '—' }}</div>
         <div class="ink2 small">{{ collect([$pickup?->completed_at, $return?->completed_at])->filter()->map(fn ($t) => LocalTime::format($t, 'M j'))->implode(' · ') ?: '—' }}</div>

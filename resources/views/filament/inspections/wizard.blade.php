@@ -247,26 +247,43 @@
                     </dl>
                     @include('filament.inspections.diagram', ['vehicle' => $inspection->vehicle, 'damages' => $inspection->damages, 'small' => true, 'highlightNew' => $isReturn])
                 </section>
-                <section class="drc-card flex flex-col gap-3 p-4" x-data="signaturePad('signature')" aria-labelledby="sig">
-                    <h2 id="sig" class="text-label-m font-medium text-ink">Renter · {{ $inspection->reservation->customer?->name }}</h2>
-                    <p class="text-label-s text-ink-secondary">“I agree the car’s condition is as shown.” Staff: {{ auth()->user()?->name }}</p>
-                    <div class="relative rounded-[14px] border-[1.5px] border-dashed {{ $errors->has('signature') ? 'border-error' : 'border-border-strong' }} bg-subtle">
-                        <canvas x-ref="canvas" wire:ignore width="600" height="200" class="block h-auto w-full touch-none text-ink" role="img" aria-label="Signature pad for the renter"></canvas>
-                        <p x-show="empty" class="pointer-events-none absolute inset-0 flex items-center justify-center text-admin-body text-ink-secondary">Sign here with a finger</p>
-                    </div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-caption" :class="empty ? 'text-ink-secondary' : 'text-success'" x-text="empty ? 'Waiting' : 'Signed'"></span>
-                        <button type="button" x-on:click="clear()" class="text-label-s font-medium text-gulf-deep hover:underline">Clear</button>
-                    </div>
-                    {!! $err('signature') !!}
-                    @if ($isReturn)
-                        <label class="flex items-start gap-3 rounded-[14px] bg-subtle px-3 py-2.5 text-label-s text-ink">
-                            <input type="checkbox" wire:model.live="renterAbsent" class="mt-0.5 size-5 rounded border-border-strong text-ink accent-ink focus:ring-gold">
-                            <span>Renter not present (self-service drop-off)<span class="block text-ink-secondary">The return is recorded without a signature.</span></span>
-                        </label>
-                    @endif
-                    <x-filament::button size="xl" wire:click="finish" icon="drc-arrow-right" icon-position="after" class="w-full">Finish inspection</x-filament::button>
-                </section>
+                @php
+                    $onlineSig = app(\App\Domain\Inspections\Inspections::class)->onlineAgreementSignature($inspection);
+                    $signedAt = $onlineSig ? (new \App\Domain\Documents\DocumentFacts($inspection->reservation))->agreement()?->renter_signed_at : null;
+                @endphp
+                @if ($onlineSig)
+                    <section class="drc-card flex flex-col gap-3 p-4" aria-labelledby="sig">
+                        <h2 id="sig" class="text-label-m font-medium text-ink">Renter · {{ $inspection->reservation->customer?->name }}</h2>
+                        <p class="text-label-s text-ink-secondary">“We hereby acknowledge the vehicle condition as outlined on this form.” Staff: {{ auth()->user()?->name }}</p>
+                        <div class="flex items-start gap-3 rounded-[14px] bg-success-bg px-3.5 py-3 text-label-s text-ink">
+                            <x-filament::icon icon="heroicon-o-check-badge" class="mt-0.5 size-5 shrink-0 text-success" />
+                            <span>Signed online with the rental agreement{{ $signedAt ? ' · '.\App\Support\LocalTime::format($signedAt, 'M j, g:i A') : '' }}<span class="block text-ink-secondary">The renter’s signature is added to this report automatically. No need to sign again.</span></span>
+                        </div>
+                        {!! $err('signature') !!}
+                        <x-filament::button size="xl" wire:click="finish" icon="drc-arrow-right" icon-position="after" class="w-full">Finish inspection</x-filament::button>
+                    </section>
+                @else
+                    <section class="drc-card flex flex-col gap-3 p-4" x-data="signaturePad('signature')" aria-labelledby="sig">
+                        <h2 id="sig" class="text-label-m font-medium text-ink">Renter · {{ $inspection->reservation->customer?->name }}</h2>
+                        <p class="text-label-s text-ink-secondary">“We hereby acknowledge the vehicle condition as outlined on this form.” Staff: {{ auth()->user()?->name }}</p>
+                        <div class="relative rounded-[14px] border-[1.5px] border-dashed {{ $errors->has('signature') ? 'border-error' : 'border-border-strong' }} bg-subtle">
+                            <canvas x-ref="canvas" wire:ignore width="600" height="200" class="block h-auto w-full touch-none text-ink" role="img" aria-label="Signature pad for the renter"></canvas>
+                            <p x-show="empty" class="pointer-events-none absolute inset-0 flex items-center justify-center text-admin-body text-ink-secondary">Sign here with a finger</p>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-caption" :class="empty ? 'text-ink-secondary' : 'text-success'" x-text="empty ? 'Waiting' : 'Signed'"></span>
+                            <button type="button" x-on:click="clear()" class="text-label-s font-medium text-gulf-deep hover:underline">Clear</button>
+                        </div>
+                        {!! $err('signature') !!}
+                        @if ($isReturn)
+                            <label class="flex items-start gap-3 rounded-[14px] bg-subtle px-3 py-2.5 text-label-s text-ink">
+                                <input type="checkbox" wire:model.live="renterAbsent" class="mt-0.5 size-5 rounded border-border-strong text-ink accent-ink focus:ring-gold">
+                                <span>Renter not present (self-service drop-off)<span class="block text-ink-secondary">The return is recorded without a signature.</span></span>
+                            </label>
+                        @endif
+                        <x-filament::button size="xl" wire:click="finish" icon="drc-arrow-right" icon-position="after" class="w-full">Finish inspection</x-filament::button>
+                    </section>
+                @endif
             </div>
             @break
     @endswitch
