@@ -18,6 +18,7 @@ use App\Models\BookingChange;
 use App\Models\Driver;
 use App\Models\Payment;
 use App\Models\Reservation;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -119,6 +120,59 @@ final class BookingChanges
             return ['change' => $change, 'clientSecret' => null];
         }
 
+        return $this->charge($change, $q, offSession: false);
+    }
+
+    /**
+     * Staff approve a change the renter asked for (rule 10 instant changes off): re-checked and
+     * re-priced now, then charged in full on the card from the booking, or refunded if lower.
+     *
+     * @throws ValidationException
+     */
+    public function approve(BookingChange $change, User $by): BookingChange
+    {
+        if ($change->status !== ChangeStatus::Requested) {
+            throw ValidationException::withMessages(['change' => 'This request was already handled.']);
+        }
+        $reservation = $change->reservation()->firstOrFail();
+        $payload = $change->payload;
+        $q = $change->kind === 'dates'
+            ? $this->quoteDates($reservation, CarbonImmutable::parse((string) $payload['pickup_at']), CarbonImmutable::parse((string) $payload['return_at']))
+            : $this->quoteAdditions($reservation, array_map('intval', (array) ($payload['addons'] ?? [])), isset($payload['driver_id']) ? Driver::query()->find((int) $payload['driver_id']) : null);
+        if (! $q->ok()) {
+            throw ValidationException::withMessages(['change' => $q->problems[0]]);
+        }
+
+        $change->update([
+            'status' => ChangeStatus::PendingPayment,
+            'quote' => $q->quote->toArray(),
+            'old_total_cents' => $q->oldTotal(),
+            'new_total_cents' => $q->newTotal(),
+            'difference_cents' => $q->difference(),
+            'source' => 'staff',
+        ]);
+        activity()->performedOn($reservation)->causedBy($by)->log('Change request approved: '.($change->kind === 'dates' ? 'new dates' : 'extras or a driver'));
+
+        // The renter is not here: the card is charged off-session; if the bank wants them, it fails and staff call.
+        return $this->charge($change, $q, offSession: true)['change'];
+    }
+
+    public function decline(BookingChange $change, User $by, string $reason): BookingChange
+    {
+        if ($change->status !== ChangeStatus::Requested) {
+            throw ValidationException::withMessages(['change' => 'This request was already handled.']);
+        }
+        $change->update(['status' => ChangeStatus::Canceled]);
+        activity()->performedOn($change->reservation()->firstOrFail())->causedBy($by)->log('Change request declined'.(trim($reason) !== '' ? ': '.trim($reason) : ''));
+
+        return $change;
+    }
+
+    /** @return array{change: BookingChange, clientSecret: string|null} */
+    private function charge(BookingChange $change, ChangeQuote $q, bool $offSession): array
+    {
+        $reservation = $q->reservation;
+
         if ($q->difference() <= 0) {
             $this->apply($change);
             if ($q->difference() < 0) {
@@ -134,7 +188,7 @@ final class BookingChanges
             'booking' => (string) $reservation->number,
             'purpose' => 'change',
             'environment' => (string) app()->environment(),
-        ], offSession: false);
+        ], offSession: $offSession);
 
         $payment = Payment::create([
             'reservation_id' => $reservation->id,

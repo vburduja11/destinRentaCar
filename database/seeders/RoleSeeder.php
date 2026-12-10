@@ -13,6 +13,8 @@ class RoleSeeder extends Seeder
 {
     /** @var array<string, list<StaffRole>> */
     public const PERMISSIONS = [
+        'reservations.view' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff],  // list, workspace, calendar, counter
+        'reservations.edit' => [StaffRole::Owner, StaffRole::Manager, StaffRole::CounterStaff],  // phone bookings, pay links, approve change requests
         'settings.view' => [StaffRole::Owner, StaffRole::Manager],
         'settings.edit' => [StaffRole::Owner, StaffRole::Manager],   // Manager: "edit, not approve"
         'settings.approve' => [StaffRole::Owner],

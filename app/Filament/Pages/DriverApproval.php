@@ -16,6 +16,7 @@ use Filament\Support\Enums\Size;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
+use Livewire\Attributes\Url as QueryString;
 
 /** Figma A10 "Driver approval — one at a time" (395:3759). Staff check each license by hand (rules 22–24). */
 class DriverApproval extends Page
@@ -42,6 +43,9 @@ class DriverApproval extends Page
 
     /** @var list<int> drivers skipped for now in this visit */
     public array $skipped = [];
+
+    #[QueryString]
+    public ?int $driver = null;
 
     public static function canAccess(): bool
     {
@@ -87,7 +91,9 @@ class DriverApproval extends Page
     public function current(): ?Driver
     {
         $queue = app(DriverReview::class)->queue();
-        $driver = (clone $queue)->whereNotIn('id', $this->skipped)->with(['images.views', 'reservations'])->first();
+        // Opened from a booking (?driver=…): that driver first, whatever their place in the queue.
+        $driver = $this->driver !== null ? (clone $queue)->whereKey($this->driver)->with(['images.views', 'reservations'])->first() : null;
+        $driver ??= (clone $queue)->whereNotIn('id', $this->skipped)->with(['images.views', 'reservations'])->first();
         if ($driver === null && $this->skipped !== []) {
             // Everyone left was skipped: start again from the top.
             $this->skipped = [];
@@ -202,6 +208,7 @@ class DriverApproval extends Page
 
     private function resetForm(): void
     {
+        $this->driver = null;
         $this->checks = [];
         $this->reason = '';
         $this->resetErrorBag();

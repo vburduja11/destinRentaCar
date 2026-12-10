@@ -1,0 +1,339 @@
+<?php
+
+namespace App\Filament\Pages;
+
+use App\Domain\Agreements\AgreementStatus;
+use App\Domain\Deposits\DepositStatus;
+use App\Domain\Drivers\DriverStatus;
+use App\Domain\Inspections\InspectionKind;
+use App\Domain\Inspections\Inspections;
+use App\Domain\Manage\BookingChanges;
+use App\Domain\Manage\Cancellation;
+use App\Domain\Manage\CancelQuote;
+use App\Domain\Manage\ChangeStatus;
+use App\Domain\Manage\PayLinks;
+use App\Domain\Payments\BalancePayments;
+use App\Domain\Payments\PaymentGateway;
+use App\Domain\Payments\PaymentRecorder;
+use App\Domain\Payments\PaymentStatus;
+use App\Domain\Reservations\BookingStatus;
+use App\Domain\Reservations\ReservationStatus;
+use App\Livewire\Concerns\ShowsGatewayErrors;
+use App\Models\BookingChange;
+use App\Models\Payment;
+use App\Models\Reservation;
+use App\Models\User;
+use App\Support\LocalTime;
+use App\Support\Money;
+use Filament\Notifications\Notification;
+use Filament\Pages\Page;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
+use Spatie\Activitylog\Models\Activity;
+
+/**
+ * Figma A05 "Booking workspace" (386:2174, iPad 386:2569): one booking, its progress, the next action,
+ * and every linked record one click away (each links back here).
+ */
+class ReservationWorkspace extends Page
+{
+    use ShowsGatewayErrors;
+
+    protected static ?string $slug = 'reservations/{number}';
+
+    protected static bool $shouldRegisterNavigation = false;
+
+    protected string $view = 'filament.reservations.workspace';
+
+    public const TABS = ['overview' => 'Overview', 'customer' => 'Customer', 'vehicle' => 'Vehicle', 'drivers' => 'Drivers', 'extras' => 'Extras', 'payments' => 'Payments', 'deposit' => 'Deposit', 'delivery' => 'Delivery', 'inspections' => 'Inspections', 'agreements' => 'Agreements', 'documents' => 'Documents', 'emails' => 'Emails', 'activity' => 'Activity'];
+
+    #[Locked]
+    public string $number = '';
+
+    #[Url]
+    public string $tab = 'overview';
+
+    #[Locked]
+    public ?string $clientSecret = null;
+
+    public string $cancelReason = '';
+
+    public string $declineReason = '';
+
+    public static function canAccess(): bool
+    {
+        return Auth::user()?->can('reservations.view') ?? false;
+    }
+
+    public function mount(string $number): void
+    {
+        $this->number = $number;
+        $this->booking();
+    }
+
+    public function booking(): Reservation
+    {
+        return Reservation::query()->with(['customer', 'vehicleClass', 'vehicle', 'pickupLocation', 'returnLocation'])->where('number', $this->number)->firstOrFail();
+    }
+
+    public function getTitle(): string
+    {
+        return '#'.$this->number;
+    }
+
+    /** The page draws its own Figma header (back link, number, badges, next action). */
+    public function getHeading(): string
+    {
+        return '';
+    }
+
+    public function status(): BookingStatus
+    {
+        return BookingStatus::for($this->booking());
+    }
+
+    public function owed(): int
+    {
+        return app(BalancePayments::class)->owed($this->booking());
+    }
+
+    public function payLinkSent(): bool
+    {
+        return Activity::query()->where('subject_type', Reservation::class)->where('subject_id', $this->booking()->id)->where('description', 'Pay link sent')->exists();
+    }
+
+    /**
+     * Figma A05 progress: Booked → License OK → Paid → Signed → Out → Returned → Closed.
+     *
+     * @return list<array{label: string, state: string}> state: done, current or todo
+     */
+    public function steps(): array
+    {
+        $r = $this->booking();
+        $drivers = $r->drivers()->get();
+        $done = [
+            'Booked' => true,
+            'License OK' => $drivers->isNotEmpty() && $drivers->every(fn ($d) => $d->status === DriverStatus::Approved),
+            'Paid' => $this->owed() === 0 && $r->status !== ReservationStatus::PendingPayment,
+            'Signed' => $r->agreements()->where('status', AgreementStatus::Signed)->exists(),
+            'Out' => in_array($r->status, [ReservationStatus::CheckedOut, ReservationStatus::Returned, ReservationStatus::Closed], true),
+            'Returned' => in_array($r->status, [ReservationStatus::Returned, ReservationStatus::Closed], true),
+            'Closed' => $r->status === ReservationStatus::Closed,
+        ];
+        $current = collect($done)->search(fn (bool $d) => ! $d);
+
+        return collect($done)->map(fn (bool $d, string $label) => ['label' => $label, 'state' => $d ? 'done' : ($label === $current ? 'current' : 'todo')])->values()->all();
+    }
+
+    public function canStartPickup(): bool
+    {
+        $r = $this->booking();
+
+        return $r->status === ReservationStatus::Confirmed && $this->owed() === 0;
+    }
+
+    public function canCancel(): bool
+    {
+        return in_array($this->booking()->status, [ReservationStatus::Confirmed, ReservationStatus::PendingPayment], true);
+    }
+
+    public function cancelQuote(): CancelQuote
+    {
+        return app(Cancellation::class)->staffQuote($this->booking());
+    }
+
+    public function requestedChange(): ?BookingChange
+    {
+        return $this->booking()->changes()->where('status', ChangeStatus::Requested)->latest('id')->first();
+    }
+
+    public function stripeKey(): ?string
+    {
+        return app(PaymentGateway::class)->publishableKey();
+    }
+
+    // ----- Actions -----------------------------------------------------------------------------
+
+    public function sendPayLink(PayLinks $links): void
+    {
+        $this->authorizeEdit();
+        try {
+            $links->send($this->booking(), $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        Notification::make()->success()->title('Pay link sent to '.$this->booking()->customer?->email)->send();
+    }
+
+    /** "Pay on this iPad": Stripe's Payment Element in a dialog, for the full amount owed. */
+    public function payHere(BalancePayments $balances): void
+    {
+        $this->authorizeEdit();
+        try {
+            $this->clientSecret = $balances->start($this->booking())->clientSecret;
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        $this->dispatch('open-modal', id: 'pay-here');
+    }
+
+    /** After Stripe confirms on the iPad: the server reads the payment back from Stripe. */
+    public function paid(PaymentGateway $gateway, PaymentRecorder $recorder): void
+    {
+        $r = $this->booking();
+        foreach (Payment::query()->where('reservation_id', $r->id)->where('purpose', 'balance')->where('status', PaymentStatus::Pending)->get() as $p) {
+            $recorder->succeeded($gateway->retrievePaymentIntent((string) $p->stripe_payment_intent_id));
+        }
+        $this->dispatch('close-modal', id: 'pay-here');
+        $this->clientSecret = null;
+        $this->owed() === 0
+            ? Notification::make()->success()->title('Paid in full · #'.$this->number)->send()
+            : Notification::make()->warning()->title('Stripe has not confirmed the payment yet.')->send();
+    }
+
+    public function startPickup(Inspections $inspections): void
+    {
+        $this->startInspection($inspections, InspectionKind::Pickup);
+    }
+
+    public function startReturn(Inspections $inspections): void
+    {
+        $this->startInspection($inspections, InspectionKind::Return);
+    }
+
+    public function approveChange(BookingChanges $changes): void
+    {
+        $this->authorizeEdit();
+        $change = $this->requestedChange();
+        if ($change === null) {
+            return;
+        }
+        try {
+            $done = $changes->approve($change, $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        $done->status === ChangeStatus::Applied
+            ? Notification::make()->success()->title('Change approved and applied')->send()
+            : Notification::make()->danger()->title('The card was not charged. Call the renter.')->persistent()->send();
+    }
+
+    public function declineChange(BookingChanges $changes): void
+    {
+        $this->authorizeEdit();
+        $change = $this->requestedChange();
+        if ($change !== null) {
+            $changes->decline($change, $this->user(), $this->declineReason);
+            $this->declineReason = '';
+            Notification::make()->success()->title('Change request declined')->send();
+        }
+    }
+
+    public function cancelBooking(Cancellation $cancellation): void
+    {
+        $this->authorizeEdit();
+        $this->validate(['cancelReason' => ['required', 'string', 'max:255']], ['cancelReason.required' => 'Write why the booking is cancelled.']);
+        try {
+            $q = $cancellation->cancel($this->booking(), $this->cancelReason, $this->user());
+        } catch (ValidationException $e) {
+            $this->addError('cancelReason', (string) collect($e->errors())->flatten()->first());
+
+            return;
+        }
+        $this->dispatch('close-modal', id: 'cancel-booking');
+        $this->cancelReason = '';
+        Notification::make()->success()->title('Booking cancelled · #'.$this->number)
+            ->body($q->refundCents > 0 ? Money::format($q->refundCents).' is on its way back to the card.' : ($q->manualRefund ? 'No refund was sent. Send one from Payments if one is due.' : null))->send();
+    }
+
+    // ----- Linked records ------------------------------------------------------------------------
+
+    /** @return list<array{label: string, sub: string, url: string|null, tone: string|null, badge: string|null, icon: string}> */
+    public function linked(): array
+    {
+        $r = $this->booking();
+        $agreement = $r->agreements()->where('status', '!=', AgreementStatus::Voided)->latest('id')->first();
+        $deposit = $r->deposits()->latest('id')->first();
+        $drivers = $r->drivers()->get();
+        $main = $drivers->first();
+        $inspections = $r->inspections()->get();
+        $payments = $r->payments()->get();
+        $card = $payments->firstWhere('card_last4', '!=', null);
+        $owed = $this->owed();
+
+        $rows = [
+            ['label' => 'Customer', 'sub' => (string) $r->customer?->name, 'url' => $r->customer_id ? CustomerProfile::getUrl(['customer' => $r->customer_id]) : null,
+                'tone' => $drivers->isNotEmpty() && $drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'success' : null,
+                'badge' => $drivers->isNotEmpty() && $drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'License OK' : null, 'icon' => 'drc-customers'],
+            ['label' => 'Car', 'sub' => $r->vehicleClass->displayName().($r->vehicle ? ' · Unit '.$r->vehicle->unit_number : ''), 'url' => $r->vehicle_id ? route('filament.admin.resources.vehicles.view', $r->vehicle_id) : null, 'tone' => null, 'badge' => null, 'icon' => 'drc-fleet'],
+            ['label' => 'Rental agreement', 'sub' => $agreement ? $agreement->number.' · v'.$agreement->version : 'Not issued', 'url' => $agreement ? Agreements::getUrl(['agreement' => $agreement->id]) : null,
+                'tone' => $agreement?->status === AgreementStatus::Signed ? 'success' : ($agreement ? 'warning' : null), 'badge' => $agreement ? ($agreement->status === AgreementStatus::Signed ? 'Signed' : 'Not signed') : null, 'icon' => 'drc-agreements'],
+            ['label' => 'Payments', 'sub' => ($card ? ucfirst((string) $card->card_brand).' •• '.$card->card_last4 : 'No card yet').($this->payLinkSent() ? ' · pay link sent' : ''), 'url' => static::getUrl(['number' => $r->number, 'tab' => 'payments']),
+                'tone' => $owed > 0 ? 'error' : 'success', 'badge' => $owed > 0 ? 'Awaiting payment' : 'Paid', 'icon' => 'drc-payments'],
+            ['label' => 'Deposit hold', 'sub' => $deposit ? Money::format($deposit->amount_cents).' · '.$deposit->status->label() : 'Placed at pickup', 'url' => static::getUrl(['number' => $r->number, 'tab' => 'deposit']),
+                'tone' => $deposit && in_array($deposit->status, [DepositStatus::Held, DepositStatus::NeedsAction], true) ? 'info' : null, 'badge' => $deposit ? $deposit->status->label() : 'Not placed', 'icon' => 'drc-lock'],
+        ];
+        if ($r->pickup_address !== null || $r->return_address !== null) {
+            $rows[] = ['label' => 'Delivery job', 'sub' => LocalTime::format($r->pickup_at, 'M j, g:i A').' · custom location', 'url' => null, 'tone' => null, 'badge' => null, 'icon' => 'drc-car'];
+        }
+        $pickupDone = $inspections->first(fn ($i) => $i->kind === InspectionKind::Pickup && $i->completed_at !== null);
+        $rows[] = ['label' => 'Inspections', 'sub' => $inspections->isEmpty() ? 'Pickup inspection due' : $inspections->count().' · '.($pickupDone ? 'pickup done' : 'pickup in progress'),
+            'url' => $inspections->isNotEmpty() ? InspectionWizard::getUrl(['inspection' => $inspections->last()->id]) : InspectionsList::getUrl(),
+            'tone' => $inspections->isEmpty() && LocalTime::format($r->pickup_at, 'Y-m-d') === LocalTime::now()->format('Y-m-d') ? 'info' : null,
+            'badge' => $inspections->isEmpty() && LocalTime::format($r->pickup_at, 'Y-m-d') === LocalTime::now()->format('Y-m-d') ? 'Due today' : null, 'icon' => 'drc-inspections'];
+        if ($main !== null) {
+            $rows[] = ['label' => 'Driver approval', 'sub' => $drivers->pluck('name')->join(', ').' · license + insurance', 'url' => DriverApproval::getUrl(['driver' => $main->id]),
+                'tone' => $drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'success' : 'warning', 'badge' => $drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'Approved' : 'To review', 'icon' => 'drc-driver-approval'];
+        }
+        $rows[] = ['label' => 'Activity log', 'sub' => 'Every change, who and when', 'url' => static::getUrl(['number' => $r->number, 'tab' => 'activity']), 'tone' => null, 'badge' => null, 'icon' => 'drc-clock'];
+
+        return $rows;
+    }
+
+    /** @return Collection<int, Activity> */
+    public function activity(): Collection
+    {
+        $r = $this->booking();
+
+        return Activity::query()->with('causer')
+            ->where(fn ($q) => $q->where(fn ($s) => $s->where('subject_type', Reservation::class)->where('subject_id', $r->id))
+                ->orWhere(fn ($p) => $p->where('subject_type', Payment::class)->whereIn('subject_id', $r->payments()->pluck('id'))))
+            ->latest('id')->limit(100)->get();
+    }
+
+    private function startInspection(Inspections $inspections, InspectionKind $kind): void
+    {
+        $user = $this->user();
+        abort_unless($user->can('inspections.view'), 403);
+        try {
+            $inspection = $inspections->start($this->booking(), $kind, $user);
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        $this->redirect(InspectionWizard::getUrl(['inspection' => $inspection->id]));
+    }
+
+    private function user(): User
+    {
+        $user = Auth::user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
+    }
+
+    private function authorizeEdit(): void
+    {
+        abort_unless($this->user()->can('reservations.edit'), 403);
+    }
+}

@@ -15,6 +15,7 @@ use App\Livewire\Manage\CancelBooking;
 use App\Livewire\Manage\ChangeDates;
 use App\Livewire\Manage\Dashboard;
 use App\Livewire\Manage\FindBooking;
+use App\Livewire\Manage\PayBalance;
 use App\Livewire\Manage\ReplacePhoto;
 use Illuminate\Support\Facades\Route;
 
@@ -50,6 +51,7 @@ Route::middleware(EnsureManageAccess::class)->prefix('/my-booking/{number}')->gr
     Route::get('/add', AddDriverExtras::class)->name('manage.add');
     Route::get('/photo/{driver}', ReplacePhoto::class)->name('manage.photo');
     Route::get('/cancel', CancelBooking::class)->name('manage.cancel');
+    Route::get('/pay', PayBalance::class)->name('manage.pay');
 });
 Route::get('/legal/{page}', fn (string $page) => view('site.legal', ['page' => $page]))
     ->whereIn('page', ['terms', 'privacy', 'cancellation'])
