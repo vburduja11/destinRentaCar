@@ -15,6 +15,7 @@ class DatabaseSeeder extends Seeder
             AirportHandoffSampleSeeder::class,
             FleetCatalogSeeder::class,
             ZipCodeSeeder::class,
+            SamplePricesSeeder::class,
             DemoStaffSeeder::class,
             DemoFleetSeeder::class,
             DemoBookingsSeeder::class,

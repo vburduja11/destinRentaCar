@@ -115,7 +115,7 @@
                             <div class="{{ $row }}"><dt class="text-ink-secondary">Dates</dt><dd>{{ LocalTime::format($r->pickup_at, 'M j, g:i A') }} → {{ LocalTime::format($r->return_at, 'M j, g:i A') }} · {{ $r->days }} {{ str('day')->plural($r->days) }}</dd></div>
                             <div class="{{ $row }}"><dt class="text-ink-secondary">Pickup</dt><dd>{{ $place($r->pickupLocation, $r->pickup_address) }}</dd></div>
                             <div class="{{ $row }}"><dt class="text-ink-secondary">Return</dt><dd>{{ $place($r->returnLocation, $r->return_address) }}</dd></div>
-                            <div class="{{ $row }}"><dt class="text-ink-secondary">Car</dt><dd>{{ $r->vehicleClass->displayName() }}{{ $r->vehicle ? ' · '.$r->vehicle->unit_number : '' }}</dd></div>
+                            <div class="{{ $row }}"><dt class="text-ink-secondary">Car</dt><dd>{{ $r->vehicle?->label() ?? $r->vehicleClass->displayName() }}</dd></div>
                         </dl>
                     </section>
                     @include('filament.reservations.parts.payments', ['r' => $r, 'owed' => $owed])

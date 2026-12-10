@@ -20,7 +20,7 @@ beforeEach(function () {
     $this->clerk = counterStaff();
     $this->actingAs($this->clerk);
     $this->car = Vehicle::factory()->for(VehicleClass::firstWhere('slug', 'ford-mustang'), 'vehicleClass')
-        ->create(['unit_number' => 'Unit 12', 'odometer' => 12480, 'body_type' => 'coupe', 'tank_gallons' => 16]);
+        ->create(['unit_number' => 'Unit 12', 'plate' => 'MUS012', 'odometer' => 12480, 'body_type' => 'coupe', 'tank_gallons' => 16]);
     $this->reservation = reservationWithAgreement('DRC-10458', 'Jordan A. Reyes', LocalTime::now()->addHour()->utc()->toDateTimeString())->reservation;
 });
 
@@ -29,7 +29,7 @@ it('marks damage by tapping the diagram and signs the pickup on the iPad (1194)'
     $inspection->update(['vehicle_id' => $this->car->id, 'odometer' => 12480, 'fuel' => Fuel::Full, 'checks' => [], 'step' => 3]);
 
     $page = visit('/admin/inspections/'.$inspection->id)->resize(1194, 834)
-        ->assertSee('Pickup inspection · Unit 12')
+        ->assertSee('Pickup inspection · Ford Mustang · FL MUS012')
         ->assertSee('Tap any side where you see damage')
         ->click('[aria-label="Mark damage on the left side"]')
         ->assertSee('New damage on the left side')
@@ -69,7 +69,7 @@ it('shows the return compare with the new damage and the charges (1194)', functi
     $return->damages()->create(['number' => 1, 'side' => 'front', 'x' => 40, 'y' => 85, 'kind' => 'scratch', 'part' => 'Front bumper', 'cost_cents' => 18000]);
 
     visit('/admin/inspections/'.$return->id.'/compare')->resize(1194, 834)
-        ->assertSee('Return compare · Unit 12')->assertSee('1 new damage')->assertSee('432 driven')
+        ->assertSee('Return compare · Ford Mustang · FL MUS012')->assertSee('1 new damage')->assertSee('432 driven')
         ->assertSee('New damage #1 · scratch · front bumper')->assertSee('$180.00')
         ->click('Add 1 charge')
         ->assertSee('Charges added')

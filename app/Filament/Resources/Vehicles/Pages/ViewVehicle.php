@@ -47,7 +47,7 @@ class ViewVehicle extends ViewRecord
 
     public function getTitle(): string
     {
-        return $this->car()->unit_number.' · '.$this->car()->vehicleClass->displayName();
+        return $this->car()->label();
     }
 
     public function car(): Vehicle

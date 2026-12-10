@@ -19,7 +19,7 @@
                         </span>
                         <div class="min-w-0 flex-1">
                             <p class="text-admin-body font-medium text-ink">{{ $row['kind']->label() }} · {{ LocalTime::format($row['at'], 'g:i A') }}{{ $row['at']->isPast() && $row['kind']->value === 'return' ? ' · late' : '' }}</p>
-                            <p class="text-label-s text-ink-secondary">#{{ $r->number }} · {{ $r->customer?->name }} · {{ $r->vehicle?->unit_number ?? $r->vehicleClass?->displayName() }}</p>
+                            <p class="text-label-s text-ink-secondary">#{{ $r->number }} · {{ $r->customer?->name }} · {{ $r->vehicle?->label() ?? $r->vehicleClass?->displayName() }}</p>
                         </div>
                         @if ($row['open'])
                             <x-status-badge tone="warning" :label="'Step '.$row['open']->step.' of 5'" />
@@ -50,7 +50,7 @@
                         <tr wire:key="done-{{ $i->id }}" class="border-t border-border text-admin-body">
                             <td class="px-5 py-3.5 font-medium text-ink"><x-booking-link :number="$i->reservation->number" /><span class="block text-label-s font-normal text-ink-secondary">{{ $i->reservation->customer?->name }}</span></td>
                             <td class="px-5 py-3.5 text-ink">{{ $i->kind->label() }}</td>
-                            <td class="px-5 py-3.5 text-ink">{{ $i->vehicle?->unit_number }}</td>
+                            <td class="px-5 py-3.5 text-ink">{{ $i->vehicle?->label() }}</td>
                             <td class="px-5 py-3.5 text-ink-secondary">{{ LocalTime::format($i->completed_at, 'M j, g:i A') }}{{ $i->staff ? ' · '.$i->staff->name : '' }}</td>
                             <td class="px-5 py-3.5 text-right">
                                 @if ($i->kind->value === 'return')

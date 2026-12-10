@@ -20,26 +20,26 @@ beforeEach(function () {
 });
 
 it('shows the fleet as cards with the summary line and the Figma chips', function () {
-    Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['unit_number' => 'Unit 3']);
+    Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['unit_number' => 'Unit 3', 'plate' => 'MUS003']);
     Vehicle::factory()->for($this->expedition, 'vehicleClass')->create(['unit_number' => 'Unit 7', 'status' => VehicleStatus::Rented]);
 
     $this->actingAs(manager())->get('/admin/vehicles')->assertOk()
         ->assertSeeInOrder(['Fleet', '2 cars · 1 out now · 1 ready · 0 in maintenance'])
         ->assertSeeInOrder(['All classes', 'SUVs', 'Minivans', 'Sport cars', 'Sedans', 'Passenger vans', 'Golf cars'])
         ->assertSeeInOrder(['Any status', 'Ready', 'Out', 'Maintenance'])
-        ->assertSee('Unit 3')->assertSee('Ford Mustang or Similar')
+        ->assertSee('Ford Mustang')->assertSee('FL MUS003')->assertDontSee('Unit 3')
         ->assertSee('images/makes/ford.svg', false)
         ->assertSee('Vehicle classes')->assertSee('Add car');
 });
 
 it('filters cards by class chip and status chip', function () {
     $this->actingAs(manager());
-    Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['unit_number' => 'Unit 3']);
-    Vehicle::factory()->for($this->expedition, 'vehicleClass')->create(['unit_number' => 'Unit 7', 'status' => VehicleStatus::Rented]);
+    Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['unit_number' => 'Unit 3', 'plate' => 'MUS003']);
+    Vehicle::factory()->for($this->expedition, 'vehicleClass')->create(['unit_number' => 'Unit 7', 'plate' => 'EXP007', 'status' => VehicleStatus::Rented]);
 
     Livewire::test(ListVehicles::class)
-        ->call('filterCategory', 'suv')->assertSee('Unit 7')->assertDontSee('Unit 3')
-        ->call('filterCategory', null)->call('filterStatus', 'available')->assertSee('Unit 3')->assertDontSee('Unit 7');
+        ->call('filterCategory', 'suv')->assertSee('FL EXP007')->assertDontSee('FL MUS003')
+        ->call('filterCategory', null)->call('filterStatus', 'available')->assertSee('FL MUS003')->assertDontSee('FL EXP007');
 });
 
 it('lets counter staff look but not add or change cars', function () {
@@ -79,7 +79,7 @@ it('shows the vehicle detail like Figma A09b', function () {
     $car->costs()->create(['type' => 'service', 'amount_cents' => 8900, 'incurred_on' => now()]);
 
     $this->actingAs(manager())->get("/admin/vehicles/{$car->id}")->assertOk()
-        ->assertSee('Unit 3 · Ford Mustang or Similar')
+        ->assertSee('Ford Mustang · FL SAMPLE3')
         ->assertSee('Sport cars · 4 seats · Gas · Plate FL SAMPLE3 · 12,480 miles')
         ->assertSeeInOrder(['Money from this car', 'Earned', '$0', 'Costs', '$89', 'Net', '−$89', 'Days rented', 'Utilisation'])
         ->assertSeeInOrder(['Bookings', 'Costs', 'Blocks', 'Photos', 'Inspections', 'Damage history'])

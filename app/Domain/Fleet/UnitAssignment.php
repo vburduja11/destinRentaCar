@@ -31,19 +31,19 @@ final class UnitAssignment
                 $this->guardSimilar($reservation, $vehicle);
             }
             if (in_array($vehicle->status, [VehicleStatus::Maintenance, VehicleStatus::OutOfService, VehicleStatus::Retired], true)) {
-                throw ValidationException::withMessages(['move' => $vehicle->unit_number.' is '.strtolower($vehicle->status->label()).'.']);
+                throw ValidationException::withMessages(['move' => $vehicle->label().' is '.strtolower($vehicle->status->label()).'.']);
             }
             $clash = Reservation::query()->holdingInventory()->where('vehicle_id', $vehicle->id)->whereKeyNot($reservation->id)
                 ->where('pickup_at', '<', $reservation->return_at)->where('return_at', '>', $reservation->pickup_at)->first();
             if ($clash !== null) {
-                throw ValidationException::withMessages(['move' => $vehicle->unit_number.' is booked then (#'.$clash->number.').']);
+                throw ValidationException::withMessages(['move' => $vehicle->label().' is booked then (#'.$clash->number.').']);
             }
 
             $from = $reservation->vehicle_id;
             $reservation->update(['vehicle_id' => $vehicle->id]);
             activity()->performedOn($reservation)->causedBy($by)->withProperties(['from' => $from, 'to' => $vehicle->id])->log($similar
-                ? 'Similar car given: '.$vehicle->vehicleClass->displayName().' ('.$vehicle->unit_number.') for a '.$reservation->vehicleClass->displayName().' booking · price unchanged'
-                : 'Car assigned: '.$vehicle->unit_number);
+                ? 'Similar car given: '.$vehicle->label().' for a '.$reservation->vehicleClass->displayName().' booking · price unchanged'
+                : 'Car assigned: '.$vehicle->label());
         });
     }
 
@@ -63,7 +63,7 @@ final class UnitAssignment
             throw ValidationException::withMessages(['move' => 'A '.$reservation->vehicleClass->displayName().' is free then: give that one.']);
         }
         if (app(AvailabilityService::class)->availableUnits($vehicle->vehicleClass, $reservation->pickup_at, $reservation->return_at, ignoreReservationId: $reservation->id) === 0) {
-            throw ValidationException::withMessages(['move' => $vehicle->unit_number.' is needed for '.$vehicle->vehicleClass->displayName().' bookings then.']);
+            throw ValidationException::withMessages(['move' => $vehicle->label().' is needed for '.$vehicle->vehicleClass->displayName().' bookings then.']);
         }
     }
 }

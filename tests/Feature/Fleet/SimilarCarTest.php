@@ -22,7 +22,7 @@ beforeEach(function () {
     Vehicle::query()->where('vehicle_class_id', $this->mustang->id)->delete();
     $this->mustangCar = Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['unit_number' => 'Unit 5']);
     $this->camryClass = VehicleClass::firstWhere('slug', 'toyota-camry');
-    $this->camry = Vehicle::factory()->for($this->camryClass, 'vehicleClass')->create(['unit_number' => 'Unit 12']);
+    $this->camry = Vehicle::factory()->for($this->camryClass, 'vehicleClass')->create(['unit_number' => 'Unit 12', 'plate' => 'CAM012']);
     $this->a = managedBooking($this, '2027-06-11 10:00', '2027-06-14 10:00', name: 'Jordan A. Reyes');
     app(UnitAssignment::class)->assign($this->a, $this->mustangCar, manager());
 });
@@ -82,7 +82,7 @@ it('names the car actually given on the booking and on the paperwork', function 
     app(UnitAssignment::class)->assign($this->a->fresh(), $this->camry, manager());
     $r = $this->a->fresh();
 
-    expect((new DocumentFacts($r))->car())->toBe('Toyota Camry or Similar · Unit 12');
+    expect((new DocumentFacts($r))->car())->toBe('Toyota Camry · FL CAM012');
     $this->actingAs(manager());
     Livewire\Livewire::test(ReservationWorkspace::class, ['number' => $r->number])->set('tab', 'vehicle')
         ->assertSee('given a similar car')->assertSee('Price stays as booked');

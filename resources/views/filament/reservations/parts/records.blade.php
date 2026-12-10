@@ -18,9 +18,9 @@
             @case('vehicle')
                 <li class="{{ $item }}">
                     @if ($r->vehicle && $r->vehicle->vehicle_class_id !== $r->vehicle_class_id)
-                        <span class="flex-1 text-admin-body text-ink">Booked {{ $r->vehicleClass->displayName() }} · given a similar car: {{ $r->vehicle->vehicleClass->displayName() }} · {{ $r->vehicle->unit_number }}<span class="block text-label-s text-ink-secondary">No car of the booked class was free. Price stays as booked.</span></span>
+                        <span class="flex-1 text-admin-body text-ink">Booked {{ $r->vehicleClass->displayName() }} · given a similar car: {{ $r->vehicle->label() }}<span class="block text-label-s text-ink-secondary">No car of the booked class was free. Price stays as booked.</span></span>
                     @else
-                        <span class="flex-1 text-admin-body text-ink">{{ $r->vehicleClass->displayName() }}{{ $r->vehicle ? ' · '.$r->vehicle->unit_number : ' · no car assigned yet (assigned at pickup)' }}</span>
+                        <span class="flex-1 text-admin-body text-ink">{{ $r->vehicle?->label() ?? $r->vehicleClass->displayName().' · no car assigned yet (assigned at pickup)' }}</span>
                     @endif
                     @if ($r->vehicle)<a class="{{ $link }}" href="{{ route('filament.admin.resources.vehicles.view', $r->vehicle_id) }}">Open car</a>@endif
                 </li>

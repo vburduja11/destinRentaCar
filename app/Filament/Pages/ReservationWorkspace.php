@@ -410,7 +410,7 @@ class ReservationWorkspace extends Page
             ['label' => 'Customer', 'sub' => (string) $r->customer?->name, 'url' => $r->customer_id ? CustomerProfile::getUrl(['customer' => $r->customer_id]) : null,
                 'tone' => $drivers->isNotEmpty() && $drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'success' : null,
                 'badge' => $drivers->isNotEmpty() && $drivers->every(fn ($d) => $d->status === DriverStatus::Approved) ? 'License OK' : null, 'icon' => 'drc-customers'],
-            ['label' => 'Car', 'sub' => $r->vehicleClass->displayName().($r->vehicle ? ' · '.$r->vehicle->unit_number : ''), 'url' => $r->vehicle_id ? route('filament.admin.resources.vehicles.view', $r->vehicle_id) : null, 'tone' => null, 'badge' => null, 'icon' => 'drc-fleet'],
+            ['label' => 'Car', 'sub' => $r->vehicle?->label() ?? $r->vehicleClass->displayName(), 'url' => $r->vehicle_id ? route('filament.admin.resources.vehicles.view', $r->vehicle_id) : null, 'tone' => null, 'badge' => null, 'icon' => 'drc-fleet'],
             ['label' => 'Rental agreement', 'sub' => $agreement ? $agreement->number.' · v'.$agreement->version : 'Not issued', 'url' => $agreement ? Agreements::getUrl(['agreement' => $agreement->id]) : null,
                 'tone' => $agreement?->status === AgreementStatus::Signed ? 'success' : ($agreement ? 'warning' : null), 'badge' => $agreement ? ($agreement->status === AgreementStatus::Signed ? 'Signed' : 'Not signed') : null, 'icon' => 'drc-agreements'],
             ['label' => 'Payments', 'sub' => ($card ? ucfirst((string) $card->card_brand).' •• '.$card->card_last4 : 'No card yet').($this->payLinkSent() ? ' · pay link sent' : ''), 'url' => static::getUrl(['number' => $r->number, 'tab' => 'payments']),

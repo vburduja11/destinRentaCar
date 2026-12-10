@@ -41,7 +41,7 @@
                 <span class="flex size-14 items-center justify-center rounded-full bg-gulf text-ink" aria-hidden="true"><x-filament::icon icon="drc-customers" class="size-6" /></span>
                 <div class="min-w-0 flex-1">
                     <h2 id="next-up" class="text-h3 font-semibold">{{ $next->customer?->name }}</h2>
-                    <p class="text-h5 text-white/80">{{ $next->vehicleClass->displayName() }}{{ $next->vehicle ? ' · '.$next->vehicle->unit_number : '' }} · {{ $next->pickup_address ? 'Delivery' : 'At our office' }} · #{{ $next->number }}</p>
+                    <p class="text-h5 text-white/80">{{ $next->vehicle?->label() ?? $next->vehicleClass->displayName() }} · {{ $next->pickup_address ? 'Delivery' : 'At our office' }} · #{{ $next->number }}</p>
                     <div class="mt-3 flex flex-wrap gap-2">
                         <span @class(['rounded-full px-3 py-1 text-label-s font-medium', 'bg-success-bg text-success' => $c['paid'], 'bg-error-bg text-error' => ! $c['paid']])>{{ $c['paid'] ? '✓ Paid in full' : 'Awaiting payment' }}</span>
                         <span @class(['rounded-full px-3 py-1 text-label-s font-medium', 'bg-success-bg text-success' => $c['license'] === 'ok', 'bg-warning-bg text-warning' => $c['license'] !== 'ok'])>{{ $c['license'] === 'ok' ? '✓ License OK' : ($c['license'] === 'review' ? 'License to review' : 'No license yet') }}</span>

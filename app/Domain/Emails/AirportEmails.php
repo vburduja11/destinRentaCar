@@ -71,7 +71,7 @@ final class AirportEmails
                 ['Where the car is', [['Airport', $this->airport($r, 'pickup')], ['Parking', (string) $h?->parking]]],
                 ['Your car', array_values(array_filter([
                     ['Car', $class], $h?->color ? ['Color', $h->color] : null,
-                    $car?->plate !== null ? ['Plate', $car->plate_state.' '.$car->plate] : null, $car !== null ? ['Unit', str($car->unit_number)->after('Unit ')->toString()] : null,
+                    $car?->plate !== null ? ['Plate', $car->plate_state.' '.$car->plate] : null,
                 ]))],
                 ['Keys', $keys],
             ],

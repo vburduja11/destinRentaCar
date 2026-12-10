@@ -125,7 +125,7 @@ class InspectionWizard extends Page
     {
         $i = $this->inspection();
 
-        return $i->kind->label().' inspection'.($i->vehicle ? ' · '.$i->vehicle->unit_number : '');
+        return $i->kind->label().' inspection'.($i->vehicle ? ' · '.$i->vehicle->label() : '');
     }
 
     public function getSubheading(): HtmlString

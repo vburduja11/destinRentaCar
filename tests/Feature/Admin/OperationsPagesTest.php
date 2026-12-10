@@ -72,10 +72,10 @@ it('shows one row per car with bookings on it, and moves a booking to a free car
     Livewire::test(Calendar::class)
         ->assertSee('One row per car. Drag a booking to another car: we re-check it is free first.')
         ->assertSee('Jun 9 – 15, 2027')->assertSee('Fri 11 · today')
-        ->assertSee($units[0]->unit_number)->assertSee('Riley J. Brooks · out')
+        ->assertSee($units[0]->plateLine())->assertSee('Riley J. Brooks · out')
         ->assertSee('Not assigned yet')->assertSee('Sam R. Ortiz · not paid')
-        ->call('move', $this->jordan->id, $units[1]->id)->assertNotified('#'.$this->jordan->number.' is on '.$units[1]->unit_number)
-        ->call('move', $this->sam->id, $units[1]->id)->assertNotified($units[1]->unit_number.' is booked then (#'.$this->jordan->number.').')
+        ->call('move', $this->jordan->id, $units[1]->id)->assertNotified('#'.$this->jordan->number.' is on '.$units[1]->label())
+        ->call('move', $this->sam->id, $units[1]->id)->assertNotified($units[1]->label().' is booked then (#'.$this->jordan->number.').')
         ->call('shift', 1)->assertSee('Jun 16 – 22, 2027');
 
     expect($this->jordan->fresh()->vehicle_id)->toBe($units[1]->id)->and($this->sam->fresh()->vehicle_id)->toBeNull();

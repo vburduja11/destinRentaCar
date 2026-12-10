@@ -46,8 +46,8 @@
                         @forelse ($this->cars() as $car)
                             <button type="button" wire:click="$set('vehicleId', {{ $car->id }})" aria-pressed="{{ $vehicleId === $car->id ? 'true' : 'false' }}" @disabled($isReturn && $vehicleId !== $car->id)
                                 class="{{ $choice }} h-14 min-w-36 flex-col !items-start {{ $vehicleId === $car->id ? $on : $off }} disabled:opacity-50">
-                                <span class="text-ink">{{ $car->unit_number }}</span>
-                                <span class="text-caption text-ink-secondary">{{ $car->plate ?: 'No plate yet' }}{{ $car->odometer ? ' · '.number_format($car->odometer).' mi' : '' }}</span>
+                                <span class="text-ink">{{ $car->vehicleClass->name }}</span>
+                                <span class="text-caption text-ink-secondary">{{ $car->plateLine() }}{{ $car->odometer ? ' · '.number_format($car->odometer).' mi' : '' }}</span>
                             </button>
                         @empty
                             <p class="text-admin-body text-ink-secondary">No {{ $inspection->reservation->vehicleClass->displayName() }} is ready. Mark one as Ready in Fleet.</p>
@@ -225,7 +225,7 @@
                     <h2 id="s5" class="text-h4 font-semibold text-ink">Check with the renter</h2>
                     <dl class="grid gap-x-6 sm:grid-cols-2">
                         @foreach ([
-                            'Car' => $inspection->vehicle?->unit_number.($inspection->vehicle?->plate ? ' · '.$inspection->vehicle->plate : ''),
+                            'Car' => $inspection->vehicle?->label(),
                             'Miles' => $inspection->odometer !== null ? number_format($inspection->odometer) : '—',
                             'Fuel' => $inspection->fuel?->label() ?? '—',
                             'Quick check' => $issues === 0 ? 'All 15 OK' : $issues.' to fix',

@@ -72,7 +72,7 @@ final class Reports
                 ->whereBetween('incurred_on', [$p->localFrom->toDateString(), $p->localTo->copy()->subDay()->toDateString()])->sum('amount_cents');
             $days = (int) (clone $trips)->sum('days');
             $rows[] = [
-                'id' => $v->id, 'unit' => $v->unit_number, 'car' => $v->vehicleClass->displayName(), 'status' => $v->status->label(),
+                'id' => $v->id, 'unit' => $v->vehicleClass->name, 'car' => $v->plateLine(), 'status' => $v->status->label(),
                 'bookings' => (clone $trips)->count(), 'days' => $days, 'revenue' => $revenue, 'costs' => $costs, 'net' => $revenue - $costs,
                 'per_day' => $days > 0 ? intdiv($revenue - $costs, $days) : null,
             ];

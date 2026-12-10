@@ -92,7 +92,7 @@ class Inspection extends Model
 
     public function title(): string
     {
-        return $this->kind->label().' inspection'.($this->vehicle ? ' · '.$this->vehicle->unit_number : '');
+        return $this->kind->label().' inspection'.($this->vehicle ? ' · '.$this->vehicle->label() : '');
     }
 
     /** The renter's drawn signature as an SVG path. */
