@@ -17,14 +17,15 @@ function readyForProduction(): void
         'app.url' => 'https://destinrentacar.example',
         'session.secure' => true,
         'queue.default' => 'database',
-        'services.stripe.key' => 'pk_live_sample',
-        'services.stripe.secret' => 'sk_live_sample',
-        'services.stripe.webhook_secret' => 'whsec_sample',
+        'services.stripe.key' => 'pk_live_sampleOnly000000',
+        'services.stripe.secret' => 'sk_live_sampleOnly000000',
+        'services.stripe.webhook_secret' => 'whsec_sampleOnly000000',
         'backup.backup.password' => 'sample-archive-password',
         'backup.backup.destination.disks' => ['backups'],
     ]);
     Storage::fake('backups');
     Storage::disk('backups')->put(config('backup.backup.name').'/2026-12-10-02-00-00.zip', 'zip');
+    Storage::disk('backups')->put('mysql/destin-2026-12-10-021500.sql.gz', 'dump');
     Cache::put(ProductionCheck::SCHEDULE_HEARTBEAT, now()->timestamp);
     Cache::put(ProductionCheck::QUEUE_HEARTBEAT, now()->timestamp);
 }

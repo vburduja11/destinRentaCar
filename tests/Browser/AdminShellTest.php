@@ -47,6 +47,6 @@ it('signs out from the signed-in card back to the Filament login', function () {
         ->click('@user-menu')
         ->click('@sign-out')
         ->assertPathIs('/admin/login')
-        ->assertSourceHas('images/logo-mark.svg')
+        ->assertSourceHas('drc-brand-mark')
         ->assertNoJavaScriptErrors();
 });

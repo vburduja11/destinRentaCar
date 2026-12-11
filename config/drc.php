@@ -13,6 +13,8 @@ return [
         'email_logs' => (int) env('DRC_KEEP_EMAIL_LOG_DAYS', 365),
         'activity_log' => (int) env('DRC_KEEP_ACTIVITY_DAYS', 730),
         'expired_holds' => (int) env('DRC_KEEP_EXPIRED_HOLD_DAYS', 1),
+        // db:dump: nightly mysqldump files in storage/app/backups/mysql.
+        'db_dumps' => (int) env('DRC_KEEP_DB_DUMP_DAYS', 14),
     ],
 
     // Staff must use an authenticator app to log in (Notion I8). Off until launch so test logins stay simple.

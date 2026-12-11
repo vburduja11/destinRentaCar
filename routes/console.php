@@ -30,3 +30,10 @@ Schedule::command('agency:weekly-report')->weeklyOn(1, '07:00')->timezone('Ameri
 // `make prod-check` (docs/DEPLOY.md): proof that the cron and the queue worker are running.
 Schedule::call(fn () => Cache::put(ProductionCheck::SCHEDULE_HEARTBEAT, now()->timestamp, now()->addDay()))->everyMinute()->name('ops:schedule-heartbeat');
 Schedule::job(new QueueHeartbeat)->everyMinute()->name('ops:queue-heartbeat');
+// docs/DEPLOY-CHEMICLOUD.md: nightly gzipped mysqldump in storage/app/backups/mysql, kept DRC_KEEP_DB_DUMP_DAYS (14).
+Schedule::command('db:dump')->dailyAt('02:15')->withoutOverlapping();
+// Shared hosting has no Supervisor: the cron starts a worker every minute that empties the queue (emails, IndexNow,
+// reports, photo conversion) and stops before the next one. The lock expires after 5 minutes if a worker is killed.
+Schedule::command('queue:work --stop-when-empty --max-time=55 --tries=3 --sleep=3')
+    ->everyMinute()->withoutOverlapping(5)->runInBackground()->environments(['production', 'staging'])
+    ->name('ops:queue-worker');

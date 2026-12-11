@@ -1,9 +1,39 @@
+# Destin Rent A Car — Apache / LiteSpeed (ChemiCloud cPanel). docs/DEPLOY-CHEMICLOUD.md
+# The domain's document root is ~/destinrentacar/current/public. `php artisan serve` ignores this file.
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
     </IfModule>
 
     RewriteEngine On
+
+    # Dotfiles (.env, .git, .user.ini…) are never served. Let's Encrypt / AutoSSL still reach /.well-known/.
+    RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+    # One hop to https:// on the host in APP_URL. Local hosts and AutoSSL's /.well-known/ checks are left alone.
+    # Canonical host without www (APP_URL=https://destinrentacar.com). When APP_URL starts with https://www.
+    # scripts/deploy/remote.sh deletes the "non-www" block and uncomments the #www# lines.
+    # >>> non-www
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+    RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L,NE]
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
+    RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    RewriteCond %{HTTPS} !=on
+    RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
+    # <<< non-www
+    #www# RewriteCond %{REQUEST_URI} !^/\.well-known/
+    #www# RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    #www# RewriteCond %{HTTP_HOST} !^www\. [NC]
+    #www# RewriteRule ^ https://www.%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
+    #www# RewriteCond %{REQUEST_URI} !^/\.well-known/
+    #www# RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
+    #www# RewriteCond %{HTTPS} !=on
+    #www# RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+    #www# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
 
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
@@ -22,4 +52,51 @@
     RewriteCond %{REQUEST_FILENAME} !-d
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
+</IfModule>
+
+# Dotfiles, a second time for servers without mod_rewrite.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+    # HTTPS only for a year, subdomains included. Laravel sends it too (SecurityHeaders): unset first so PHP pages
+    # don't get it twice; static files (/build, /images) get it from here.
+    Header always unset Strict-Transport-Security
+    Header unset Strict-Transport-Security
+    Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains" "expr=%{HTTPS} == 'on' || %{HTTP:X-Forwarded-Proto} == 'https'"
+    Header always set X-Content-Type-Options "nosniff"
+
+    # Vite build files (/build) have a hash in their name: cache for a year. Filament's own js/css carry ?v=.
+    <FilesMatch "\.(js|css|mjs|map)$">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </FilesMatch>
+    # Photos, share cards and fonts: 30 days.
+    <FilesMatch "\.(avif|webp|jpe?g|png|gif|svg|ico|woff2?)$">
+        Header set Cache-Control "public, max-age=2592000"
+    </FilesMatch>
+</IfModule>
+
+# Compression: brotli where the server has it, gzip everywhere.
+<IfModule mod_brotli.c>
+    AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/xml text/javascript application/javascript application/json application/xml application/rss+xml image/svg+xml
+</IfModule>
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css text/xml text/javascript application/javascript application/json application/xml application/rss+xml image/svg+xml
+    <IfModule mod_headers.c>
+        Header append Vary Accept-Encoding
+    </IfModule>
+</IfModule>
+
+# PHP limits for license and insurance photos (up to 15 MB) where PHP runs inside the web server (LiteSpeed lsapi,
+# mod_php). With PHP-FPM / CGI the same values come from public/.user.ini.
+<IfModule lsapi_module>
+    php_value upload_max_filesize 16M
+    php_value post_max_size 20M
+    php_value memory_limit 256M
+</IfModule>
+<IfModule mod_php.c>
+    php_value upload_max_filesize 16M
+    php_value post_max_size 20M
+    php_value memory_limit 256M
 </IfModule>
