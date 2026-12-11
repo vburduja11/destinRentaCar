@@ -11,21 +11,25 @@
     # Dotfiles (.env, .git, .user.ini…) are never served. Let's Encrypt / AutoSSL still reach /.well-known/.
     RewriteRule (^|/)\.(?!well-known/) - [F,L]
 
-    # One hop to https:// on the host in APP_URL. Local hosts are left alone.
+    # One hop to https:// on the host in APP_URL. Local hosts and AutoSSL's /.well-known/ checks are left alone.
     # Canonical host without www (APP_URL=https://destinrentacar.com). When APP_URL starts with https://www.
-    # scripts/remote-release.sh deletes the "non-www" block and uncomments the #www# lines.
+    # scripts/deploy/remote.sh deletes the "non-www" block and uncomments the #www# lines.
     # >>> non-www
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
     RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
     RewriteRule ^ https://%1%{REQUEST_URI} [R=301,L,NE]
+    RewriteCond %{REQUEST_URI} !^/\.well-known/
     RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
     RewriteCond %{HTTPS} !=on
     RewriteCond %{HTTP:X-Forwarded-Proto} !=https
     RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
     # <<< non-www
+    #www# RewriteCond %{REQUEST_URI} !^/\.well-known/
     #www# RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
     #www# RewriteCond %{HTTP_HOST} !^www\. [NC]
     #www# RewriteRule ^ https://www.%{HTTP_HOST}%{REQUEST_URI} [R=301,L,NE]
+    #www# RewriteCond %{REQUEST_URI} !^/\.well-known/
     #www# RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1)(:\d+)?$ [NC]
     #www# RewriteCond %{HTTPS} !=on
     #www# RewriteCond %{HTTP:X-Forwarded-Proto} !=https

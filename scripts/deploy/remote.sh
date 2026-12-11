@@ -15,6 +15,7 @@
 #   shared/.env                 the only .env, linked into every release
 #   shared/storage/             uploads, logs, sessions views, backups, linked into every release
 #   current -> releases/…       the live release; the domain's document root is current/public
+#   .releases                   releases that went live, oldest first (rollback walks back through it)
 # =============================================================================
 set -Eeuo pipefail
 umask 022
@@ -27,6 +28,7 @@ APP="${1:-}"; shift || true
 [ -n "$APP" ] && [ "${APP:0:1}" = "/" ] || fail "Usage: remote.sh <command> <absolute path> …"
 SHARED="$APP/shared"
 RELEASES="$APP/releases"
+HISTORY="$APP/.releases"
 
 shared_storage() {
     mkdir -p "$SHARED/storage/app/public" "$SHARED/storage/app/private" "$SHARED/storage/app/backups/mysql" \
@@ -90,6 +92,8 @@ activate)
     DIR="$RELEASES/$RELEASE"
     [ -d "$DIR" ] || fail "$DIR was not uploaded."
     PREVIOUS="$(live_release)"
+    # The web server (another user) must reach public/: folders 755, never 700.
+    chmod 755 "$DIR" "$DIR/public"
     cd "$DIR"
     shared_storage
 
@@ -141,8 +145,10 @@ activate)
             "$PHP" artisan queue:restart >/dev/null || true
             say "ROLLED BACK: current → releases/$PREVIOUS. Migrations that ran stay in the database."
         fi
-        fail "The new release did not answer /up with 200. Check $SHARED/storage/logs."
+        rm -rf "$DIR"
+        fail "The new release did not answer /up with 200 and was deleted. Check $SHARED/storage/logs."
     fi
+    printf '%s\n' "$RELEASE" >> "$HISTORY"
 
     # Keep the newest KEEP releases; never delete the live one or the one before it.
     LIVE="$(live_release)"
@@ -155,9 +161,15 @@ rollback)
     PHP="$1"
     LIVE="$(live_release)"
     [ -n "$LIVE" ] || fail "No live release to roll back from."
-    PREV="$(find "$RELEASES" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort | awk -v live="$LIVE" '$0 < live' | tail -1)"
-    [ -n "$PREV" ] || fail "No release older than $LIVE is left on the server."
+    # Walk back through the releases that went live: skip the live one and any that were pruned.
+    HIST=()
+    [ -f "$HISTORY" ] && mapfile -t HIST < "$HISTORY"
+    i=$((${#HIST[@]} - 1))
+    while [ "$i" -ge 0 ] && { [ "${HIST[$i]}" = "$LIVE" ] || [ ! -d "$RELEASES/${HIST[$i]}" ]; }; do i=$((i - 1)); done
+    [ "$i" -ge 0 ] || fail "No earlier release that went live is left on the server."
+    PREV="${HIST[$i]}"
     switch_to "$PREV"
+    printf '%s\n' "${HIST[@]:0:$((i + 1))}" > "$HISTORY"
     cd "$APP/current"
     "$PHP" artisan queue:restart >/dev/null || true
     "$PHP" artisan up >/dev/null 2>&1 || true

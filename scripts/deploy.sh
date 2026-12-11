@@ -91,6 +91,8 @@ fi
 command -v composer >/dev/null || fail "composer is not installed on this Mac."
 command -v npm >/dev/null || fail "npm is not installed on this Mac."
 BUILD="$(mktemp -d "${TMPDIR:-/tmp}/drc-release.XXXXXX")"
+# mktemp makes it 700 and rsync -a copies that: the web server could not read public/ on the server.
+chmod 755 "$BUILD"
 cleanup() { [ "$BUILD_ONLY" = 1 ] || rm -rf "$BUILD"; }
 trap cleanup EXIT
 
@@ -112,7 +114,7 @@ git archive --format=tar "$SHA" | tar -xf - -C "$BUILD"
     cd "$BUILD"
     rm -rf node_modules tests .github coverage qa-screenshots docker docker-compose.yml storage .env .env.* \
         playwright.config.js phpunit.xml phpstan.neon pint.json lighthouse-budget.json .editorconfig .npmrc \
-        scripts/*.mjs scripts/*.py public/hot bootstrap/cache/config.php bootstrap/cache/routes-v7.php
+        docs ./*.md .deploy.env.example .gitattributes .gitignore scripts/*.mjs scripts/*.py public/hot bootstrap/cache/config.php bootstrap/cache/routes-v7.php
     printf '%s\n' "$SHA" > REVISION
 )
 say "Release folder: $(du -sh "$BUILD" | awk '{print $1}')"
@@ -126,7 +128,7 @@ fi
 say "Uploading to releases/$RELEASE"
 LINK_DEST=()
 [ -n "$LIVE" ] && LINK_DEST=(--link-dest="$DEPLOY_PATH/releases/$LIVE/")
-rsync -az --delete "${LINK_DEST[@]}" -e "ssh ${SSH_OPTS[*]}" "$BUILD/" "$TARGET:$DEPLOY_PATH/releases/$RELEASE/" \
+rsync -az --delete ${LINK_DEST[@]+"${LINK_DEST[@]}"} -e "ssh ${SSH_OPTS[*]}" "$BUILD/" "$TARGET:$DEPLOY_PATH/releases/$RELEASE/" \
     || fail "Upload failed. Nothing changed on the live site (releases/$RELEASE may be half-uploaded; the next deploy ignores it)."
 
 # --- activate on the server ---------------------------------------------------------

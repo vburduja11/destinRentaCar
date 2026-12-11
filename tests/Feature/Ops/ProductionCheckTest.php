@@ -17,9 +17,9 @@ function readyForProduction(): void
         'app.url' => 'https://destinrentacar.example',
         'session.secure' => true,
         'queue.default' => 'database',
-        'services.stripe.key' => 'pk_live_sample',
-        'services.stripe.secret' => 'sk_live_sample',
-        'services.stripe.webhook_secret' => 'whsec_sample',
+        'services.stripe.key' => 'pk_live_sampleOnly000000',
+        'services.stripe.secret' => 'sk_live_sampleOnly000000',
+        'services.stripe.webhook_secret' => 'whsec_sampleOnly000000',
         'backup.backup.password' => 'sample-archive-password',
         'backup.backup.destination.disks' => ['backups'],
     ]);

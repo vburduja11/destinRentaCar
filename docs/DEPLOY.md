@@ -1,9 +1,11 @@
 # Deploying Destin Rent A Car
 
-What the production server needs. Run `make prod-check` on the server after every change. It checks this list in the live environment and prints PASS or FAIL for each item, and it exits 1 when anything fails. It never prints a key or a password.
+> **Production runs on ChemiCloud shared cPanel hosting: follow [`DEPLOY-CHEMICLOUD.md`](DEPLOY-CHEMICLOUD.md)** (`make deploy`, cron-run queue, `.htaccess`). This page is the same app on a VPS with nginx and Supervisor, kept for a future move. Its Stripe (§5) and restore-test (§6) steps apply to both.
+
+What the production server needs. Run `php artisan prod:check` (or `make prod-check-here`) on the server after every change. It checks this list in the live environment and prints PASS or FAIL for each item, and it exits 1 when anything fails. It never prints a key or a password.
 
 ```
-make prod-check                       # everything, including the HTTPS headers of APP_URL
+php artisan prod:check                # everything, including the HTTPS headers of APP_URL
 php artisan prod:check --no-http      # only the server settings (before DNS points at it)
 ```
 

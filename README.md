@@ -41,7 +41,7 @@ The real Stripe gateway arrives in Phase 6; until then `FakePaymentGateway` is u
 
 ## Deploy notes
 
-The full production checklist (nginx compression and cache headers, HTTPS and HSTS, Supervisor and cron, Stripe live keys, backups and a restore test) is in [`docs/DEPLOY.md`](docs/DEPLOY.md). Run `make prod-check` on the server to check it.
+Production runs on ChemiCloud shared cPanel hosting. Deploy from your Mac with `make deploy` (releases over SSH, rollback with `make rollback`), and check the live server with `make prod-check`. The step-by-step guide (cPanel, GoDaddy DNS, AutoSSL, cron, Stripe live keys, backups, troubleshooting) is [`docs/DEPLOY-CHEMICLOUD.md`](docs/DEPLOY-CHEMICLOUD.md). [`docs/DEPLOY.md`](docs/DEPLOY.md) covers a VPS with nginx and Supervisor.
 
 **PHP upload limits.** License and insurance photos may be up to 15 MB (phone photos are often 3–8 MB). PHP's defaults (2 MB / 8 MB) refuse them, so set in the server's `php.ini` (and locally):
 
@@ -56,5 +56,5 @@ Livewire's temporary upload takes the same 15 MB (`config/livewire.php`). Raise 
 
 **Background work.** Emails, Stripe webhooks and the reminders run on the queue and the scheduler:
 
-- a queue worker kept alive by Supervisor: `php artisan queue:work --tries=3 --max-time=3600`
+- a queue worker: on ChemiCloud the cron's `schedule:run` starts `queue:work --stop-when-empty --max-time=55` every minute; on a VPS, Supervisor runs `php artisan queue:work --tries=3 --max-time=3600`
 - the scheduler, every minute from cron: `* * * * * cd /path/to/app && php artisan schedule:run >> /dev/null 2>&1`

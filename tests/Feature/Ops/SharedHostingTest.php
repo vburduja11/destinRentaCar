@@ -81,7 +81,7 @@ function sharedHostingReady(): void
     config([
         'app.env' => 'production', 'app.debug' => false, 'app.url' => 'https://destinrentacar.example',
         'session.secure' => true, 'queue.default' => 'database',
-        'services.stripe.key' => 'pk_live_x', 'services.stripe.secret' => 'sk_live_x', 'services.stripe.webhook_secret' => 'whsec_x',
+        'services.stripe.key' => 'pk_live_sampleOnly000000', 'services.stripe.secret' => 'sk_live_sampleOnly000000', 'services.stripe.webhook_secret' => 'whsec_sampleOnly000000',
         'backup.backup.password' => 'p', 'backup.backup.destination.disks' => ['backups'],
     ]);
     Storage::fake('backups');
@@ -214,4 +214,15 @@ it('documents every production setting in .env.production.example, with no secre
     expect($example)->not->toMatch('/^(APP_KEY|DB_PASSWORD|MAIL_PASSWORD|ADMIN_PASSWORD|AGENCY_PASSWORD|BACKUP_ARCHIVE_PASSWORD)=\S+/m')
         ->and($example)->not->toMatch('/(sk|pk|rk)_live_[A-Za-z0-9]{8,}/')
         ->and($example)->not->toMatch('/whsec_[A-Za-z0-9]{8,}/');
+});
+
+it('does not take the empty Stripe placeholders from .env.production.example for live keys', function () {
+    sharedHostingReady();
+    config(['services.stripe.key' => 'pk_live_', 'services.stripe.secret' => 'sk_live_', 'services.stripe.webhook_secret' => 'whsec_']);
+
+    $r = hostingCheck();
+
+    expect($r['Stripe secret key is live']['pass'])->toBeFalse()
+        ->and($r['Stripe publishable key is live']['pass'])->toBeFalse()
+        ->and($r['Stripe webhook secret is set']['pass'])->toBeFalse();
 });
