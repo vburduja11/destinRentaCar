@@ -8,11 +8,11 @@ use App\Filament\Pages\Dashboard;
 
 beforeEach(fn () => seedSettings());
 
-it('shows the Destin brand, the Admin tag and the Figma nav groups in order', function () {
+it('shows the website logo (no separate Admin tag) and the Figma nav groups in order', function () {
     $this->actingAs(owner())->get('/admin')
         ->assertOk()
-        ->assertSee('images/logo-mark.svg', false)
-        ->assertSee('data-testid="admin-tag"', false)
+        ->assertSee('drc-brand-mark', false)->assertSee('RENT A CAR')
+        ->assertDontSee('data-testid="admin-tag"', false)
         ->assertSeeInOrder(['Operations', 'Dashboard', 'Money', 'Settings']);
 });
 
