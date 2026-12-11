@@ -57,9 +57,10 @@ if remote_q "grep -q '^APP_KEY=base64:' '$DEPLOY_PATH/shared/.env'"; then
     say "APP_KEY is already set: left as it is (changing it would make encrypted data unreadable)."
 else
     say "Generating APP_KEY (php artisan key:generate --show) into shared/.env"
-    # Same format as key:generate (32 random bytes, base64); works without vendor/ too.
-    KEY="$(php artisan key:generate --show --no-ansi 2>/dev/null || php -r 'echo "base64:".base64_encode(random_bytes(32));')"
-    grep -Eq '^base64:[A-Za-z0-9+/=]{40,}$' <<<"$KEY" || fail "key:generate did not return a key."
+    # Same format as key:generate (32 random bytes, base64); falls back to php -r when vendor/ is missing.
+    KEY="$(php artisan key:generate --show --no-ansi 2>/dev/null)" || KEY=""
+    [[ "$KEY" =~ ^base64:[A-Za-z0-9+/]{43}=$ ]] || KEY="$(php -r 'echo "base64:".base64_encode(random_bytes(32));')"
+    [[ "$KEY" =~ ^base64:[A-Za-z0-9+/]{43}=$ ]] || fail "Could not generate an APP_KEY (is php installed on this Mac?)."
     printf '%s\n' "$KEY" | remote "read -r k && sed -i \"s|^APP_KEY=.*|APP_KEY=\$k|\" '$DEPLOY_PATH/shared/.env'"
     unset KEY
     say "APP_KEY set. Copy it from shared/.env into the owner's password manager."
