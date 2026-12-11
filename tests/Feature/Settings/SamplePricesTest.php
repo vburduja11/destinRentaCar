@@ -23,11 +23,12 @@ it('fills every open price and rule, all still waiting for the owner', function 
     (new SamplePricesSeeder)->run();
     $policy = app(Policy::class);
 
-    $open = collect(PolicyCatalog::allFields())
+    $agency = collect(PolicyCatalog::agencyFields())->map->key->all();   // the agency's own settings (SEO phase 2)
+    $open = collect(PolicyCatalog::allFields())->reject(fn ($f) => in_array($f->key, $agency, true))
         ->filter(fn ($f) => $policy->get($f->key) === null)->map(fn ($f) => $f->key)->values()->all();
     // The owner's own answers and IDs stay empty: no sample is invented for them.
     expect($open)->toEqualCanonicalizing(['business.legal_name', 'business.whatsapp', 'business.facebook_url', 'business.instagram_url', 'system.live_keys_override_reason',
-        'site.golf_cart_rules', 'site.passenger_van_license', 'business.google_review_url', 'seo.ga4_id', 'seo.google_verification', 'seo.bing_verification'])
+        'site.golf_cart_rules', 'site.passenger_van_license'])
         ->and(Setting::firstWhere('key', 'money.cleaning_fee_cents')->status)->toBe(SettingStatus::NeedsClientApproval)
         ->and(Addon::whereNull('price_cents')->count())->toBe(0)
         ->and(Location::where('type', 'airport')->whereNull('delivery_fee_cents')->count())->toBe(0)

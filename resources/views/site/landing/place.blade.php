@@ -89,7 +89,7 @@
             <p class="inline-flex w-fit items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-label-s font-medium text-gulf-deep lg:text-label-m">
                 <x-dynamic-component :component="'site-'.($kind === 'airport' ? 'airport' : ($kind === 'office' ? 'home' : 'delivery'))" class="size-4" aria-hidden="true" />{{ $pill }}
             </p>
-            <h1 id="place-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]">{{ $h1a }}<span class="text-gulf-deep">{{ $h1b }}</span>{{ $h1c }}</h1>
+            <h1 id="place-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]"><x-site::seo-h1>{{ $h1a }}<span class="text-gulf-deep">{{ $h1b }}</span>{{ $h1c }}</x-site::seo-h1></h1>
             <p class="mt-4 max-w-[640px] text-body-m text-ink-secondary lg:text-body-l">{{ $lead }}</p>
             <div class="mt-6 flex flex-col gap-3 sm:flex-row">
                 <x-site::button :href="route('book', $code ? ['pickup_place' => $code, 'return_place' => $code] : [])" size="lg">{{ $cta }}</x-site::button>
@@ -106,11 +106,13 @@
     </div>
 
     <div class="mx-auto flex max-w-[1440px] flex-col gap-16 px-5 pb-20 pt-16 lg:gap-24 lg:px-20 lg:pt-24">
+        {{-- Direct answer and facts (SEO phase 2). --}}
+        <x-site::quick-answer :updated="$updated ?? null" class="!mt-0" />
         {{-- 02 Three steps, no payment talk. --}}
         <section aria-labelledby="steps-title" class="flex flex-col gap-8" x-reveal>
             <div class="flex flex-col gap-3">
                 <p class="{{ $eyebrow }}">{{ $kind === 'airport' ? 'Your arrival' : 'How it works' }}</p>
-                <h2 id="steps-title" class="{{ $h2 }}">{{ $kind === 'airport' ? 'From the gate to the beach, in three steps' : 'Three easy steps' }}</h2>
+                <h2 id="steps-title" class="{{ $h2 }}">{{ $kind === 'airport' ? 'How does airport pickup work?' : 'How does it work?' }}</h2>
             </div>
             <ol class="grid gap-4 lg:grid-cols-3 lg:gap-5">
                 @foreach ($steps as $i => [$icon, $title, $text])
@@ -136,7 +138,7 @@
             </ul>
         </section>
 
-        {{-- 03 Quick answer (what Google and AI assistants quote) beside a small map, zoomed in on this place. --}}
+        {{-- 03 A small map, zoomed in on this place. --}}
         @php
             // viewBox per place (map units 1200 × 640) and, on phones, where to start the sideways scroll (0..1).
             [$view, $scroll] = match ($mapTarget) {
@@ -149,22 +151,10 @@
         <section aria-labelledby="map-title" class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:items-center lg:gap-14">
             <div class="flex flex-col gap-4">
                 <p class="{{ $eyebrow }}">On the map</p>
-                <h2 id="map-title" class="{{ $h2 }}">{{ $isOffice ? 'Where our office is' : 'Where '.$short.' is, and where we are' }}</h2>
+                <h2 id="map-title" class="{{ $h2 }}">{{ $isOffice ? 'Where is our office?' : 'Where is '.$short.', and where are we?' }}</h2>
                 @if ($location?->drive_miles && $location?->drive_minutes)
                     <p class="text-body-m text-ink-secondary">{{ $name }} is {{ $location->drive_miles }} miles, about a {{ $location->drive_minutes }}-minute drive from our office.</p>
                 @endif
-                <div class="[&_[data-quick-answer]]:mt-2">
-                    <x-site::quick-answer>
-                        @if ($kind === 'airport')
-                            {{ $business->name() }} delivers rental cars to {{ $name }}. {{ $facts->airportHandoff($location) }} To book, choose {{ $short }} as your pickup place at {{ $bookUrl }}.
-                        @elseif ($kind === 'office')
-                            Pick up and return your rental car at our office at {{ $facts->address() }}; it is free. To book, choose your dates and "Our office" at {{ $bookUrl }}.
-                        @else
-                            {{ $business->name() }} will deliver your rental car to your hotel, home or vacation rental in {{ $name }}, or you pick it up at our office at {{ $facts->address() }}. To book, choose "A spot you choose" and enter your address at {{ $bookUrl }}.
-                        @endif
-                    </x-site::quick-answer>
-                    <x-site::last-updated :updated="$updated" />
-                </div>
                 <p class="text-body-s text-ink-secondary"><a href="{{ $mapsUrl }}" target="_blank" rel="noopener" class="font-medium text-ink underline underline-offset-4">Open {{ $isOffice ? 'directions to our office' : $name }} in Google Maps</a> (opens in a new tab).</p>
             </div>
             <div data-coast-map x-reveal x-data="coastDrive(@js($notes))" x-init="setTimeout(() => go('{{ $mapTarget }}'), 900)" class="relative overflow-hidden rounded-[24px] bg-gulf-800 shadow-md lg:rounded-[28px]">
@@ -186,7 +176,7 @@
                 <div class="flex flex-wrap items-end justify-between gap-4">
                     <div class="flex flex-col gap-3">
                         <p class="{{ $eyebrow }}">{{ $kind === 'area' ? 'Delivered in '.$name : 'Every car, at '.$short }}</p>
-                        <h2 id="cars-title" class="{{ $h2 }}">Cars you can get here</h2>
+                        <h2 id="cars-title" class="{{ $h2 }}">Which cars can I get here?</h2>
                     </div>
                     <a href="{{ route('cars.index') }}" class="inline-flex items-center gap-1.5 text-label-m font-medium text-ink hover:underline">See all cars<x-site-arrow-right class="size-4" aria-hidden="true" /></a>
                 </div>
@@ -210,7 +200,7 @@
             <section aria-labelledby="faq-title" class="grid gap-8 lg:grid-cols-[minmax(0,380px)_1fr] lg:gap-16" x-reveal>
                 <div class="flex flex-col gap-3">
                     <p class="{{ $eyebrow }}">Questions</p>
-                    <h2 id="faq-title" class="{{ $h2 }}">{{ $kind === 'airport' ? $short.' pickup questions' : ($kind === 'office' ? 'Office pickup questions' : $name.' delivery questions') }}</h2>
+                    <h2 id="faq-title" class="{{ $h2 }}">{{ $kind === 'airport' ? 'What do people ask about '.$short.' pickup?' : ($kind === 'office' ? 'What do people ask about office pickup?' : 'What do people ask about delivery in '.$name.'?') }}</h2>
                     <a href="{{ route('faq') }}" class="mt-2 inline-flex items-center gap-1.5 text-label-m font-medium text-gulf-deep hover:underline">All questions<x-site-arrow-right class="size-4" aria-hidden="true" /></a>
                 </div>
                 <x-site::faq-list :faqs="$questions" prefix="place" />
@@ -222,7 +212,7 @@
             <div class="flex flex-wrap items-end justify-between gap-4">
                 <div class="flex flex-col gap-3">
                     <p class="{{ $eyebrow }}">More places</p>
-                    <h2 id="others-title" class="{{ $h2 }}">More places we meet you</h2>
+                    <h2 id="others-title" class="{{ $h2 }}">Where else do you meet renters?</h2>
                 </div>
                 <a href="{{ route('delivery') }}" class="inline-flex items-center gap-1.5 text-label-m font-medium text-ink hover:underline">Delivery & pickup<x-site-arrow-right class="size-4" aria-hidden="true" /></a>
             </div>

@@ -48,13 +48,14 @@ class StaffResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->with('roles')->whereHas('roles');
+        return parent::getEloquentQuery()->with('roles')->whereHas('roles')
+            ->whereDoesntHave('roles', fn ($q) => $q->where('name', StaffRole::Agency->value)); // the agency is not the owner's to manage
     }
 
     /** @return array<string, string> */
     public static function roleOptions(): array
     {
-        return collect(StaffRole::cases())->mapWithKeys(fn (StaffRole $r) => [$r->value => $r->value])->all();
+        return collect(StaffRole::assignable())->mapWithKeys(fn (StaffRole $r) => [$r->value => $r->value])->all();
     }
 
     private static function owner(): User

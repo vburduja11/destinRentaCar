@@ -6,10 +6,12 @@ use App\Domain\Site\Faq;
 use App\Domain\Site\FaqCatalog;
 use App\Domain\Site\HowItWorks;
 use App\Domain\Site\Seo\LandingPages;
+use App\Domain\Site\Seo\Posts;
 use App\Domain\Site\Seo\PublicPages;
 use App\Domain\Site\Seo\SiteFacts;
 use App\Domain\Site\SiteCatalog;
 use App\Models\Location;
+use App\Models\Post;
 use App\Models\VehicleClass;
 use Illuminate\Http\Response;
 
@@ -24,6 +26,7 @@ class LlmsController
         private readonly SiteCatalog $catalog,
         private readonly LandingPages $landing,
         private readonly PublicPages $pages,
+        private readonly Posts $posts,
     ) {}
 
     public function summary(): Response
@@ -57,6 +60,20 @@ class LlmsController
                 $out[] = "- {$line}";
             }
             $out[] = '- Page: '.route('locations.show', $slug);
+            $out[] = '';
+        }
+
+        foreach ($this->posts->published() as $post) {
+            $out[] = '## '.$post->title;
+            $out[] = '- Page: '.$post->url();
+            if ($post->answer) {
+                $out[] = $post->answer;
+            }
+            foreach ($post->faqs ?? [] as $faq) {
+                if (filled($faq['question'] ?? null) && filled($faq['answer'] ?? null)) {
+                    $out[] = "- {$faq['question']} {$faq['answer']}";
+                }
+            }
             $out[] = '';
         }
 
@@ -109,10 +126,14 @@ class LlmsController
             '- [Delivery and pickup]('.route('delivery').')',
             '- [How it works]('.route('how-it-works').')',
             '- [FAQ]('.route('faq').')',
+            '- [Contact]('.route('contact').'): address, phone, office hours and a map',
+            ...($this->posts->published(Post::GUIDE)->isNotEmpty() ? ['- [Guides]('.route('guides.index').')'] : []),
             '- [Manage My Booking]('.route('booking.manage').'): change, pay, add a driver or cancel',
             '- [Rental terms]('.route('legal', 'terms').')',
             $full ? '- [Short version]('.url('/llms.txt').')' : '- [Full version with every answer]('.url('/llms-full.txt').')',
             '',
+            ...$this->postLinks(),
+            ...(($extra = $this->facts->text('seo.llms_extra')) ? ['## More from '.$this->facts->name(), $extra, ''] : []),
             'Last updated: '.$this->pages->lastModified()->toDateString(),
             '',
         ];
@@ -124,5 +145,13 @@ class LlmsController
     private function text(array $lines): Response
     {
         return response(implode("\n", $lines)."\n", 200, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+
+    /** @return list<string> "## Guides and pages" with a link per published guide or page; nothing when none. */
+    private function postLinks(): array
+    {
+        $links = $this->posts->published()->map(fn (Post $p) => '- ['.$p->title.']('.$p->url().')')->values()->all();
+
+        return $links === [] ? [] : ['## Guides and pages', ...$links, ''];
     }
 }

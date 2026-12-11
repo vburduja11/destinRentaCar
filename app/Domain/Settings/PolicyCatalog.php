@@ -68,7 +68,7 @@ final class PolicyCatalog
             array_push($fields, ...$rule->fields);
         }
 
-        return [...$fields, ...self::businessFields(), ...self::systemFields(), ...self::operationsFields()];
+        return [...$fields, ...self::businessFields(), ...self::systemFields(), ...self::operationsFields(), ...self::agencyFields()];
     }
 
     /** @return list<RuleField> Settings › Operations (QA item 14): pay link timing and the inspection checklist. */
@@ -128,14 +128,57 @@ final class PolicyCatalog
             // Website answers (SEO): shown on the FAQ and car pages; empty = "call or text us", never guessed.
             $b('site.golf_cart_rules', 'Golf cart street rules', null, 'Where renters may drive the golf cart in Walton County. Shown on the FAQ and the golf cart page.'),
             $b('site.passenger_van_license', 'Passenger van license', null, 'Which license a renter needs for the passenger van. Shown on the FAQ and the van page.'),
-            // Search and reviews (SEO part 6). Empty = nothing is added to the site.
-            $b('business.google_review_url', 'Google review link', null, 'The "Write a review" link from your Google Business Profile. Added to the trip-complete email.'),
-            $b('seo.ga4_id', 'Google Analytics 4 ID', null, 'G-XXXXXXX. Analytics load only after a visitor accepts cookies.'),
-            $b('seo.google_verification', 'Google Search Console code', null, 'The content of the google-site-verification meta tag.'),
-            $b('seo.bing_verification', 'Bing Webmaster code', null, 'The content of the msvalidate.01 meta tag.'),
             $b('numbering.booking_prefix', 'Booking number prefix', 'DRC-', 'Example: DRC-10458'),
             $b('numbering.agreement_prefix', 'Agreement number prefix', 'RA-', 'Example: RA-10458'),
             $b('numbering.invoice_prefix', 'Invoice number prefix', 'INV-', 'Example: INV-2027-0458'),
+        ];
+    }
+
+    /** GBP checklist items (Agency › Google Business Profile). */
+    public const GBP_CHECKLIST = [
+        'claimed' => 'Profile claimed and verified',
+        'name' => 'Name exactly as on the website (no extra keywords)',
+        'address' => 'Address and service area match the website',
+        'phone' => 'Phone matches the website',
+        'website' => 'Website link set to the home page',
+        'hours' => 'Hours match Settings › Business hours (and holiday hours)',
+        'category' => 'Primary category: Car rental agency',
+        'categories' => 'Extra categories that are true (e.g. Van rental agency, Golf cart dealer only if you sell)',
+        'services' => 'Services listed: each car type, airport delivery, address delivery',
+        'description' => 'Business description written (750 characters, no links)',
+        'photos' => 'Photos: storefront, every car type, team, the office inside (10+)',
+        'logo_cover' => 'Logo and cover photo',
+        'posts' => 'A post in the last 7 days (offer, update or event)',
+        'qa' => 'Q&A: top FAQ questions asked and answered',
+        'reviews' => 'Review link copied into Agency › Search settings',
+        'replies' => 'Every review replied to',
+        'booking' => 'Booking link set to /book',
+    ];
+
+    /** @return list<RuleField> Agency › Search settings (SEO phase 2): Agency only, never shown to the owner. */
+    public static function agencyFields(): array
+    {
+        $t = fn (string $key, string $label, ?string $help = null) => new RuleField($key, $label, T::Text, null, $help, required: false, group: G::Business);
+
+        return [
+            $t('seo.ga4_id', 'Google Analytics 4 ID', 'G-XXXXXXX. Analytics load only after a visitor accepts cookies.'),
+            $t('seo.google_verification', 'Google Search Console code', 'The content of the google-site-verification meta tag.'),
+            $t('seo.bing_verification', 'Bing Webmaster code', 'The content of the msvalidate.01 meta tag.'),
+            $t('seo.indexnow_key', 'IndexNow key', '8–128 letters, numbers or dashes. Bing, Yandex and others (and ChatGPT search through Bing) are told about new and changed pages.'),
+            $t('business.google_review_url', 'Google review link', 'The "Ask for reviews" link from the Google Business Profile. Used in the review email after a good return.'),
+            $t('seo.gbp_url', 'Google Business Profile (Maps) link', 'Shown as "Open in Google Maps" on the contact page and listed in sameAs.'),
+            $t('seo.same_as', 'Other profiles', 'One URL per line (Yelp, TripAdvisor, YouTube…). Listed in sameAs.'),
+            $t('seo.area_served', 'Areas served', 'One place per line. Empty = the owner\'s list (Destin, Miramar Beach, 30A…).'),
+            $t('seo.price_range', 'Price range', 'Empty = worked out from the fleet ("$45–$499 per day").'),
+            $t('seo.latitude', 'Office latitude', 'Only if the office place has no coordinates. Example: 30.3790'),
+            $t('seo.longitude', 'Office longitude', 'Example: -86.3610'),
+            $t('seo.rating_value', 'Google rating', 'Only a real rating, e.g. 4.9. Empty = no rating anywhere on the site.'),
+            $t('seo.rating_count', 'Number of Google reviews', 'Only the real number, e.g. 212.'),
+            new RuleField('seo.facts_delivery_fees', 'Show delivery fees in the facts tables', T::Boolean, false,
+                'Off by default: the owner asked for no fees on the public pages (Dec 10).', required: false, group: G::Business),
+            $t('seo.robots_extra', 'Extra robots.txt lines', 'Added at the end of robots.txt.'),
+            $t('seo.llms_extra', 'Extra llms.txt notes', 'Markdown added to llms.txt and llms-full.txt (facts only).'),
+            new RuleField('seo.gbp_checklist', 'Google Business Profile checklist', T::MultiChoice, [], options: self::GBP_CHECKLIST, required: false, group: G::Business),
         ];
     }
 

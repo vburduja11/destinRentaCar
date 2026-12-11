@@ -8,6 +8,7 @@
     <main id="main">
         <div class="hidden lg:block">
             @include('site.home.desktop-hero')
+            <div class="mx-auto max-w-[1440px] px-20 pt-16"><x-site::quick-answer page="home" id="quick-answer-desktop" class="!mt-0" /></div>
             @include('site.home.desktop-fleet')
             @include('site.home.desktop-explore')
             @include('site.home.desktop-places')
@@ -19,6 +20,7 @@
         </div>
         <div class="lg:hidden" x-init="$store.faq = @js(collect($faqs)->map(fn ($f) => ['q' => $f->question, 'a' => $f->answer])->all())">
             @include('site.home.mobile.hero')
+            <div class="px-5 pt-6"><x-site::quick-answer page="home" id="quick-answer-mobile" class="!mt-0" /></div>
             @include('site.home.mobile.search')
             @include('site.home.mobile.types')
             @include('site.home.mobile.popular')

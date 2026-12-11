@@ -85,7 +85,7 @@ it('shows how it works from booking to return', function () {
         ->assertSee('good to go')
         ->assertSee('DRC-')
         ->assertSee('E, 1/4, 1/2, 3/4 or F')
-        ->assertSee('What to bring to pickup')
+        ->assertSee('What do I bring to pickup?')
         ->assertSee('Pay in full when you book')
         ->assertSee('Deposit hold at pickup')
         ->assertDontSee('$XX');

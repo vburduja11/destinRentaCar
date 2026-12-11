@@ -24,6 +24,8 @@ Schedule::command('stripe:reconcile')->dailyAt('04:00')->timezone('America/Chica
 // Rule 23 (QA BUG-07): a license waiting past the approval target reminds staff once.
 Schedule::command('licenses:remind')->hourly()->withoutOverlapping();
 Schedule::command('seo:health')->dailyAt('05:00')->timezone('America/Chicago')->withoutOverlapping();
+// SEO phase 2: the agency's weekly report (after Monday's health check).
+Schedule::command('agency:weekly-report')->weeklyOn(1, '07:00')->timezone('America/Chicago')->withoutOverlapping();
 // `make prod-check` (docs/DEPLOY.md): proof that the cron and the queue worker are running.
 Schedule::call(fn () => Cache::put(ProductionCheck::SCHEDULE_HEARTBEAT, now()->timestamp, now()->addDay()))->everyMinute()->name('ops:schedule-heartbeat');
 Schedule::job(new QueueHeartbeat)->everyMinute()->name('ops:queue-heartbeat');

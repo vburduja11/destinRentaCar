@@ -11,6 +11,13 @@
         'Rent' => ['Cars' => route('cars.index'), 'Locations' => route('locations.index'), 'Delivery' => route('delivery')],
         'Help' => ['How it works' => route('how-it-works'), 'FAQ' => route('faq'), 'Manage my booking' => route('booking.manage')],
     ];
+    // SEO phase 2: Guides once one is published; a Google rating only when the agency sets a real one.
+    $hasGuides = rescue(fn () => app(\App\Domain\Site\Seo\Posts::class)->published(\App\Models\Post::GUIDE)->isNotEmpty(), false, report: false);
+    if ($hasGuides) {
+        $columns['Help'] = ['Guides' => route('guides.index')] + $columns['Help'];
+    }
+    $rating = rescue(fn () => app(\App\Domain\Site\Seo\Schema::class)->rating(), null, report: false);
+    $reviews = $rating ? rescue(fn () => app(\App\Domain\Site\Seo\SiteFacts::class)->text('seo.gbp_url'), null, report: false) : null;
 @endphp
 <footer {{ $attributes->class('bg-deepest') }}>
     <div class="mx-auto flex max-w-[1440px] flex-col gap-8 px-5 pb-8 pt-8 lg:gap-9 lg:px-20 lg:pb-7 lg:pt-12">
@@ -20,6 +27,9 @@
                     <x-site::logo dark />
                 </div>
                 <p class="text-body-s text-on-deep-soft">Car rental in Miramar Beach, Destin and 30A.</p>
+                @if ($rating)
+                    <p data-rating class="text-body-s text-[#cfdbdc]"><span class="font-semibold text-white">{{ number_format($rating[0], 1) }}</span> <span aria-hidden="true" class="text-gulf">★</span> on Google · @if ($reviews)<a href="{{ $reviews }}" target="_blank" rel="noopener" class="underline underline-offset-2 hover:text-white">{{ number_format($rating[1]) }} reviews</a>@else{{ number_format($rating[1]) }} reviews @endif</p>
+                @endif
                 @if ($business->instagramUrl() || $business->facebookUrl())
                     <div class="flex gap-2" aria-label="Follow us">
                         @if ($business->instagramUrl())
@@ -43,7 +53,7 @@
                     </nav>
                 @endforeach
                 <div class="col-span-2 flex flex-col gap-2.5">
-                    <p class="{{ $heading }}">Contact</p>
+                    <p class="{{ $heading }}"><a href="{{ route('contact') }}" class="hover:text-white">Contact</a></p>
                     <ul class="flex flex-col gap-2.5">
                         @if ($business->phone())
                             <li><a href="tel:{{ $business->phoneE164() }}" class="{{ $link }}">{{ $business->phone() }}</a></li>

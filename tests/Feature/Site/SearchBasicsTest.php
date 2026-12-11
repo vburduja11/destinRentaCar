@@ -64,7 +64,7 @@ it('lists every public page in the sitemap with a last-modified date', function 
     $xml = $this->get('/sitemap.xml')->assertOk()->getContent();
 
     foreach (app(PublicPages::class)->urls() as $url) {
-        expect($xml)->toMatch('#<url><loc>'.preg_quote(e($url), '#').'</loc><lastmod>\d{4}-\d{2}-\d{2}</lastmod></url>#');
+        expect($xml)->toMatch('#<url><loc>'.preg_quote(e($url), '#').'</loc><lastmod>\d{4}-\d{2}-\d{2}</lastmod>(<image:image>.*?</image:image>)*</url>#');
     }
     preg_match_all('#<loc>(.*?)</loc>#', $xml, $locs);
     expect($xml)->not->toContain('/admin')->not->toContain('/my-booking')

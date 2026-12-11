@@ -3,6 +3,7 @@
     $url = $seo?->canonical ?? ($canonical ?? url()->current());
 @endphp
 <link rel="canonical" href="{{ $url }}">
+@if ($seo?->noindex)<meta name="robots" content="noindex, follow">@endif
 @if ($seo)
     @php $site = app(\App\Domain\Settings\BusinessIdentity::class)->name(); @endphp
     <meta property="og:type" content="website">

@@ -1,27 +1,24 @@
 <?php
 
-namespace App\Filament\Pages;
+namespace App\Filament\Clusters\Agency\Pages;
 
 use App\Domain\Site\Seo\SeoHealth;
+use App\Filament\Clusters\Agency\AgencyPage;
 use App\Support\LocalTime;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
-use Filament\Pages\Page;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Process;
 
 /**
- * Money › SEO health (SEO part 6): titles, descriptions, structured data, images and links on every public
- * page. Owner and Manager. "Run check now" starts `php artisan seo:health` in its own process.
+ * Agency › SEO health (SEO part 6, moved in phase 2): titles, descriptions, structured data, images, links and
+ * the name/address/phone check on every public page. Agency only. "Run check now" runs `php artisan seo:health`.
  */
-class SeoHealthPage extends Page
+class SeoHealthPage extends AgencyPage
 {
     protected static string|\BackedEnum|null $navigationIcon = 'drc-reports';
 
-    protected static string|\UnitEnum|null $navigationGroup = 'Money';
-
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 1;
 
     protected static ?string $navigationLabel = 'SEO health';
 
@@ -30,11 +27,6 @@ class SeoHealthPage extends Page
     protected static ?string $slug = 'seo-health';
 
     protected string $view = 'filament.reports.seo-health';
-
-    public static function canAccess(): bool
-    {
-        return Auth::user()?->can('reports.view') ?? false;
-    }
 
     public function getSubheading(): string
     {
@@ -64,6 +56,6 @@ class SeoHealthPage extends Page
         $last = app(SeoHealth::class)->last();
         $pages = collect($last['pages'] ?? []);
 
-        return ['pages' => $pages, 'issues' => $pages->sum(fn ($p) => count($p['issues'])), 'checked' => $last !== null];
+        return ['pages' => $pages, 'issues' => $pages->sum(fn ($p) => count($p['issues'])), 'checked' => $last !== null, 'nap' => $last['nap'] ?? []];
     }
 }

@@ -2,10 +2,12 @@
 
 namespace App\Domain\Site\Seo;
 
+use App\Domain\Agency\PageOverrides;
 use App\Domain\Settings\BusinessIdentity;
 use App\Domain\Site\SiteCatalog;
 use App\Models\BusinessHour;
 use App\Models\Location;
+use App\Models\SeoOverride;
 use App\Models\Setting;
 use App\Models\VehicleClass;
 use Carbon\CarbonImmutable;
@@ -24,16 +26,24 @@ final class PublicPages
         private readonly SiteCatalog $catalog,
         private readonly BusinessIdentity $business,
         private readonly Schema $schema,
+        private readonly PageOverrides $overrides,
+        private readonly Posts $posts,
     ) {}
 
-    /** @return list<string> Indexable URLs, in sitemap order. */
+    /** @return list<string> Indexable URLs, in sitemap order (noindex pages and pages pointing elsewhere left out). */
     public function urls(): array
     {
-        return array_map(fn (SeoPage $p) => $p->canonical, $this->all());
+        return array_values(array_map(fn (SeoPage $p) => $p->canonical, array_filter($this->all(), fn (SeoPage $p) => ! $p->noindex && $p->canonical === $p->address())));
     }
 
-    /** @return list<SeoPage> */
+    /** @return list<SeoPage> Every public page, including ones the agency set to noindex. */
     public function all(): array
+    {
+        return [...$this->builtIn(), ...$this->posts->seoPages()];
+    }
+
+    /** @return list<SeoPage> The pages made from code and settings (not guides or content pages). */
+    public function builtIn(): array
     {
         $pages = [$this->page('home'), $this->page('book'), $this->page('cars.index')];
         foreach ($this->landing->carSlugs() as $slug) {
@@ -46,6 +56,7 @@ final class PublicPages
         foreach (['delivery', 'how-it-works', 'faq'] as $name) {
             $pages[] = $this->page($name);
         }
+        $pages[] = $this->page('contact');
         foreach (['terms', 'privacy', 'cancellation'] as $legal) {
             $pages[] = $this->page('legal', $legal);
         }
@@ -60,6 +71,9 @@ final class PublicPages
         if ($name === null) {
             return null;
         }
+        if (in_array($name, ['guides.show', 'content.show', 'guides.index', 'authors.show'], true)) {
+            return $this->posts->seoPage($name, $route->parameter('slug'));
+        }
 
         return $this->page($name, $route->parameter('slug') ?? $route->parameter('page'));
     }
@@ -69,6 +83,7 @@ final class PublicPages
     {
         $dates = array_filter([
             Setting::query()->max('updated_at'),
+            SeoOverride::query()->max('updated_at'),
             VehicleClass::query()->max('updated_at'),
             Location::query()->max('updated_at'),
             BusinessHour::query()->max('updated_at'),
@@ -104,6 +119,8 @@ final class PublicPages
             'faq' => $this->make('faq', 'Car Rental FAQ: Age, Deposit, Airports', route('faq'), [$home, ['FAQ', route('faq')]],
                 'Answers on minimum age, the deposit hold, debit cards, insurance, airport pickup, after-hours returns and cancellation at '.$brand.'.',
                 [$this->schema->faqPage()]),
+            'contact' => $this->make('contact', 'Contact Us · Miramar Beach Office', route('contact'), [$home, ['Contact', route('contact')]],
+                'Call, text or visit '.$brand.' at '.$this->business->addressOneLine().'. Office hours, directions and a map.'),
             'legal' => match ($param) {
                 'terms' => $this->make('legal-terms', 'Rental Terms', route('legal', 'terms'), [$home, ['Rental terms', route('legal', 'terms')]], "The rental terms for renting a car, van, golf cart or boat from {$brand} in Miramar Beach, Florida."),
                 'privacy' => $this->make('legal-privacy', 'Privacy Policy', route('legal', 'privacy'), [$home, ['Privacy', route('legal', 'privacy')]], "How {$brand} collects, uses, protects and deletes your personal data, license photos and payment details."),
@@ -161,12 +178,30 @@ final class PublicPages
      * @param  list<array{0: string, 1: string}>  $breadcrumbs
      * @param  list<array<string, mixed>>  $schemas
      */
-    private function make(string $key, string $title, string $url, array $breadcrumbs, string $description, array $schemas = []): SeoPage
+    public function make(string $key, string $title, string $url, array $breadcrumbs, string $description, array $schemas = []): SeoPage
     {
         $brand = $this->business->name();
         $full = mb_strlen("{$title} · {$brand}") <= 60 ? "{$title} · {$brand}" : Str::limit($title, 59, '…');
-        $description = mb_strlen($description) <= 155 ? $description : Str::limit(Str::beforeLast(Str::limit($description, 154, ''), ' '), 153, '').'…';
+        $description = self::trimDescription($description);
+        $o = $this->overrides->for($key);
 
-        return new SeoPage($key, $full, $description, $url, $breadcrumbs, $schemas);
+        return new SeoPage(
+            $key,
+            filled($o?->title) ? (string) $o->title : $full,
+            filled($o?->description) ? (string) $o->description : $description,
+            filled($o?->canonical) ? (string) $o->canonical : $url,
+            $breadcrumbs, $schemas,
+            noindex: (bool) $o?->noindex,
+            h1: filled($o?->h1) ? (string) $o->h1 : null,
+            intro: filled($o?->intro) ? (string) $o->intro : null,
+            ogImage: filled($o?->og_image) ? (string) $o->og_image : null,
+            defaultTitle: $full, defaultDescription: $description, url: $url,
+        );
+    }
+
+    /** 155 characters at most, cut at a word. */
+    public static function trimDescription(string $description): string
+    {
+        return mb_strlen($description) <= 155 ? $description : Str::limit(Str::beforeLast(Str::limit($description, 154, ''), ' '), 153, '').'…';
     }
 }

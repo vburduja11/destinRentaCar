@@ -92,6 +92,7 @@ final class EmailBuilder
             ),
             EmailKind::DepositHoldPlaced => $this->holdPlaced($r, $no, $manage, $ctx['deposit'] ?? null),
             EmailKind::TripComplete => $this->tripComplete($r, $f, $first, $manage, $ctx['deposit'] ?? null),
+            EmailKind::ReviewRequest => $this->reviewRequest($r, $first),
             EmailKind::AdditionalCharges => $this->charges($r, $f, $manage),
             EmailKind::RefundIssued => $this->refund($r, $no, $manage, $ctx['refund'] ?? null),
             EmailKind::PayLink => new EmailMessage(
@@ -222,20 +223,29 @@ final class EmailBuilder
                 ['Hold released', (string) Money::format(max(0, (int) $d?->amount_cents - $kept))], ['Kept for charges', (string) Money::format($kept)]],
             buttonLabel: 'View release notice', buttonUrl: $manage, note: 'When the hold drops off depends on your bank.', pill: 'Complete', tone: 'ok',
             documents: $d !== null ? [['kind' => DocumentKind::DepositRelease, 'source' => $d]] : [],
-            // Review request (SEO part 5): only once the owner adds the Google review link in Business details.
-            secondaryLabel: $this->reviewUrl() ? 'Leave us a Google review' : null,
-            secondaryUrl: $this->reviewUrl(),
         );
     }
 
-    private function reviewUrl(): ?string
+    /** C16 (SEO phase 2): a short ask for a Google review, sent only after a good return (BookingNotifier). */
+    private function reviewRequest(Reservation $r, string $first): EmailMessage
+    {
+        return new EmailMessage(
+            subject: 'How was your trip, '.$first.'?',
+            eyebrow: 'Thank you', heading: 'Enjoyed the car?',
+            intro: 'Thanks for renting with '.app(BusinessIdentity::class)->name().'. If the trip went well, a short Google review helps other visitors find us. It takes about a minute.',
+            rows: [['Booking', '#'.$r->number]],
+            buttonLabel: 'Leave a Google review', buttonUrl: (string) $this->reviewUrl(), note: 'Something not right? Just reply to this email and we will make it right.', pill: 'Review', tone: 'ok',
+        );
+    }
+
+    public function reviewUrl(): ?string
     {
         $url = app(SiteFacts::class)->text('business.google_review_url');
         if ($url === null || ! filter_var($url, FILTER_VALIDATE_URL)) {
             return null;
         }
 
-        return $url.(str_contains($url, '?') ? '&' : '?').'utm_source=email&utm_medium=email&utm_campaign=trip_complete';
+        return $url.(str_contains($url, '?') ? '&' : '?').'utm_source=email&utm_medium=email&utm_campaign=review_request';
     }
 
     private function charges(Reservation $r, DocumentFacts $f, string $manage): EmailMessage

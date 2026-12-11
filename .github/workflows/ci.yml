@@ -83,7 +83,7 @@ jobs:
       - name: Pest browser tests
         run: vendor/bin/pest --testsuite=Browser
 
-      - name: Lighthouse (home, /book, a car page, a place page; mobile and desktop)
+      - name: Lighthouse + Core Web Vitals budget (home, /book, a car page, a place page, a guide-ready page; mobile and desktop)
         env:
           APP_URL: http://127.0.0.1:8010
           APP_ENV: local
@@ -94,7 +94,7 @@ jobs:
           done
           (cd public && php -S 127.0.0.1:8010 ../vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php > /tmp/php-server.log 2>&1 &)
           sleep 2
-          LH_GZIP=1 LH_MIN=95 LH_MIN_PERF=90 LH_OUT=lighthouse.json node scripts/lighthouse-ci.mjs
+          LH_GZIP=1 LH_MIN=95 LH_MIN_PERF=90 LH_BUDGET=lighthouse-budget.json LH_PATHS=/,/book,/cars/suv-rental,/locations/destin-fort-walton-beach-airport-vps,/contact LH_OUT=lighthouse.json node scripts/lighthouse-ci.mjs
 
       - name: Upload Lighthouse results
         if: always()

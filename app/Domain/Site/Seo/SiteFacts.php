@@ -108,6 +108,14 @@ final class SiteFacts
         return 'Office hours: '.$parts->join(', ').'.';
     }
 
+    /** @return list<array{0: string, 1: string}> [day, "8:00 AM–6:00 PM" or "Closed"] for the contact page. */
+    public function hoursTable(): array
+    {
+        return BusinessHour::query()->orderBy('weekday')->get()->map(fn (BusinessHour $h) => [self::DAYS[$h->weekday], $h->is_closed || ! $h->opens_at
+            ? 'Closed'
+            : date('g:i A', strtotime((string) $h->opens_at)).'–'.date('g:i A', strtotime((string) $h->closes_at))])->values()->all();
+    }
+
     /** One sentence per way to get the car: office, each airport, address delivery. */
     public function pickupOptions(): string
     {
