@@ -33,12 +33,13 @@ class LicenseImageStore
             throw new InvalidArgumentException("Unknown photo kind {$kind}.");
         }
         $source = (string) $file->getRealPath();
+        $hash = DocumentPhoto::hash($source);   // of the upload as sent: no side may repeat another (DriverChecks)
 
         try {
             $bytes = $this->webp->toWebp($source, self::MAX_EDGE);
         } catch (InvalidArgumentException) {
             @unlink($source);
-            throw ValidationException::withMessages([$kind.'Photo' => WebpImageStore::MESSAGE]);
+            throw ValidationException::withMessages([$kind.'Photo' => 'Upload a '.DocumentPhoto::FORMATS.' file.']);
         }
         @unlink($source);
 
@@ -46,7 +47,7 @@ class LicenseImageStore
         $path = 'drivers/'.Str::random(40).'.webp.enc';
         Storage::disk(self::DISK)->put($path, Crypt::encryptString($bytes));
 
-        return DB::transaction(function () use ($driver, $kind, $path, $bytes, $size) {
+        return DB::transaction(function () use ($driver, $kind, $path, $bytes, $size, $hash) {
             foreach ($driver->images()->where('kind', $kind)->get() as $old) {
                 $this->delete($old);
             }
@@ -57,6 +58,7 @@ class LicenseImageStore
                 'size' => strlen($bytes),
                 'width' => $size === false ? 0 : $size[0],
                 'height' => $size === false ? 0 : $size[1],
+                'content_hash' => $hash,
             ]);
         });
     }

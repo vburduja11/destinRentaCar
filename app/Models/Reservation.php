@@ -47,6 +47,7 @@ class Reservation extends Model
     protected function casts(): array
     {
         return [
+            'review_flags' => 'array',
             'status' => ReservationStatus::class,
             'pickup_at' => 'datetime',
             'return_at' => 'datetime',

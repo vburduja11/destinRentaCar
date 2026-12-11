@@ -3,8 +3,8 @@
 namespace App\Domain\Drivers;
 
 use App\Domain\Emails\BookingNotifier;
-use App\Domain\Fleet\WebpImageStore;
-use App\Domain\Settings\Policy;
+use App\Domain\Input\LicenseNumber;
+use App\Domain\Input\Names;
 use App\Models\Driver;
 use App\Models\Reservation;
 use App\Models\User;
@@ -12,7 +12,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Validation\Validator;
 
 /**
  * Phone and walk-in bookings start without a driver (owner, Dec 10). The renter sends the license and
@@ -23,7 +22,16 @@ final class MainDriverIntake
 {
     public const STATES = ['Alabama', 'Alaska', 'Arizona', 'Arkansas', 'California', 'Colorado', 'Connecticut', 'Delaware', 'District of Columbia', 'Florida', 'Georgia', 'Hawaii', 'Idaho', 'Illinois', 'Indiana', 'Iowa', 'Kansas', 'Kentucky', 'Louisiana', 'Maine', 'Maryland', 'Massachusetts', 'Michigan', 'Minnesota', 'Mississippi', 'Missouri', 'Montana', 'Nebraska', 'Nevada', 'New Hampshire', 'New Jersey', 'New Mexico', 'New York', 'North Carolina', 'North Dakota', 'Ohio', 'Oklahoma', 'Oregon', 'Pennsylvania', 'Rhode Island', 'South Carolina', 'South Dakota', 'Tennessee', 'Texas', 'Utah', 'Vermont', 'Virginia', 'Washington', 'West Virginia', 'Wisconsin', 'Wyoming'];
 
-    public const EMPTY = ['name' => '', 'dob' => '', 'number' => '', 'state' => '', 'expires' => '', 'address' => '', 'insurer' => '', 'policy' => '', 'insuranceExpires' => ''];
+    public const EMPTY = ['name' => '', 'dob' => '', 'licenseName' => '', 'number' => '', 'state' => '', 'expires' => '', 'address' => '', 'city' => '', 'homeState' => '', 'zip' => '', 'insurer' => '', 'policy' => '', 'insured' => '', 'insuranceExpires' => ''];
+
+    /** "Florida, USA" → "FL" for the one-line address. */
+    public static function stateCode(string $option): string
+    {
+        $name = str_replace(', USA', '', $option);
+        $codes = ['Alabama' => 'AL', 'Alaska' => 'AK', 'Arizona' => 'AZ', 'Arkansas' => 'AR', 'California' => 'CA', 'Colorado' => 'CO', 'Connecticut' => 'CT', 'Delaware' => 'DE', 'District of Columbia' => 'DC', 'Florida' => 'FL', 'Georgia' => 'GA', 'Hawaii' => 'HI', 'Idaho' => 'ID', 'Illinois' => 'IL', 'Indiana' => 'IN', 'Iowa' => 'IA', 'Kansas' => 'KS', 'Kentucky' => 'KY', 'Louisiana' => 'LA', 'Maine' => 'ME', 'Maryland' => 'MD', 'Massachusetts' => 'MA', 'Michigan' => 'MI', 'Minnesota' => 'MN', 'Mississippi' => 'MS', 'Missouri' => 'MO', 'Montana' => 'MT', 'Nebraska' => 'NE', 'Nevada' => 'NV', 'New Hampshire' => 'NH', 'New Jersey' => 'NJ', 'New Mexico' => 'NM', 'New York' => 'NY', 'North Carolina' => 'NC', 'North Dakota' => 'ND', 'Ohio' => 'OH', 'Oklahoma' => 'OK', 'Oregon' => 'OR', 'Pennsylvania' => 'PA', 'Rhode Island' => 'RI', 'South Carolina' => 'SC', 'South Dakota' => 'SD', 'Tennessee' => 'TN', 'Texas' => 'TX', 'Utah' => 'UT', 'Vermont' => 'VT', 'Virginia' => 'VA', 'Washington' => 'WA', 'West Virginia' => 'WV', 'Wisconsin' => 'WI', 'Wyoming' => 'WY'];
+
+        return $codes[$name] ?? $option;
+    }
 
     /** @return list<string> "Florida, USA" … plus Canada, Mexico, Another country */
     public static function stateOptions(): array
@@ -37,80 +45,115 @@ final class MainDriverIntake
     }
 
     /**
-     * Rules for the form; $d is the details array key ("driver" / "intake"), $license/$insurance the photo properties.
+     * DriverChecks' names for this form: $d is the details array key ("driver" / "intake"); $photos the photo
+     * properties for the license photo (front) and the insurance card (card).
      *
-     * @return array{0: array<string, mixed>, 1: array<string, string>, 2: array<string, string>}
+     * @param  array{front: string, card: string}  $photos
+     * @return array<string, string>
      */
-    public function rules(Reservation $r, string $d, string $license, string $insurance): array
+    public static function fields(string $d, array $photos): array
     {
-        $isPhoto = function (string $attribute, mixed $file, \Closure $fail): void {
-            $path = $file instanceof UploadedFile ? (string) $file->getRealPath() : '';
-            if (! WebpImageStore::isAcceptedImage($path)) {
-                $fail(WebpImageStore::MESSAGE);
-            }
-        };
-        $insuranceRequired = app(Policy::class)->get('drivers.insurance_card_required') !== false;
-        $returnDay = CarbonImmutable::instance($r->return_at)->toDateString();
-
-        return [[
-            "$d.name" => ['required', 'string', 'max:120'],
-            "$d.dob" => ['required', 'date', 'before:today'],
-            "$d.number" => ['required', 'string', 'max:30'],
-            "$d.state" => ['required', 'string', 'max:60'],
-            "$d.expires" => ['required', 'date', 'after:'.$returnDay],
-            "$d.address" => ['required', 'string', 'max:255'],
-            "$d.insurer" => [$insuranceRequired ? 'required' : 'nullable', 'string', 'max:120'],
-            "$d.policy" => [$insuranceRequired ? 'required' : 'nullable', 'string', 'max:60'],
-            "$d.insuranceExpires" => ['nullable', 'date'],
-            $license => ['required', 'file', 'max:15360', $isPhoto],
-            $insurance => [$insuranceRequired ? 'required' : 'nullable', 'file', 'max:15360', $isPhoto],
-        ], [
-            "$license.required" => 'Add a photo of the driver’s license.',
-            "$insurance.required" => 'Add a photo of the insurance card.',
-            "$d.dob.before" => 'Enter the date of birth.',
-            "$d.expires.after" => 'The license must be valid until after the return.',
-        ], [
-            "$d.name" => 'legal name', "$d.dob" => 'date of birth', "$d.number" => 'license number', "$d.state" => 'state or country',
-            "$d.expires" => 'expiry date', "$d.address" => 'home address', "$d.insurer" => 'insurance company', "$d.policy" => 'policy number',
-            "$d.insuranceExpires" => 'insurance end date',
-        ]];
+        return [
+            'name' => "$d.name", 'dob' => "$d.dob", 'address' => "$d.address", 'city' => "$d.city", 'homeState' => "$d.homeState", 'zip' => "$d.zip",
+            'licenseName' => "$d.licenseName", 'number' => "$d.number", 'state' => "$d.state", 'expires' => "$d.expires",
+            'insurer' => "$d.insurer", 'policy' => "$d.policy", 'insured' => "$d.insured", 'insuranceExpires' => "$d.insuranceExpires",
+        ] + $photos;
     }
 
     /**
-     * Adds the minimum-age check (rule 1) after the field rules.
+     * Rules for the form (fix/input-validation: the same checks as booking step 4).
+     *
+     * @param  array{front: string, card: string}  $photos
+     * @return array{0: array<string, mixed>, 1: array<string, string>, 2: array<string, string>}
+     */
+    public function rules(Reservation $r, string $d, array $photos): array
+    {
+        return app(DriverChecks::class)->rules(self::fields($d, $photos), $r->pickup_at, $r->return_at);
+    }
+
+    /**
+     * After the field rules: minimum age on the pickup day, and no photo used twice.
+     *
+     * @param  array{front: string, card: string}  $photos
+     * @param  array<string, mixed>  $data  the component's values (dot notation)
+     */
+    public function after(Reservation $r, string $d, array $photos, array $data): \Closure
+    {
+        return app(DriverChecks::class)->after(self::fields($d, $photos), $data, $r->pickup_at);
+    }
+
+    /**
+     * Tidies the typed details in place (names, license number, spaces) before they are checked.
      *
      * @param  array<string, string>  $details
+     * @return array<string, string>
      */
-    public function ageCheck(Reservation $r, string $d, array $details): \Closure
+    public static function clean(array $details): array
     {
-        return function (Validator $v) use ($r, $d, $details) {
-            $v->after(function (Validator $v) use ($r, $d, $details) {
-                if (! $v->errors()->has("$d.dob") && ($message = app(MinimumAge::class)->check(CarbonImmutable::parse($details['dob']), $r->pickup_at)) !== null) {
-                    $v->errors()->add("$d.dob", $message);
-                }
-            });
-        };
+        $details += array_intersect_key(self::EMPTY, ['name' => 1, 'licenseName' => 1]);
+        foreach (['name', 'licenseName', 'insured'] as $k) {
+            if (isset($details[$k])) {
+                $details[$k] = Names::clean($details[$k]);
+            }
+        }
+        // Left blank: the license (and the policy) are in the driver's own name.
+        foreach (['licenseName', 'insured'] as $k) {
+            if (array_key_exists($k, $details) && $details[$k] === '') {
+                $details[$k] = $details['name'];
+            }
+        }
+        if (isset($details['number'])) {
+            $details['number'] = LicenseNumber::normalise($details['number']);
+        }
+        foreach (['address', 'city', 'zip', 'insurer', 'policy'] as $k) {
+            if (isset($details[$k])) {
+                $details[$k] = trim((string) preg_replace('/\s+/', ' ', $details[$k]));
+            }
+        }
+
+        return $details;
+    }
+
+    /**
+     * Warnings for the form and flags for staff: the license or policy in another name.
+     *
+     * @param  array<string, string>  $details
+     * @return array<string, string>
+     */
+    public function warnings(Reservation $r, array $details): array
+    {
+        return app(DriverChecks::class)->warnings($details['name'] ?? null, $details['licenseName'] ?? null, $details['insured'] ?? null,
+            array_filter([$r->customer?->name]));
     }
 
     /** @param array<string, string> $details validated */
-    public function submit(Reservation $r, array $details, UploadedFile $license, ?UploadedFile $insurance, ?User $by): Driver
+    public function submit(Reservation $r, array $details, UploadedFile $license, UploadedFile $insurance, ?User $by): Driver
     {
-        $driver = DB::transaction(function () use ($r, $details) {
+        $details = self::clean($details + self::EMPTY);
+        $details = self::clean($details);
+        $flags = array_keys($this->warnings($r, $details)) ?: null;
+        $driver = DB::transaction(function () use ($r, $details, $flags) {
             Reservation::query()->lockForUpdate()->findOrFail($r->id);
             if (! $this->needsLicense($r)) {
                 throw ValidationException::withMessages(['intake' => 'This booking already has its main driver.']);
             }
             $driver = Driver::create([
                 'customer_id' => $r->customer_id,
-                'name' => trim($details['name']),
+                'name' => $details['name'],
                 'dob' => CarbonImmutable::parse($details['dob'])->toDateString(),
-                'address' => trim($details['address']),
-                'license_number' => trim($details['number']),
+                'address' => $details['address'],
+                'address_city' => $details['city'],
+                'address_state' => $details['homeState'],
+                'address_zip' => $details['zip'] !== '' ? strtoupper($details['zip']) : null,
+                'license_name' => $details['licenseName'],
+                'license_number' => $details['number'],
                 'license_state' => $details['state'],
                 'license_expires' => $details['expires'],
-                'insurer' => trim((string) ($details['insurer'] ?? '')) ?: null,
-                'policy_number' => trim((string) ($details['policy'] ?? '')) ?: null,
-                'insurance_expires' => ($details['insuranceExpires'] ?? '') ?: null,
+                'insurer' => $details['insurer'],
+                'policy_number' => $details['policy'],
+                'insured_name' => $details['insured'],
+                'insurance_expires' => $details['insuranceExpires'],
+                'review_flags' => $flags,
                 'status' => DriverStatus::Pending,
                 'submitted_at' => now(),
             ]);
@@ -120,9 +163,7 @@ final class MainDriverIntake
         });
         $store = app(LicenseImageStore::class);
         $store->store($driver, 'license', $license);
-        if ($insurance !== null) {
-            $store->store($driver, 'insurance', $insurance);
-        }
+        $store->store($driver, 'insurance', $insurance);
         activity()->performedOn($r)->causedBy($by)->log('License and insurance card '.($by ? 'added at the counter' : 'sent online').' for '.$driver->name);
         app(BookingNotifier::class)->driverSubmitted($driver);
 

@@ -107,7 +107,7 @@ class Reservations extends Page
     /** @return list<DriverStatus> */
     private static function reviewStatuses(): array
     {
-        return [DriverStatus::Pending, DriverStatus::NeedsPhoto, DriverStatus::Rejected];
+        return [DriverStatus::Pending, DriverStatus::NeedsPhoto, DriverStatus::Rejected, DriverStatus::Expired];
     }
 
     /** @return Builder<Reservation> */

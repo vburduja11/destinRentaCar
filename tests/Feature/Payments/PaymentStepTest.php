@@ -19,7 +19,7 @@ function reviewed(): Testable
     return Livewire::withQueryParams(['pickup' => '2027-06-11T10:00', 'return' => '2027-06-14T10:00', 'pickup_place' => 'office', 'return_place' => 'office'])
         ->test(BookingFlow::class)
         ->call('select', 'ford-mustang')->call('next')
-        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(555) 010-0142', 'dob' => '1990-04-02', 'address' => '1 Example St, Destin, FL', 'insurer' => '', 'policy' => ''])
+        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(850) 555-0142', 'dob' => '1990-04-02', 'address' => '1 Example St, Destin, FL', 'city' => 'Destin', 'homeState' => 'Florida, USA', 'zip' => '32541', 'insurer' => '', 'policy' => '', 'insuranceExpires' => '2030-01-01'])
         ->set('license', ['number' => 'D000-0000-0000', 'state' => 'FL', 'issued' => '2020-01-01', 'expires' => '2030-01-01'])
         ->set('consent', true)->photo('licensePhoto')->photo('insurancePhoto', 'insurance.png')
         ->call('next')

@@ -170,11 +170,20 @@ function stripeSignature(string $payload, string $secret = 'whsec_test_secret'):
     return 't='.$t.',v1='.hash_hmac('sha256', $t.'.'.$payload, $secret);
 }
 
-/** Real JPEG or PNG bytes for upload tests. */
-function photoBytes(string $name = 'license.jpg', int $width = 900, int $height = 600): string
+/**
+ * Real JPEG or PNG bytes for upload tests: a readable "card" (stripes and blocks, a little different every call, so
+ * front, back and insurance card never count as the same picture), 1200 × 800 by default (big enough to read).
+ */
+function photoBytes(string $name = 'license.jpg', int $width = 1200, int $height = 800, bool $blank = false): string
 {
     $image = imagecreatetruecolor($width, $height);
     imagefill($image, 0, 0, (int) imagecolorallocate($image, 30, 120, 110));
+    if (! $blank) {
+        for ($i = 0; $i < 24; $i++) {
+            $c = (int) imagecolorallocate($image, random_int(0, 255), random_int(0, 255), random_int(0, 255));
+            imagefilledrectangle($image, random_int(0, $width), random_int(0, $height), random_int(0, $width), random_int(0, $height), $c);
+        }
+    }
     ob_start();
     str_ends_with($name, '.png') ? imagepng($image) : imagejpeg($image);
     $bytes = (string) ob_get_clean();
@@ -285,6 +294,14 @@ function readyForPickup(Reservation $reservation, array $skip = []): Reservation
             $reservation->drivers()->attach($driver, ['role' => 'main']);
         }
         $reservation->drivers()->get()->each(fn (Driver $d) => $d->update(['status' => DriverStatus::Approved, 'reviewed_at' => now()]));
+        // Every booking needs the renter's own insurance on file, running past the trip (fix/input-validation).
+        $main = $reservation->drivers()->wherePivot('role', 'main')->first();
+        if ($main !== null && ! in_array('insurance', $skip, true)) {
+            $main->update(['insurer' => $main->insurer ?? 'Example Mutual', 'insurance_expires' => $reservation->return_at->addYear()->toDateString()]);
+            if ($main->images()->where('kind', 'insurance')->doesntExist()) {
+                $main->images()->create(['kind' => 'insurance', 'path' => 'test/insurance-'.$main->id.'.webp', 'size' => 1, 'width' => 1200, 'height' => 800]);
+            }
+        }
     }
     if (! in_array('signed', $skip, true)) {
         $agreement = $reservation->agreements()->first() ?? app(AgreementIssuer::class)->issue($reservation);

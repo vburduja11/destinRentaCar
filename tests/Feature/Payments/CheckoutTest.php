@@ -171,3 +171,19 @@ it('records a declined card on the payment and keeps the hold', function () {
         ->and(Payment::sole()->failure_code)->toBe('card_declined')
         ->and(ReservationHold::active()->count())->toBe(1);
 });
+
+// fix/input-validation: the name on the card should be the renter or a driver. A different name is flagged for staff,
+// never blocked, and the name itself is not stored (only Stripe IDs, brand, last 4, expiry and funding).
+it('flags the booking for staff when the name on the card is someone else', function (?string $holder, ?array $flags) {
+    $intent = app(Checkout::class)->start(holdFor($this), $this->renter);
+    gateway()->pay($intent->id, holder: $holder);
+
+    $reservation = app(PaymentRecorder::class)->succeeded(gateway()->retrievePaymentIntent($intent->id));
+
+    expect($reservation->fresh()->review_flags)->toBe($flags)
+        ->and(Schema::hasColumn('payments', 'card_holder'))->toBeFalse();
+})->with([
+    'the renter' => ['JORDAN REYES', null],
+    'no name given' => [null, null],
+    'someone else' => ['Sam R. Ortiz', ['card_name']],
+]);

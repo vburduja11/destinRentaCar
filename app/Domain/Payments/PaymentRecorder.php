@@ -4,6 +4,7 @@ namespace App\Domain\Payments;
 
 use App\Domain\Delivery\Place;
 use App\Domain\Emails\BookingNotifier;
+use App\Domain\Input\Names;
 use App\Domain\Reservations\AvailabilityService;
 use App\Domain\Reservations\BookingFromHold;
 use App\Domain\Reservations\ReservationStatus;
@@ -57,6 +58,7 @@ final class PaymentRecorder
             }
 
             if ($payment->reservation_id !== null) {
+                $this->checkCardName($payment->reservation, $intent);
                 // A balance paid by pay link or on the counter iPad: the booking is confirmed once nothing is owed.
                 $reservation = $payment->purpose === 'balance' ? $this->balances->settle($payment->reservation) : $payment->reservation;
                 if ($payment->purpose === 'balance') {
@@ -69,8 +71,28 @@ final class PaymentRecorder
                 return null;
             }
 
-            return $this->book($payment);
+            $reservation = $this->book($payment);
+            if ($reservation !== null) {
+                $this->checkCardName($reservation, $intent);
+            }
+
+            return $reservation;
         });
+    }
+
+    /** fix/input-validation: a card in another name than the renter or a driver is flagged for staff, never refused. */
+    private function checkCardName(Reservation $r, PaymentIntentResult $intent): void
+    {
+        $holder = $intent->card?->holderName;
+        if (blank($holder)) {
+            return;
+        }
+        $people = collect([$r->customer?->name])->merge($r->drivers()->pluck('name'))->filter();
+        if ($people->contains(fn ($name) => Names::matches($holder, $name))) {
+            return;
+        }
+        $r->update(['review_flags' => array_values(array_unique([...($r->review_flags ?? []), 'card_name']))]);
+        activity()->performedOn($r)->log('Card name does not match the renter or a driver');
     }
 
     public function failed(PaymentIntentResult $intent): void

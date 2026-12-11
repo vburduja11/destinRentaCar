@@ -50,7 +50,7 @@ test.describe('booking with Stripe test mode', () => {
         await page.fill('#f-renter-name', 'Jordan A. Reyes');
         await page.fill('#f-renter-dob', '1990-04-18');
         await page.fill('#f-renter-email', 'jordan.reyes@example.com');
-        await page.fill('#f-renter-phone', '(555) 555-0142');
+        await page.fill('#f-renter-phone', '(850) 555-0142');
         await page.fill('#f-renter-address', '100 Example St, Springfield, IL 62701');
         await page.fill('#f-license-number', 'D000-0000-0000');
         await page.selectOption('#f-license-state', { label: 'Illinois, USA' });
@@ -91,7 +91,7 @@ test.describe('booking with Stripe test mode', () => {
         await page.fill('#f-renter-name', 'Sam R. Ortiz');
         await page.fill('#f-renter-dob', '1988-02-11');
         await page.fill('#f-renter-email', 'sam.ortiz@example.com');
-        await page.fill('#f-renter-phone', '(555) 555-0199');
+        await page.fill('#f-renter-phone', '(850) 555-0199');
         await page.fill('#f-renter-address', '200 Example Ave, Destin, FL 32541');
         await page.fill('#f-license-number', 'D000-0000-0001');
         await page.selectOption('#f-license-state', { label: 'Florida, USA' });

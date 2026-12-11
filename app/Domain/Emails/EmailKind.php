@@ -26,12 +26,14 @@ enum EmailKind: string
     case AirportDropOff = 'c14';
     case DepositCardLink = 'c15';
     case ReviewRequest = 'c16';   // SEO phase 2: after a good return, only once the agency sets the review link
+    case DocumentExpired = 'c17'; // input checks: the license or insurance ends before the trip (nightly check)
     case StaffNewBooking = 's01';
     case StaffLicenseToReview = 's02';
     case StaffPaymentFailed = 's03';
     case StaffDepositExpiring = 's04';
     case StaffDisputeOpened = 's05';
     case StaffReadyToDeliver = 's06';
+    case StaffDocumentExpired = 's07';
 
     /** The email that carries a document, for "Email to renter" (inspection reports go with nothing). */
     public static function forDocument(DocumentKind $kind): ?self
@@ -84,6 +86,8 @@ enum EmailKind: string
             self::StaffDepositExpiring => 'Staff · deposit expiring',
             self::StaffDisputeOpened => 'Staff · dispute opened',
             self::StaffReadyToDeliver => 'Staff · ready to deliver',
+            self::DocumentExpired => 'Document expires before the trip',
+            self::StaffDocumentExpired => 'Staff · document expired',
         };
     }
 }

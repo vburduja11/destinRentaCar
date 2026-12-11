@@ -33,7 +33,6 @@ class InfoPagesController extends Controller
             'places' => $places,
             'codes' => array_column($places, 'code'),
             'notice' => is_int($notice) ? $notice : null,
-            'insuranceCard' => (bool) $this->policy->get('drivers.insurance_card_required'),
             'faqs' => $faqs->grouped()['Pickup & return'],
         ]);
     }
@@ -46,7 +45,6 @@ class InfoPagesController extends Controller
             'business' => $this->business,
             'airports' => array_intersect(['vps', 'ecp', 'dts'], $places) !== [],
             'prefix' => (string) ($this->policy->get('numbering.booking_prefix') ?? 'DRC-'),
-            'insuranceCard' => (bool) $this->policy->get('drivers.insurance_card_required'),
             'depositWhen' => match ($this->policy->get('money.deposit_timing')) {
                 'at_booking' => 'when you book',
                 'before_pickup' => 'shortly before pickup',

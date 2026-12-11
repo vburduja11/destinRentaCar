@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Domain\Drivers\DriverStatus;
+use App\Domain\Drivers\MainDriverIntake;
+use App\Models\Concerns\StoresPhoneE164;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -33,6 +35,9 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property CarbonImmutable|null $insurance_expires
  * @property DriverStatus $status
  * @property list<string>|null $checklist
+ * @property string|null $license_name
+ * @property string|null $insured_name
+ * @property list<string>|null $review_flags
  * @property int|null $reviewed_by
  * @property CarbonImmutable|null $reviewed_at
  * @property string|null $review_reason
@@ -42,6 +47,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Driver extends Model
 {
     use HasUlids, SoftDeletes;
+    use StoresPhoneE164;
 
     protected $guarded = ['id'];
 
@@ -50,6 +56,8 @@ class Driver extends Model
         return [
             'dob' => 'encrypted',
             'address' => 'encrypted',
+            'address_city' => 'encrypted',
+            'address_zip' => 'encrypted',
             'license_number' => 'encrypted',
             'policy_number' => 'encrypted',
             'license_issued' => 'immutable_date',
@@ -57,6 +65,7 @@ class Driver extends Model
             'insurance_expires' => 'immutable_date',
             'status' => DriverStatus::class,
             'checklist' => 'array',
+            'review_flags' => 'array',
             'reviewed_at' => 'immutable_datetime',
             'submitted_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
@@ -128,6 +137,19 @@ class Driver extends Model
     public function maskedLicense(): string
     {
         return self::mask($this->license_number);
+    }
+
+    /** "100 Example St, Springfield, IL 62701": street, city, state and ZIP as one line (older records: street only). */
+    public function homeAddress(): ?string
+    {
+        $state = $this->address_state;
+        if ($state !== null && str_ends_with($state, ', USA')) {
+            $state = MainDriverIntake::stateCode($state);
+        }
+        $line = collect([$this->address, $this->address_city, trim(($state ?? '').' '.($this->address_zip ?? ''))])
+            ->map(fn ($p) => trim((string) $p))->filter()->join(', ');
+
+        return $line === '' ? null : $line;
     }
 
     public function maskedPolicy(): ?string

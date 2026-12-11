@@ -4,6 +4,7 @@ use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\DepositStatus;
 use App\Domain\Manage\Cancellation;
 use App\Domain\Reservations\ReservationStatus;
+use App\Filament\Pages\PaymentsDeposits;
 use App\Support\LocalTime;
 use Illuminate\Validation\ValidationException;
 
@@ -56,4 +57,17 @@ it('cannot cancel online once the trip has started', function () {
     $this->reservation->update(['status' => ReservationStatus::CheckedOut]);
 
     expect($this->cancellation->quote($this->reservation)->blocked)->toBe('This booking can no longer be cancelled online. Call us and we will help.');
+});
+
+// Bug (Payments page 500): a deposit not yet placed, released by a cancellation, had no settled time.
+it('records when a scheduled deposit is released by a cancellation, and Payments still opens', function () {
+    $deposit = $this->reservation->deposits()->create([
+        'attempt' => 1, 'status' => DepositStatus::Scheduled, 'amount_cents' => 25000, 'idempotency_key' => 'res:sched:test',
+    ]);
+    $this->cancellation->close($this->reservation, 0, 'Cancelled', manager(), 'Booking cancelled');
+
+    expect($deposit->fresh()->status)->toBe(DepositStatus::Released)->and($deposit->fresh()->settled_at)->not->toBeNull();
+
+    $deposit->update(['settled_at' => null]); // older rows from before the fix
+    $this->actingAs(manager())->get(PaymentsDeposits::getUrl())->assertOk();
 });

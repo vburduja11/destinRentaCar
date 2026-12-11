@@ -113,7 +113,7 @@ it('refuses a renter under the minimum age', function () {
 
 it('reaches the review with the trip, renter and price breakdown', function () {
     flow($this->trip)->call('select', 'ford-mustang')->call('next')
-        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(555) 555-0142', 'dob' => '1990-04-18', 'address' => '100 Example St, Springfield, IL 62701', 'insurer' => 'Example Mutual', 'policy' => 'EX-0000000'])
+        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(850) 555-0142', 'dob' => '1990-04-18', 'address' => '100 Example St, Springfield, IL 62701', 'city' => 'Destin', 'homeState' => 'Florida, USA', 'zip' => '32541', 'insurer' => 'Example Mutual', 'policy' => 'EX-0000000', 'insuranceExpires' => '2030-01-01'])
         ->set('license', ['number' => 'D000-0000-0000', 'state' => 'Illinois, USA', 'issued' => '2021-04-18', 'expires' => '2029-04-18'])
         ->set('consent', true)->photo('licensePhoto')->photo('insurancePhoto', 'insurance.png')
         ->call('next')
@@ -129,7 +129,7 @@ it('reaches the review with the trip, renter and price breakdown', function () {
 
 it('keeps the insurance company and policy number the renter typed', function () {
     flow($this->trip)->call('select', 'ford-mustang')->call('next')
-        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(555) 555-0142', 'dob' => '1990-04-18', 'address' => '100 Example St, Springfield, IL 62701', 'insurer' => 'Example Mutual', 'policy' => 'EX-0000-4421'])
+        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(850) 555-0142', 'dob' => '1990-04-18', 'address' => '100 Example St, Springfield, IL 62701', 'city' => 'Destin', 'homeState' => 'Florida, USA', 'zip' => '32541', 'insurer' => 'Example Mutual', 'policy' => 'EX-0000-4421', 'insuranceExpires' => '2030-01-01'])
         ->set('license', ['number' => 'D000-0000-0000', 'state' => 'Illinois, USA', 'issued' => '', 'expires' => '2029-04-18'])
         ->set('consent', true)->photo('licensePhoto')->photo('insurancePhoto', 'insurance.png')
         ->call('next')
@@ -159,7 +159,7 @@ it('rule 3: the insurance wording shows on the review step', function () {
     setPolicy('insurance.wording', 'Bring proof of your own full-coverage car insurance.');
 
     flow($this->trip)->call('select', 'ford-mustang')->call('next')
-        ->set('renter', ['name' => 'Sam R. Ortiz', 'email' => 'sam.ortiz@example.com', 'phone' => '(555) 555-0199', 'dob' => '1988-02-02', 'address' => '1 Example Ave, Springfield, IL 62701', 'insurer' => '', 'policy' => ''])
+        ->set('renter', ['name' => 'Sam R. Ortiz', 'email' => 'sam.ortiz@example.com', 'phone' => '(850) 555-0199', 'dob' => '1988-02-02', 'address' => '1 Example Ave, Springfield, IL 62701', 'city' => 'Destin', 'homeState' => 'Florida, USA', 'zip' => '32541', 'insurer' => 'Example Mutual', 'policy' => 'EM-1234', 'insuranceExpires' => '2030-01-01'])
         ->set('license', ['number' => 'X1234567', 'state' => 'Illinois, USA', 'issued' => '', 'expires' => '2030-01-01'])
         ->set('consent', true)->photo('licensePhoto')->photo('insurancePhoto', 'insurance.png')
         ->call('next')

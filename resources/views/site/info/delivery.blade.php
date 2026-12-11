@@ -59,7 +59,7 @@
 
     $steps = [
         ['calendar', 'Book online', 'Choose your dates, a car and where we meet you.'],
-        ['sign', 'Paperwork done online', 'Upload your license'.($insuranceCard ? ' and insurance card' : '').'. Our team checks it and you sign online.'],
+        ['sign', 'Paperwork done online', 'Upload your license and insurance card. Our team checks it and you sign online.'],
         ['user', 'Meet and drive', $airports !== []
             ? 'At the airport, one of our team gives you the keys.'.($office ? ' At our office we meet you in person.' : '')
             : 'We meet you in person, give you the keys and you are on your way.'],

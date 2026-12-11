@@ -215,15 +215,16 @@ final class PolicyCatalog
                         'limit_classes' => 'Only some vehicle classes',
                     ]),
                     new RuleField('drivers.under_25_fee_cents', 'Young-driver fee per day', T::Money, required: false),
+                    new RuleField('drivers.young_driver_age', 'Show the young-driver notice below', T::Integer, 25, presets: [21, 25],
+                        help: 'Drivers younger than this see what this rule says on the Drivers step (input checks, Dec 10).', unit: 'years', min: 16, max: 99),
                 ]),
 
             new Rule(3, G::Drivers, 'Insurance wording',
                 'What do we tell renters about insurance?',
                 "Under Florida law the renter's own insurance is primary. The exact wording needs the owner and a Florida attorney.",
-                'The wording shows on the Review step, the agreement and the confirmation email. Renters upload their insurance card when this is on.',
+                'The wording shows on the Review step, the agreement and the confirmation email. Every renter must have their own active auto insurance: insurer, policy number, end date and a photo of the card before checkout (owner, Dec 10). We do not sell or provide coverage.',
                 [
                     new RuleField('insurance.wording', 'Insurance wording', T::Text),
-                    new RuleField('drivers.insurance_card_required', 'Renters upload their insurance card', T::Boolean, true),
                 ]),
 
             new Rule(4, G::Money, 'Deposit per class',
@@ -448,6 +449,14 @@ final class PolicyCatalog
                         'Manager' => 'Manager',
                         'Counter staff' => 'Counter staff',
                     ]),
+                    // Input checks (Dec 10): defaults chosen by us, each waits for the owner.
+                    new RuleField('drivers.document_buffer_days', 'License and insurance must stay valid after the return for', T::Integer, 1,
+                        help: 'A license or policy ending sooner is refused at booking, and the nightly check marks it expired.', unit: 'days', min: 0, max: 30),
+                    new RuleField('drivers.license_number_min', 'Shortest license number', T::Integer, 4, unit: 'characters', min: 1, max: 20),
+                    new RuleField('drivers.license_number_max', 'Longest license number', T::Integer, 20, unit: 'characters', min: 4, max: 40),
+                    new RuleField('uploads.max_mb', 'Largest photo or PDF', T::Integer, 16, unit: 'MB', min: 2, max: 16),
+                    new RuleField('uploads.min_short_side_px', 'Smallest photo (short side)', T::Integer, 800,
+                        help: 'Smaller photos are usually too blurry to read.', unit: 'pixels', min: 300, max: 2000),
                 ]),
 
             new Rule(23, G::Drivers, 'Driver approval timing',

@@ -1,6 +1,25 @@
 // Booking flow helpers (D7 booking motion): hold timer, license drop zone + scan, step and error scrolling.
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** First page of a PDF as a JPEG at least 1600 px on the short side (pdf.js, loaded on demand). */
+async function pdfToJpeg(file) {
+    const [pdfjs, { default: workerSrc }] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')]);
+    pdfjs.GlobalWorkerOptions.workerSrc = workerSrc;
+    const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+    const page = await pdf.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(4, Math.max(1, 1600 / Math.min(base.width, base.height))) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport }).promise;
+    const blob = await new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject()), 'image/jpeg', 0.9));
+    return new File([blob], file.name.replace(/\.pdf$/i, '') + '.jpg', { type: 'image/jpeg' });
+}
+
 export default function registerBooking(Alpine, Livewire) {
     // "Held for you · 14:32". Amber in the last minute; at zero the component re-renders into the expired state.
     Alpine.data('holdTimer', (iso) => ({
@@ -35,6 +54,8 @@ export default function registerBooking(Alpine, Livewire) {
     }));
 
     Alpine.data('dropZone', (model, existing = null) => ({
+        maxMb() { return Number(this.$el.dataset.maxMb || 16); },
+        maxBytes() { return this.maxMb() * 1024 * 1024; },
         over: false,
         file: existing,
         error: '',
@@ -68,9 +89,31 @@ export default function registerBooking(Alpine, Livewire) {
                     return;
                 }
             }
-            const looksLikePhoto = /^image\/(jpeg|png|webp|gif|bmp|avif)$/.test(f.type) || (f.type === '' && /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name));
-            if (!looksLikePhoto) { this.scanning = false; this.error = 'Use a photo (JPEG, PNG, WebP, GIF, BMP, AVIF or iPhone HEIC).'; return; }
-            if (f.size > 15 * 1024 * 1024) { this.scanning = false; this.error = 'That photo is over 15 MB. Try a smaller one.'; return; }
+            // PDF (an insurance card from the insurer's app): the first page becomes a JPEG here (pdf.js, loaded only
+            // when needed), so the server still stores a WebP image and never keeps the original.
+            if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+                if (f.size > this.maxBytes()) { this.error = `That file is over ${this.maxMb()} MB. Try a smaller one.`; return; }
+                this.scanning = true;
+                try {
+                    f = await pdfToJpeg(f);
+                } catch {
+                    this.scanning = false;
+                    this.error = 'We could not read this PDF. Take a photo of the card instead, or save it as JPG.';
+                    return;
+                }
+            }
+            const looksLikePhoto = /^image\/(jpeg|png)$/.test(f.type) || (f.type === '' && /\.(jpe?g|png)$/i.test(f.name));
+            if (!looksLikePhoto) { this.scanning = false; this.error = 'Upload a JPG, PNG, HEIC or PDF file.'; return; }
+            if (f.size > this.maxBytes()) { this.scanning = false; this.error = `That file is over ${this.maxMb()} MB. Try a smaller one.`; return; }
+            const min = Number(this.$el.dataset.minSide || 0);
+            if (min > 0) {
+                try {
+                    const bitmap = await createImageBitmap(f);
+                    const short = Math.min(bitmap.width, bitmap.height);
+                    bitmap.close?.();
+                    if (short < min) { this.scanning = false; this.error = `That photo is too small to read. Take it closer, at least ${min} pixels on the short side.`; return; }
+                } catch { /* the server checks it again */ }
+            }
             this.scanning = true;
             this.progress = 0;
             const started = performance.now();
@@ -98,7 +141,9 @@ export default function registerBooking(Alpine, Livewire) {
     Livewire.hook('commit', ({ succeed }) => {
         succeed(() => queueMicrotask(() => {
             const bad = document.querySelector('main [aria-invalid="true"]');
-            if (bad && document.activeElement !== bad) {
+            // Not while someone is typing in another field (the blur checks would pull them back).
+            const typing = document.activeElement?.matches?.('input, select, textarea');
+            if (bad && !typing && document.activeElement !== bad) {
                 bad.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
                 bad.focus({ preventScroll: true });
             }

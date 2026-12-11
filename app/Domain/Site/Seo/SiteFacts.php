@@ -252,7 +252,7 @@ final class SiteFacts
     public function license(): string
     {
         return 'Each driver uploads a photo of their license while booking, and our team checks it by hand before pickup.'
-            .($this->policy->get('drivers.insurance_card_required') ? ' You also upload your insurance card.' : '');
+            .' You also upload your insurance card.';
     }
 
     public function extraDrivers(): ?string

@@ -10,6 +10,7 @@ enum DriverStatus: string
     case Approved = 'approved';
     case NeedsPhoto = 'needs_photo';
     case Rejected = 'rejected';
+    case Expired = 'expired';         // the nightly check found the license or insurance ends before the trip does
 
     public function label(): string
     {
@@ -19,6 +20,7 @@ enum DriverStatus: string
             self::Approved => 'License OK',
             self::NeedsPhoto => 'Needs a new photo',
             self::Rejected => 'Not approved',
+            self::Expired => 'Expired: needs a new document',
         };
     }
 
@@ -30,6 +32,7 @@ enum DriverStatus: string
             self::Approved => 'success',
             self::NeedsPhoto => 'warning',
             self::Rejected => 'error',
+            self::Expired => 'warning',
         };
     }
 }

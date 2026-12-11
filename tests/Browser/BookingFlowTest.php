@@ -41,7 +41,7 @@ function walkToDrivers($page, bool $desktop): void
         ->type('#f-renter-name', 'Jordan A. Reyes')
         ->fill('#f-renter-dob', '1990-04-18')
         ->type('#f-renter-email', 'jordan.reyes@example.com')
-        ->type('#f-renter-phone', '(555) 555-0142')
+        ->type('#f-renter-phone', '(850) 555-0142')
         ->type('#f-renter-address', '100 Example St, Springfield, IL 62701')
         ->type('#f-license-number', 'D000-0000-0000')
         ->select('#f-license-state', 'Illinois, USA')

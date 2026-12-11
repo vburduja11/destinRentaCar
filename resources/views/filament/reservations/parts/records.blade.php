@@ -24,6 +24,22 @@
                     @endif
                     @if ($r->vehicle)<a class="{{ $link }}" href="{{ route('filament.admin.resources.vehicles.view', $r->vehicle_id) }}">Open car</a>@endif
                 </li>
+                {{-- Owner, Dec 10: assign (or swap) the car here when it is free for these dates; same checks as the Calendar. --}}
+                @if (in_array($r->status, [\App\Domain\Reservations\ReservationStatus::PendingPayment, \App\Domain\Reservations\ReservationStatus::Confirmed], true) && auth()->user()->can('reservations.edit'))
+                    @php $free = $this->freeCars(); @endphp
+                    <li class="{{ $item }}">
+                        <form wire:submit="assignVehicle" class="flex flex-1 flex-wrap items-end gap-2">
+                            <label class="flex min-w-[220px] flex-1 flex-col gap-1 text-label-s font-medium text-ink">{{ $r->vehicle ? 'Change the car' : 'Assign a car' }}
+                                <select wire:model="assignVehicleId" class="h-10 rounded-lg border border-border bg-surface px-3 text-label-m text-ink" @error('assignVehicleId') aria-invalid="true" aria-describedby="assign-err" @enderror @disabled($free->isEmpty())>
+                                    <option value="">{{ $free->isEmpty() ? 'No other '.$r->vehicleClass->displayName().' is free for these dates' : 'Choose a free car' }}</option>
+                                    @foreach ($free as $v)<option value="{{ $v->id }}">{{ $v->label() }}</option>@endforeach
+                                </select>
+                            </label>
+                            <button type="submit" class="h-10 rounded-full border-[1.5px] border-border-strong bg-surface px-4 text-label-m font-medium text-ink hover:bg-subtle" @disabled($free->isEmpty())>Assign</button>
+                        </form>
+                        @error('assignVehicleId')<p id="assign-err" class="w-full text-label-s font-medium text-error" role="alert">{{ $message }}</p>@enderror
+                    </li>
+                @endif
                 @break
             @case('drivers')
                 @forelse ($r->drivers()->get() as $d)
@@ -49,8 +65,8 @@
                                 @foreach ([
                                     'Full name' => $d->name,
                                     'Date of birth' => $d->dob.' · age '.$d->age(),
-                                    'Home address' => $d->address ?: 'Not given',
-                                    'Phone / email' => collect([$d->phone, $d->email])->filter()->join(' · ') ?: 'On the customer',
+                                    'Home address' => $d->homeAddress() ?? 'Not given',
+                                    'Phone / email' => collect([$d->phone ? $d->phoneDisplay() : null, $d->email])->filter()->join(' · ') ?: 'On the customer',
                                     'License number' => $d->license_number,
                                     'Issued by' => $d->license_state,
                                     'License issued' => $d->license_issued?->format('M j, Y') ?? 'Not given',
@@ -85,29 +101,31 @@
                                 <h3 id="intake-title" class="text-h5 font-semibold text-ink">Add the renter’s license</h3>
                                 <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                                     @foreach ([
-                                        'name' => ['Legal name', 'text'], 'dob' => ['Date of birth', 'date'], 'number' => ['License number', 'text'],
-                                        'state' => ['State or country', 'select'], 'expires' => ['License expires', 'date'], 'address' => ['Home address', 'text'],
-                                        'insurer' => ['Insurance company', 'text'], 'policy' => ['Policy number', 'text'], 'insuranceExpires' => ['Insurance ends', 'date'],
+                                        'name' => ['Legal name', 'text'], 'dob' => ['Date of birth', 'date'], 'licenseName' => ['Name on the license', 'text'],
+                                        'number' => ['License number', 'text'], 'state' => ['State or country', 'select'], 'expires' => ['License expires', 'date'],
+                                        'address' => ['Street address', 'text'], 'city' => ['City', 'text'], 'homeState' => ['Home state or country', 'select'], 'zip' => ['ZIP code', 'text'],
+                                        'insurer' => ['Insurance company', 'text'], 'policy' => ['Policy number', 'text'],
+                                        'insured' => ['Name on the policy', 'text'], 'insuranceExpires' => ['Policy ends', 'date'],
                                     ] as $key => [$text, $type])
                                         <label class="{{ $lab }}">{{ $text }}
                                             @if ($type === 'select')
-                                                <select wire:model="intake.{{ $key }}" class="{{ $in }}" @error('intake.'.$key) aria-invalid="true" @enderror>
+                                                <select wire:model="intake.{{ $key }}" class="{{ $in }}" @error('intake.'.$key) aria-invalid="true" aria-describedby="intake-{{ $key }}-err" @enderror>
                                                     <option value="">Choose…</option>
                                                     @foreach (App\Domain\Drivers\MainDriverIntake::stateOptions() as $opt)
                                                         <option>{{ $opt }}</option>
                                                     @endforeach
                                                 </select>
                                             @else
-                                                <input type="{{ $type }}" wire:model="intake.{{ $key }}" class="{{ $in }}" autocomplete="off" @error('intake.'.$key) aria-invalid="true" @enderror>
+                                                <input type="{{ $type }}" wire:model="intake.{{ $key }}" class="{{ $in }}" autocomplete="off" @if ($key === 'number') autocapitalize="characters" @endif @error('intake.'.$key) aria-invalid="true" aria-describedby="intake-{{ $key }}-err" @enderror>
                                             @endif
-                                            @error('intake.'.$key)<span class="text-label-s text-error" role="alert">{{ $message }}</span>@enderror
+                                            @error('intake.'.$key)<span id="intake-{{ $key }}-err" class="text-label-s text-error" role="alert">{{ $message }}</span>@enderror
                                         </label>
                                     @endforeach
                                 </div>
                                 <div class="grid gap-3 sm:grid-cols-2">
                                     @foreach (['intakeLicense' => 'Photo of the driver’s license', 'intakeInsurance' => 'Photo of the insurance card'] as $model => $text)
                                         <label class="{{ $lab }}">{{ $text }}
-                                            <input type="file" accept="image/*" capture="environment" wire:model="{{ $model }}" class="text-label-m text-ink file:mr-3 file:rounded-full file:border-0 file:bg-surface file:px-4 file:py-2 file:text-label-m file:font-medium">
+                                            <input type="file" accept="image/jpeg,image/png" capture="environment" wire:model="{{ $model }}" class="text-label-m text-ink file:mr-3 file:rounded-full file:border-0 file:bg-surface file:px-4 file:py-2 file:text-label-m file:font-medium">
                                             <span wire:loading wire:target="{{ $model }}" class="text-label-s text-ink-secondary">Uploading…</span>
                                             @error($model)<span class="text-label-s text-error" role="alert">{{ $message }}</span>@enderror
                                         </label>

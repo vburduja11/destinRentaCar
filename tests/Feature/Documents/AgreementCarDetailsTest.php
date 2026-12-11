@@ -3,11 +3,13 @@
 use App\Domain\Agreements\AgreementStatus;
 use App\Domain\Documents\DocumentKind;
 use App\Domain\Documents\Documents;
+use App\Domain\Drivers\DriverStatus;
 use App\Domain\Inspections\Fuel;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
 use App\Domain\Inspections\InspectionStatus;
 use App\Models\Document;
+use App\Models\Driver;
 use App\Models\Inspection;
 use App\Models\Vehicle;
 use App\Models\VehicleClass;
@@ -71,4 +73,22 @@ it('fits the terms on one page in two columns: the agreement is 3 pages, signatu
 
     expect(preg_match_all('#/Type\s*/Page[^s]#', $pdf))->toBe(3)
         ->and(agreementText($this->r, $this->agreement))->toContain('Terms on page 2. Signatures on page 3.');
+});
+
+// Owner, Dec 10: the agreement PDF shows the full date of birth, license and policy numbers, and the city.
+it('prints the renter\'s full DOB, license and policy numbers and the home city, readable', function () {
+    $driver = Driver::create([
+        'customer_id' => $this->r->customer_id, 'name' => 'Jordan A. Reyes', 'dob' => '1990-04-02',
+        'address' => '100 Example St', 'address_city' => 'Springfield', 'address_state' => 'Illinois, USA', 'address_zip' => '62701',
+        'license_number' => 'R123-4567-8901', 'license_state' => 'Illinois, USA', 'license_expires' => '2030-01-01',
+        'insurer' => 'Example Mutual', 'policy_number' => 'EM-9988-7766', 'status' => DriverStatus::Approved,
+    ]);
+    $this->r->drivers()->attach($driver, ['role' => 'main']);
+
+    $text = agreementText($this->r->fresh(), $this->agreement);
+
+    expect($text)->toContain('Date of birth Apr 2, 1990')->toContain("Driver's license no. R123-4567-8901")
+        ->toContain('Policy no. EM-9988-7766')->toContain('100 Example St')->toContain('City Springfield')->toContain('State / ZIP IL 62701')
+        ->and($driver->homeAddress())->toBe('100 Example St, Springfield, IL 62701')
+        ->and(app(Documents::class)->html(DocumentKind::Agreement, $this->r->fresh(), $this->agreement))->toContain('.grid .k { font-size: 6.2pt;');
 });

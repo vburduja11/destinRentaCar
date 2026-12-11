@@ -88,6 +88,11 @@ class DriverReview
         if ($missing !== []) {
             throw ValidationException::withMessages(['checks' => 'Tick every check before approving: '.implode(', ', array_map(fn ($k) => strtolower(self::CHECKS[$k]), $missing)).'.']);
         }
+        // fix/input-validation: never approve a document that has run out or ends before the trip.
+        $problems = app(DocumentValidity::class)->approvalProblems($driver);
+        if ($problems !== []) {
+            throw ValidationException::withMessages(['checks' => implode(' ', $problems)]);
+        }
         $this->decide($driver, $by, DriverStatus::Approved, null, array_values(array_intersect(array_keys($this->checklist()), $ticked)), 'Driver approved');
     }
 

@@ -55,7 +55,7 @@ final readonly class BookingStatus
         if ($r->changes()->where('status', ChangeStatus::Requested)->exists()) {
             return new self('Change requested', 'info', 'change_requested');
         }
-        if ($r->drivers()->whereIn('status', [DriverStatus::Pending, DriverStatus::NeedsPhoto, DriverStatus::Rejected, DriverStatus::Draft])->exists()) {
+        if ($r->drivers()->whereIn('status', [DriverStatus::Pending, DriverStatus::NeedsPhoto, DriverStatus::Rejected, DriverStatus::Expired, DriverStatus::Draft])->exists()) {
             return new self('License review', 'warning', 'license_review');
         }
         $agreement = $r->agreements()->where('status', '!=', AgreementStatus::Voided)->latest('id')->first();

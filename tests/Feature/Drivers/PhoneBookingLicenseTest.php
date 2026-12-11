@@ -24,7 +24,7 @@ beforeEach(function () {
     $this->phone = app(PhoneBookings::class)->book(TripRequest::fromLocal($this->mustang, '2027-06-11 10:00', '2027-06-14 10:00', $office, $office),
         new Renter('Sam R. Ortiz', 'sam.ortiz@example.com', '(555) 555-0188'), manager());
     $this->details = ['name' => 'Sam R. Ortiz', 'dob' => '1990-04-02', 'number' => 'O123-456-78-901-0', 'state' => 'Florida, USA',
-        'expires' => '2030-04-02', 'address' => '12 Sample St, Miramar Beach, FL 32550', 'insurer' => 'Sample Mutual', 'policy' => 'POL-555-1234', 'insuranceExpires' => '2027-12-31'];
+        'expires' => '2030-04-02', 'address' => '12 Sample St', 'city' => 'Miramar Beach', 'homeState' => 'Florida, USA', 'zip' => '32550', 'insurer' => 'Sample Mutual', 'policy' => 'POL-555-1234', 'insuranceExpires' => '2027-12-31'];
 });
 
 it('asks the renter of a phone booking for the license on Manage My Booking', function () {

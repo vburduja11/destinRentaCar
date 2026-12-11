@@ -140,7 +140,7 @@ class DemoBookingsSeeder extends Seeder
                 $office = Place::location(Location::query()->where('code', 'office')->firstOrFail());
                 $phone = app(PhoneBookings::class)->book(
                     TripRequest::fromLocal(VehicleClass::query()->where('slug', 'ford-transit-cargo')->firstOrFail(), $at(0, '16:30'), $at(4, '16:30'), $office, $office),
-                    new Renter('Kris D. Lane', 'kris.lane@example.com', '(555) 555-0164'), $this->staff);
+                    new Renter('Kris D. Lane', 'kris.lane@example.com', '(850) 555-0164'), $this->staff);
                 app(PayLinks::class)->send($phone, $this->staff);
 
                 // Cars already assigned to tomorrow's pickups, so the calendar shows them on their units.
@@ -183,7 +183,7 @@ class DemoBookingsSeeder extends Seeder
         $draft = $this->driver($name, DriverStatus::Draft);
         $hold->update(['driver_id' => $draft->id]);
 
-        $intent = app(Checkout::class)->start($hold->fresh(), new Renter($name, $email, '(555) 010-'.str_pad((string) random_int(100, 999), 4, '0', STR_PAD_LEFT)));
+        $intent = app(Checkout::class)->start($hold->fresh(), new Renter($name, $email, '(850) 555-'.str_pad((string) random_int(100, 999), 4, '0', STR_PAD_LEFT)));
         if ($this->gateway instanceof StripePaymentGateway) {
             $this->gateway->payWithTestCard($intent->id);
         } elseif ($this->gateway instanceof FakePaymentGateway) {
@@ -246,7 +246,7 @@ class DemoBookingsSeeder extends Seeder
         $driver = Driver::create([
             'name' => $name,
             'email' => str($name)->replace('.', '')->slug('.').'@example.com',
-            'phone' => '(555) 010-0'.random_int(100, 999),
+            'phone' => '(850) 555-0'.random_int(100, 999),
             'dob' => '1988-0'.random_int(1, 9).'-1'.random_int(0, 9),
             'address' => random_int(100, 999).' Sample St, Springfield, IL 62701',
             'license_number' => 'S'.random_int(100, 999).'-'.random_int(100, 999).'-'.random_int(10, 99).'-'.random_int(100, 999).'-0',

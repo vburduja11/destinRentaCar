@@ -3,6 +3,11 @@
 namespace App\Filament\Pages;
 
 use App\Domain\Delivery\Place;
+use App\Domain\Drivers\DriverChecks;
+use App\Domain\Input\Emails;
+use App\Domain\Input\Names;
+use App\Domain\Input\Phone;
+use App\Domain\Input\PostalCode;
 use App\Domain\Manage\PayLinks;
 use App\Domain\Payments\Renter;
 use App\Domain\Pricing\PriceQuote;
@@ -68,6 +73,17 @@ class NewBooking extends Page
 
     public string $payBy = 'ipad';
 
+    /** Same name, email and phone checks as the website (fix/input-validation), after trimming and tidying. */
+    private function checkRenter(): void
+    {
+        $this->renter['name'] = Names::clean($this->renter['name']);
+        $this->renter['email'] = Emails::normalise($this->renter['email']);
+        $this->renter['phone'] = trim($this->renter['phone']);
+        [$rules, $messages, $names] = app(DriverChecks::class)
+            ->rules(['name' => 'renter.name', 'email' => 'renter.email', 'phone' => 'renter.phone'], now(), now());
+        $this->validate($rules, $messages, $names);
+    }
+
     public static function canAccess(): bool
     {
         return Auth::user()?->can('reservations.edit') ?? false;
@@ -131,11 +147,7 @@ class NewBooking extends Page
         match ($this->step) {
             1 => $this->checkTrip(),
             2 => $this->classId === null ? $this->addError('classId', 'Pick a car.') : null,
-            4 => $this->validate([
-                'renter.name' => ['required', 'string', 'max:120'],
-                'renter.email' => ['required', 'email', 'max:190'],
-                'renter.phone' => ['required', 'string', 'max:40'],
-            ], [], ['renter.name' => 'name', 'renter.email' => 'email', 'renter.phone' => 'phone']),
+            4 => $this->checkRenter(),
             default => null,
         };
         if ($this->getErrorBag()->isEmpty()) {
@@ -176,7 +188,7 @@ class NewBooking extends Page
             return;
         }
         try {
-            $r = $bookings->book($trip, new Renter(trim($this->renter['name']), mb_strtolower(trim($this->renter['email'])), trim($this->renter['phone'])), $user, $this->source);
+            $r = $bookings->book($trip, new Renter($this->renter['name'], $this->renter['email'], Phone::toE164($this->renter['phone']) ?? $this->renter['phone']), $user, $this->source);
         } catch (ValidationException $e) {
             $this->addError('book', (string) collect($e->errors())->flatten()->first());
 
@@ -193,7 +205,7 @@ class NewBooking extends Page
 
     private function checkTrip(): void
     {
-        if ($this->pickupPlace === 'custom' && ! preg_match('/^\d{5}$/', $this->zip)) {
+        if ($this->pickupPlace === 'custom' && ! PostalCode::valid($this->zip)) {
             $this->addError('zip', 'Enter the 5-digit ZIP of the delivery address.');
 
             return;

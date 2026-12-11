@@ -92,7 +92,7 @@ it('books a phone renter in five steps at online prices, then sends the pay link
         ->set('classId', $this->mustang->id)->call('next')->assertSet('step', 3)
         ->call('setQty', $this->cooler->id, 1)->call('next')->assertSet('step', 4)
         ->call('next')->assertHasErrors(['renter.name', 'renter.email', 'renter.phone'])
-        ->set('renter', ['name' => 'Morgan Patel', 'email' => 'Morgan.Patel@example.com', 'phone' => '(555) 555-0101'])
+        ->set('renter', ['name' => 'Morgan Patel', 'email' => 'Morgan.Patel@example.com', 'phone' => '(850) 555-0101'])
         ->call('next')->assertSet('step', 5)
         ->assertSee('Price check')->assertSee('Same rules as online')->assertSee('Rental total')
         ->set('payBy', 'link')->call('book');

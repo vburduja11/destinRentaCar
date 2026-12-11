@@ -5,7 +5,7 @@
         <div class="lines">
             <div class="b">{{ $r->customer?->name }}</div>
             <div class="ink2">{{ $r->customer?->email }}</div>
-            <div class="ink2">{{ $r->customer?->phone }}</div>
+            <div class="ink2">{{ $r->customer?->phoneDisplay() }}</div>
             <div class="ink2">Home address as on driver's license on file</div>
         </div>
     </td>

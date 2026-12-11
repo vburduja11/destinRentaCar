@@ -7,7 +7,7 @@
     $steps = app(\App\Domain\Site\HowItWorks::class)->steps();
     $bring = [
         ['license', 'Valid driver’s license', 'The same one you uploaded. It must not expire before your return date.'],
-        ...($insuranceCard ? [['shield', 'Your insurance card', 'The card you uploaded when you booked.']] : []),
+        ['shield', 'Your insurance card', 'The card you uploaded when you booked.'],
         ['card', 'The card you paid with', 'Bring the same card you used to book.'],
         ['user', 'Every driver', 'Each driver shows a license and meets the minimum age.'],
     ];
