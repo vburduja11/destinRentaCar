@@ -23,7 +23,7 @@ ssh_reachable
 
 if [ "${1:-}" = "--seed" ]; then
     say "Seeding settings, roles, the Owner and the catalog (no sample data) on $TARGET"
-    remote "grep -Eq '^ADMIN_EMAIL=.+' '$DEPLOY_PATH/shared/.env' && grep -Eq '^ADMIN_PASSWORD=.+' '$DEPLOY_PATH/shared/.env'" \
+    remote_q "grep -Eq '^ADMIN_EMAIL=.+' '$DEPLOY_PATH/shared/.env' && grep -Eq '^ADMIN_PASSWORD=.+' '$DEPLOY_PATH/shared/.env'" \
         || fail "Set ADMIN_EMAIL and ADMIN_PASSWORD in $DEPLOY_PATH/shared/.env first (the Owner login), then run this again."
     remote_script seed "$DEPLOY_PATH" "$DEPLOY_PHP" || fail "Seeding failed (see above)."
 
@@ -53,7 +53,7 @@ else
     say "shared/.env already exists: left as it is."
 fi
 
-if remote "grep -q '^APP_KEY=base64:' '$DEPLOY_PATH/shared/.env'"; then
+if remote_q "grep -q '^APP_KEY=base64:' '$DEPLOY_PATH/shared/.env'"; then
     say "APP_KEY is already set: left as it is (changing it would make encrypted data unreadable)."
 else
     say "Generating APP_KEY (php artisan key:generate --show) into shared/.env"
@@ -64,7 +64,7 @@ else
     say "APP_KEY set. Copy it from shared/.env into the owner's password manager."
 fi
 
-if remote "crontab -l 2>/dev/null | grep 'artisan schedule:run' >/dev/null"; then
+if remote_q "crontab -l 2>/dev/null | grep 'artisan schedule:run' >/dev/null"; then
     say "Cron line already installed."
 elif ask "Install the cron line now? ($CRON_LINE)"; then
     printf '%s\n' "$CRON_LINE" | remote "(crontab -l 2>/dev/null; cat) | crontab -" && say "Cron line installed."

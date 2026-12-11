@@ -37,8 +37,9 @@ if [ -n "${DEPLOY_SSH_KEY:-}" ]; then
 fi
 TARGET="${DEPLOY_USER}@${DEPLOY_HOST}"
 
-# remote 'command'  runs one command on the server.
+# remote 'command'  runs one command on the server; stdin goes to it (for uploads). remote_q: no stdin.
 remote() { ssh "${SSH_OPTS[@]}" "$TARGET" "$@"; }
+remote_q() { ssh -n "${SSH_OPTS[@]}" "$TARGET" "$@"; }
 
 # remote_script <subcommand> [args…]  streams scripts/deploy/remote.sh from FILE (default: this checkout) and runs it.
 remote_script() {
@@ -49,5 +50,5 @@ remote_script() {
 }
 
 ssh_reachable() {
-    remote true 2>/dev/null || fail "SSH to $TARGET on port $DEPLOY_PORT failed. Connect once by hand to accept the host key and check your key: ssh -p $DEPLOY_PORT $TARGET"
+    remote_q true 2>/dev/null || fail "SSH to $TARGET on port $DEPLOY_PORT failed. Connect once by hand to accept the host key and check your key: ssh -p $DEPLOY_PORT $TARGET"
 }
