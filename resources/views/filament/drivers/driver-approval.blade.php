@@ -78,16 +78,20 @@
                     <dl class="flex flex-col">
                         @foreach (array_filter([
                             'Name on booking' => $driver->name,
+                            // fix/input-validation: typed by the renter; a difference is flagged, never blocked.
+                            'Name on license' => $driver->license_name ? $driver->license_name.(in_array('license_name', $driver->review_flags ?? [], true) ? ' · does not match the booking' : '') : null,
                             'Date of birth' => $driver->maskedDob().($tooYoung ? ' · under the minimum age' : ''),
                             'License' => $driver->maskedLicense().' · '.$driver->license_state,
                             'Issued / expires' => ($driver->license_issued ? $driver->license_issued->format('M j, Y').' → ' : 'Expires ').$driver->license_expires->format('M j, Y').($expiresBeforeReturn ? ' · ends before the return' : ''),
                             'Home address' => $driver->address,
                             'Insurance' => $driver->insurer ? $driver->insurer.($driver->maskedPolicy() ? ' · policy '.$driver->maskedPolicy() : '') : 'Not given',
+                            'Name on policy' => $driver->insured_name ? $driver->insured_name.(in_array('insured_name', $driver->review_flags ?? [], true) ? ' · does not match a driver' : '') : null,
                             'Insurance ends' => $driver->insurance_expires ? $driver->insurance_expires->format('M j, Y').($insuranceEndsEarly ? ' · ends before the return' : '') : 'Not recorded yet',
                         ], fn ($v) => $v !== null) as $label => $value)
                             <div class="flex gap-4 border-b border-border py-2.5 last:border-b-0">
                                 <dt class="w-[130px] shrink-0 text-label-m text-ink-secondary">{{ $label }}</dt>
-                                <dd @class(['text-label-m font-medium', 'text-error' => str_contains($value, 'under the minimum') || str_contains($value, 'ends before'), 'text-ink' => ! (str_contains($value, 'under the minimum') || str_contains($value, 'ends before'))])>{{ $value }}</dd>
+                                @php($bad = str_contains($value, 'under the minimum') || str_contains($value, 'ends before') || str_contains($value, 'does not match'))
+                                <dd @class(['text-label-m font-medium', 'text-error' => $bad, 'text-ink' => ! $bad])>{{ $value }}</dd>
                             </div>
                         @endforeach
                     </dl>

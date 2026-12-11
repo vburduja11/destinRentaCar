@@ -27,7 +27,7 @@
     $icon = 'flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-gulf-deep';
     $row = 'flex items-center gap-3 border-t border-border pt-4 first:border-0 first:pt-0';
     $outline = 'drc-press inline-flex h-11 shrink-0 items-center gap-2 rounded-full border-[1.5px] border-border-strong px-5 text-button-m font-semibold text-ink hover:bg-subtle';
-    $needsPhoto = $drivers->first(fn ($d) => $d->status === DriverStatus::NeedsPhoto);
+    $needsPhoto = $drivers->first(fn ($d) => in_array($d->status, [DriverStatus::NeedsPhoto, DriverStatus::Expired], true));
     $perDay = is_int($driverFee) ? Money::format($driverFee).($driverPer === 'trip' ? ' per trip' : ' per day') : 'Price on request';
     $depositStep = match (true) {
         $deposit === null || $deposit->status === DepositStatus::Scheduled => 1,
@@ -42,7 +42,7 @@
         $canChange ? ['plus', 'Add extras', 'Seats, beach gear and more', route('manage.add', ['number' => $r->number, 'only' => 'extras']), true] : null,
         $canChange ? ['user', 'Add a driver', $perDay, route('manage.add', $r->number), true] : null,
         $drivers->isEmpty() && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true) ? ['upload', 'Send your license', 'License and insurance card, checked by our team', route('manage.license', $r->number), 'todo'] : null,
-        $needsPhoto ? ['upload', 'Upload license photo', \Illuminate\Support\Str::before($needsPhoto->name, ' ').'’s photo needs replacing', route('manage.photo', [$r->number, $needsPhoto->public_id]), 'todo'] : null,
+        $needsPhoto ? ['upload', 'Upload license photo', \Illuminate\Support\Str::before($needsPhoto->name, ' ').($needsPhoto->status === DriverStatus::Expired ? '’s document ends before the trip' : '’s photo needs replacing'), route('manage.photo', [$r->number, $needsPhoto->public_id]), 'todo'] : null,
         ($deposit === null || in_array($deposit->status, [DepositStatus::Scheduled, DepositStatus::Failed, DepositStatus::Expired], true)) && in_array($r->status, [ReservationStatus::PendingPayment, ReservationStatus::Confirmed], true)
             ? ['receipt', 'Use another card for the deposit', $r->deposit_card_last4 ? 'Deposit hold goes on '.ucfirst((string) $r->deposit_card_brand).' ending '.$r->deposit_card_last4 : 'The refundable hold placed at pickup', route('manage.deposit-card', $r->number), true] : null,
         $agreementUrl ? ['sign', 'Sign agreement online', 'Or sign at pickup', $agreementUrl, true] : null,
@@ -159,6 +159,7 @@
                                 DriverStatus::Approved => ['License approved', 'success'],
                                 DriverStatus::Pending, DriverStatus::Draft => ['License check pending', 'info'],
                                 DriverStatus::NeedsPhoto => ['Needs a new photo', 'warning'],
+                                DriverStatus::Expired => ['Expired · send a new one', 'warning'],
                                 DriverStatus::Rejected => ['Not approved · call us', 'error'],
                             };
                         @endphp
@@ -166,7 +167,7 @@
                             <span class="{{ $icon }}"><x-site-user class="size-4" aria-hidden="true" /></span>
                             <div class="min-w-[150px] flex-1"><p class="text-body-m font-medium text-ink">{{ $d->name }}</p><p class="text-caption text-ink-secondary">{{ $d->pivot->role === 'main' ? 'Main renter' : 'Additional driver' }}{{ $d->license_state ? ' · '.\Illuminate\Support\Str::before($d->license_state, ',').' license' : '' }}</p></div>
                             <span class="flex items-center gap-1.5 rounded-full px-3 py-1 text-caption font-medium max-sm:ml-12 {{ $tone($badge[1]) }}">@if ($badge[1] === 'success')<x-site-check class="size-3.5" aria-hidden="true" />@elseif ($badge[1] === 'warning')<x-site-clock class="size-3.5" aria-hidden="true" />@endif{{ $badge[0] }}</span>
-                            @if ($d->status === DriverStatus::NeedsPhoto)
+                            @if (in_array($d->status, [DriverStatus::NeedsPhoto, DriverStatus::Expired], true))
                                 <a href="{{ route('manage.photo', [$r->number, $d->public_id]) }}" class="{{ $outline }} max-sm:ml-12">Upload photo<x-site-arrow-right class="size-4" aria-hidden="true" /></a>
                             @endif
                         </li>

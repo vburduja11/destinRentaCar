@@ -1,4 +1,4 @@
-{{-- Money › SEO health: one row per public page, its problems or "OK". --}}
+{{-- Agency › SEO health: one row per public page, its problems or "OK", and the name/address/phone check. --}}
 <x-filament-panels::page>
     @if (! $checked)
         <section class="drc-card p-6 text-admin-body text-ink-secondary">No check has run yet. Press “Run check now”.</section>
@@ -7,6 +7,25 @@
             <x-filament::icon :icon="$issues === 0 ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-triangle'" class="size-6 shrink-0" />
             <p class="font-medium">{{ $issues === 0 ? 'All clear: '.$pages->count().' pages, no problems found.' : $issues.' '.str('problem')->plural($issues).' on '.$pages->filter(fn ($p) => $p['issues'] !== [])->count().' of '.$pages->count().' pages.' }}</p>
         </section>
+        @if ($nap !== [])
+            <section class="drc-card overflow-x-auto" aria-labelledby="nap-title">
+                <h2 id="nap-title" class="px-5 pt-4 text-label-m font-semibold text-ink">Name, address and phone (local SEO)</h2>
+                <p class="px-5 pt-1 text-label-s text-ink-secondary">Must read exactly as in Settings › Business details everywhere.</p>
+                <table class="mt-2 w-full min-w-[560px] text-left">
+                    <thead class="text-label-s text-ink-secondary"><tr class="border-b border-border"><th scope="col" class="px-5 py-2 font-medium">Where</th><th scope="col" class="px-5 py-2 font-medium">Name</th><th scope="col" class="px-5 py-2 font-medium">Address</th><th scope="col" class="px-5 py-2 font-medium">Phone</th></tr></thead>
+                    <tbody class="text-admin-body">
+                        @foreach ($nap as $row)
+                            <tr class="border-t border-border first:border-t-0">
+                                <th scope="row" class="px-5 py-2.5 font-medium text-ink"><a class="hover:underline" href="{{ $row['url'] }}" target="_blank" rel="noopener">{{ $row['source'] }}</a></th>
+                                @foreach (['name', 'address', 'phone'] as $k)
+                                    <td @class(['px-5 py-2.5', 'text-ink-secondary' => $row[$k], 'font-medium text-error' => ! $row[$k]])>{{ $row[$k] ? 'Matches' : 'Missing or different' }}</td>
+                                @endforeach
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </section>
+        @endif
         <section class="drc-card overflow-x-auto" aria-label="Pages checked">
             <table class="w-full min-w-[720px] text-left">
                 <thead class="text-label-s text-ink-secondary">

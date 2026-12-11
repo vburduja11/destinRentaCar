@@ -8,7 +8,7 @@
         <nav aria-label="Breadcrumb" class="mb-3 px-1 text-caption text-ink-muted lg:px-10"><a href="{{ route('home') }}" class="hover:text-ink">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Cars</span></nav>
         <section data-index-hero class="flex max-w-[880px] flex-col px-1 pt-4 lg:px-10 lg:pt-10" aria-labelledby="cars-title">
             <p class="inline-flex w-fit items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-label-s font-medium text-gulf-deep lg:text-label-m"><x-site-car class="size-4" aria-hidden="true" />Destin · Miramar Beach · 30A</p>
-            <h1 id="cars-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]">Cars, vans and golf carts <span class="text-gulf-deep">for rent in Destin, FL</span></h1>
+            <h1 id="cars-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]"><x-site::seo-h1>Cars, vans and golf carts <span class="text-gulf-deep">for rent in Destin, FL</span></x-site::seo-h1></h1>
             <p class="mt-4 max-w-[640px] text-body-m text-ink-secondary lg:text-body-l">From a sedan for two to a van for the whole family. Pick a type to see the cars.</p>
             <div class="mt-6 flex flex-col gap-3 sm:flex-row">
                 <x-site::button :href="route('book')" size="lg">Check availability</x-site::button>
@@ -20,6 +20,7 @@
     </div>
 
     <div class="mx-auto flex max-w-[1440px] flex-col gap-14 px-5 pb-20 pt-12 lg:gap-20 lg:px-20 lg:pt-16">
+        <x-site::quick-answer :updated="$updated ?? null" class="!mt-0" />
         <section aria-label="Car types">
             <ul class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
                 @foreach ($types as $type)
@@ -39,17 +40,6 @@
                     </li>
                 @endforeach
             </ul>
-        </section>
-
-        <section class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-start lg:gap-14" aria-labelledby="answer-title" x-reveal>
-            <div class="flex flex-col gap-3">
-                <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">Quick answer</p>
-                <h2 id="answer-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[36px] lg:leading-[42px]">What you can rent</h2>
-            </div>
-            <div class="[&_[data-quick-answer]]:mt-0">
-                <x-site::quick-answer>{{ $facts->name() }} rents {{ $classesAll->count() }} kinds of vehicle{{ $all ? ' from '.$all.' a day' : '' }}. Pick up free at our office at {{ $facts->address() }}{{ $airports->isNotEmpty() ? ', at '.$airports->map(fn ($l) => strtoupper($l->code))->join(', ', ' and ').' '.\Illuminate\Support\Str::plural('airport', $airports->count()) : '' }}, or have it brought to your hotel, home or vacation rental.</x-site::quick-answer>
-                <x-site::last-updated :updated="$updated" />
-            </div>
         </section>
     </div>
 

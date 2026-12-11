@@ -114,7 +114,7 @@
                                     <td class="{{ $td }} tabular-nums">{{ Money::format($d->kept_cents) }}</td>
                                     <td class="{{ $td }} tabular-nums">{{ Money::format($d->amount_cents - $d->kept_cents) }}</td>
                                     <td class="{{ $td }} text-ink-secondary">{{ $d->settle_reason }}</td>
-                                    <td class="{{ $td }} text-ink-secondary">{{ LocalTime::format($d->settled_at, 'M j, g:i A') }}{{ $d->settler ? ' · '.$d->settler->name : '' }}</td>
+                                    <td class="{{ $td }} text-ink-secondary">{{ $d->settled_at ? LocalTime::format($d->settled_at, 'M j, g:i A') : '—' }}{{ $d->settler ? ' · '.$d->settler->name : '' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>

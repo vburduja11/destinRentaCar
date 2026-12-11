@@ -76,6 +76,7 @@ it('shows the steps still needed in red at the top (screenshot)', function () {
 });
 
 it('turns an iPhone HEIC photo into a JPEG in the browser before it uploads', function () {
+    setPolicy('uploads.min_short_side_px', 100); // the sample HEIC is small; this test is about the format
     $heic = base64_encode((string) file_get_contents(base_path('tests/fixtures/license.heic')));
     $page = visit($this->open)->resize(1440, 900);
     $page->navigate(route('manage.photo', [$this->reservation->number, $this->sam->public_id], false))->assertSee('Upload a new photo');

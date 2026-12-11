@@ -59,7 +59,7 @@
 
     $steps = [
         ['calendar', 'Book online', 'Choose your dates, a car and where we meet you.'],
-        ['sign', 'Paperwork done online', 'Upload your license'.($insuranceCard ? ' and insurance card' : '').'. Our team checks it and you sign online.'],
+        ['sign', 'Paperwork done online', 'Upload your license and insurance card. Our team checks it and you sign online.'],
         ['user', 'Meet and drive', $airports !== []
             ? 'At the airport, one of our team gives you the keys.'.($office ? ' At our office we meet you in person.' : '')
             : 'We meet you in person, give you the keys and you are on your way.'],
@@ -75,7 +75,7 @@
         <section class="mx-auto max-w-[1440px] px-5 pb-8 pt-4 lg:px-20 lg:pb-12 lg:pt-14" aria-labelledby="delivery-title">
             <div class="flex max-w-[760px] flex-col">
                 <p class="inline-flex w-fit items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-label-s font-medium text-gulf-deep lg:text-label-m"><x-site-delivery class="size-4" aria-hidden="true" />Delivery &amp; pickup</p>
-                <h1 id="delivery-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]">We meet you <span class="text-gulf-deep">where your trip starts.</span></h1>
+                <h1 id="delivery-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]"><x-site::seo-h1>We meet you <span class="text-gulf-deep">where your trip starts.</span></x-site::seo-h1></h1>
                 <p class="mt-4 max-w-[600px] text-body-m text-ink-secondary lg:text-body-l">{{ $intro }}</p>
                 <div class="mt-6 flex flex-col gap-3 sm:flex-row">
                     <x-site::button :href="route('book')" size="lg">Find a car</x-site::button>
@@ -88,13 +88,15 @@
                     @if ($airports !== [])<li class="flex items-center gap-1.5 text-label-s font-medium text-ink-secondary"><x-site-check class="size-4 text-gulf-deep" aria-hidden="true" />We meet you at the airport</li>@endif
                     <li class="flex items-center gap-1.5 text-label-s font-medium text-ink-secondary"><x-site-check class="size-4 text-gulf-deep" aria-hidden="true" />Pickup and return can differ</li>
                 </ul>
-                <x-site::last-updated class="!mt-4" />
             </div>
         </section>
 
+        {{-- Direct answer and facts (SEO phase 2) --}}
+        <div class="mx-auto max-w-[1440px] px-5 pb-10 lg:px-20 lg:pb-16"><x-site::quick-answer class="!mt-0" /></div>
+
         {{-- 02 Our area: the coast map --}}
         <section class="mx-auto max-w-[1440px] lg:px-20 lg:pb-24" aria-labelledby="area-title">
-            <h2 id="area-title" class="sr-only">Our area</h2>
+            <h2 id="area-title" class="sr-only">Where do you deliver?</h2>
             <div class="relative overflow-hidden bg-gulf-800 lg:rounded-[32px] lg:shadow-md" x-reveal>
                 <div class="drc-coast h-[420px] overflow-x-auto overflow-y-hidden overscroll-x-contain lg:h-auto lg:overflow-visible" x-init="if (window.innerWidth < 1024) $el.scrollLeft = $el.scrollWidth * 0.32 - $el.clientWidth / 2" tabindex="0" aria-label="Coast map, scrolls sideways">
                     <x-site::coast-map :codes="$codes" class="-mt-4 block h-auto w-[1000px] max-w-none lg:mt-0 lg:w-full" />
@@ -134,7 +136,7 @@
         <section class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-12 lg:gap-8 lg:px-20 lg:pt-6" aria-labelledby="places-title">
             <div class="flex flex-col gap-3" x-reveal>
                 <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">Places</p>
-                <h2 id="places-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[36px] lg:leading-[42px]">Pick up here. Return there.</h2>
+                <h2 id="places-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[36px] lg:leading-[42px]">Can I pick up in one place and return in another?</h2>
             </div>
             <ul @class(['grid gap-3 sm:grid-cols-2 lg:gap-4', 'lg:grid-cols-5' => count($cards) === 5, 'lg:grid-cols-4' => count($cards) === 4, 'lg:grid-cols-3' => count($cards) <= 3])>
                 @foreach ($cards as $i => $c)
@@ -163,7 +165,7 @@
     <section class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-16 lg:gap-8 lg:px-20 lg:pt-24" aria-labelledby="how-title">
         <div class="flex flex-col gap-3" x-reveal>
             <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">How it works</p>
-            <h2 id="how-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[36px] lg:leading-[42px]">Three simple steps</h2>
+            <h2 id="how-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[36px] lg:leading-[42px]">How does delivery work?</h2>
         </div>
         <ol class="grid gap-4 lg:grid-cols-3 lg:gap-5">
             @foreach ($steps as $i => [$icon, $title, $text])
@@ -185,7 +187,7 @@
     <section class="mx-auto flex max-w-[1440px] flex-col gap-5 px-5 pb-16 pt-16 lg:flex-row lg:gap-16 lg:px-20 lg:pb-24 lg:pt-24" aria-labelledby="dq-title">
         <div class="flex shrink-0 flex-col gap-4 lg:w-[360px]" x-reveal>
             <p class="hidden text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep lg:block">Questions</p>
-            <h2 id="dq-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[46px]">Delivery questions</h2>
+            <h2 id="dq-title" class="text-[28px] font-semibold leading-[34px] tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[46px]">What do people ask about delivery?</h2>
             <a href="{{ route('faq') }}" class="group hidden w-fit items-center gap-1.5 text-label-m font-medium text-gulf-deep lg:flex">All questions <x-site-arrow-right class="size-4 transition-transform duration-quick group-hover:translate-x-0.5" aria-hidden="true" /></a>
         </div>
         @if ($faqs !== [])

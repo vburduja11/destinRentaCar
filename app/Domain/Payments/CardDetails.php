@@ -11,6 +11,8 @@ final readonly class CardDetails
         public ?int $expMonth = null,
         public ?int $expYear = null,
         public ?string $funding = null,
+        /** The name Stripe returns with the card (wallets and billing details): compared, never stored. */
+        public ?string $holderName = null,
     ) {}
 
     /** "Visa ending 4242" */

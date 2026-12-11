@@ -12,7 +12,6 @@ final class HowItWorks
     /** @return list<array{key: string, title: string, icon: string, text: string, points: list<array{0: string, 1: string}>}> */
     public function steps(): array
     {
-        $insuranceCard = (bool) $this->policy->get('drivers.insurance_card_required');
         $prefix = (string) ($this->policy->get('numbering.booking_prefix') ?? 'DRC-');
         $airports = array_intersect(['vps', 'ecp', 'dts'], (array) ($this->policy->get('delivery.places') ?? [])) !== [];
         $depositWhen = $this->depositWhen();
@@ -25,8 +24,8 @@ final class HowItWorks
             ],
             [
                 'key' => 'Get ready', 'title' => 'Paperwork done before you arrive', 'icon' => 'license',
-                'text' => 'Upload a photo of your driver’s license'.($insuranceCard ? ' and your insurance card' : '').'. Our team checks it by hand, then you sign the rental agreement online. Your '.$prefix.' booking number arrives by email.',
-                'points' => [['upload', $insuranceCard ? 'License and insurance card' : 'Driver’s license photo'], ['license', 'Checked by our team'], ['sign', 'Sign the agreement online']],
+                'text' => 'Upload a photo of your driver’s license and your insurance card. Our team checks it by hand, then you sign the rental agreement online. Your '.$prefix.' booking number arrives by email.',
+                'points' => [['upload', 'License and insurance card'], ['license', 'Checked by our team'], ['sign', 'Sign the agreement online']],
             ],
             [
                 'key' => 'Pick up', 'title' => 'Pick up your car',

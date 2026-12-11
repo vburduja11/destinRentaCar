@@ -1,7 +1,7 @@
 <?php
 
 use App\Domain\Site\Seo\SeoHealth;
-use App\Filament\Pages\SeoHealthPage;
+use App\Filament\Clusters\Agency\Pages\SeoHealthPage;
 use Database\Seeders\AirportHandoffSampleSeeder;
 use Database\Seeders\FleetCatalogSeeder;
 use Database\Seeders\SamplePricesSeeder;
@@ -43,11 +43,15 @@ it('passes every public page today and saves the result for the panel', function
         ->and(collect($report['pages'])->pluck('url'))->toContain(url('/cars/suv-rental'));
 });
 
-it('shows the last check to owners and managers only', function () {
+it('shows the last check, with the name/address/phone check, to the agency only (phase 2)', function () {
     $this->artisan('seo:health')->assertSuccessful()->execute();
 
-    Livewire::actingAs(owner())->test(SeoHealthPage::class)
-        ->assertOk()->assertSee('SEO health')->assertSee('All clear')->assertSee(url('/cars/suv-rental'));
+    Livewire::actingAs(agency())->test(SeoHealthPage::class)
+        ->assertOk()->assertSee('SEO health')->assertSee('All clear')->assertSee(url('/cars/suv-rental'))
+        ->assertSee('Name, address and phone')->assertDontSee('Missing or different');
 
-    $this->actingAs(counterStaff())->get(SeoHealthPage::getUrl())->assertForbidden();
+    $this->actingAs(agency());
+    $url = SeoHealthPage::getUrl();
+    $this->actingAs(owner())->get($url)->assertForbidden();
+    $this->actingAs(counterStaff())->get($url)->assertForbidden();
 });

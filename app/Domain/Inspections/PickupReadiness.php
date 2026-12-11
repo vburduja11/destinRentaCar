@@ -5,6 +5,7 @@ namespace App\Domain\Inspections;
 use App\Domain\Agreements\AgreementStatus;
 use App\Domain\Deposits\DepositPlanner;
 use App\Domain\Deposits\DepositStatus;
+use App\Domain\Drivers\DriverChecks;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Reservations\ReservationStatus;
 use App\Domain\Settings\Policy;
@@ -49,6 +50,18 @@ final class PickupReadiness
             $missing['license:'.$driver->id] = $blocked
                 ? "License not approved for {$driver->name} (no pickup until approved)"
                 : "License not approved for {$driver->name} (check it now in Driver approval)";
+        }
+
+        // fix/input-validation: every booking needs the renter's own insurance, on file and running past the trip.
+        $main = $reservation->drivers()->wherePivot('role', 'main')->first();
+        if ($main !== null) {
+            if ($main->image('insurance') === null) {
+                $missing['insurance'] = "No insurance card on file for {$main->name}";
+            } elseif ($main->insurance_expires === null) {
+                $missing['insurance'] = "Insurance end date not recorded for {$main->name}";
+            } elseif ($main->insurance_expires->lt(app(DriverChecks::class)->validFrom($reservation->return_at))) {
+                $missing['insurance'] = "Insurance for {$main->name} ends before the trip does";
+            }
         }
 
         $agreement = $reservation->agreements()->where('status', '!=', AgreementStatus::Voided)->first();

@@ -24,7 +24,7 @@
                     <h1 class="text-[32px] font-semibold leading-10 tracking-[-0.02em] text-ink">{{ $c->name }}</h1>
                     @if ($c->isBlocked())<x-status-badge tone="error" label="Blocked" />@endif
                 </div>
-                <p class="text-h5 text-ink-secondary">Customer since {{ LocalTime::format($c->created_at, 'Y') }} · {{ $trips->count() }} {{ str('trip')->plural($trips->count()) }} · {{ $c->email }}{{ $c->phone ? ' · '.$c->phone : '' }}</p>
+                <p class="text-h5 text-ink-secondary">Customer since {{ LocalTime::format($c->created_at, 'Y') }} · {{ $trips->count() }} {{ str('trip')->plural($trips->count()) }} · {{ $c->email }}{{ $c->phone ? ' · '.$c->phoneDisplay() : '' }}</p>
             </div>
         </div>
     </div>
@@ -94,7 +94,7 @@
                     <div class="{{ $row }}"><dt class="text-ink-secondary">Date of birth</dt><dd>{{ $revealed ? $driver->dob : $driver->maskedDob() }}</dd></div>
                     <div class="{{ $row }}"><dt class="text-ink-secondary">License</dt><dd>{{ $revealed ? $driver->license_number : $driver->maskedLicense() }} · {{ $driver->license_state }}</dd></div>
                     <div class="{{ $row }}"><dt class="text-ink-secondary">Expires</dt><dd>{{ $driver->license_expires->format('M j, Y') }}</dd></div>
-                    @if ($driver->address)<div class="{{ $row }}"><dt class="text-ink-secondary">Home address</dt><dd>{{ $driver->address }}</dd></div>@endif
+                    @if ($driver->address)<div class="{{ $row }}"><dt class="text-ink-secondary">Home address</dt><dd>{{ $driver->homeAddress() }}</dd></div>@endif
                     @if ($driver->policy_number)<div class="{{ $row }}"><dt class="text-ink-secondary">Insurance</dt><dd>{{ $revealed ? $driver->policy_number : $driver->maskedPolicy() }}{{ $driver->insurer ? ' · '.$driver->insurer : '' }}</dd></div>@endif
                 </dl>
             @else

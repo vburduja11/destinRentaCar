@@ -88,7 +88,7 @@ final class Cancellation
             foreach ($reservation->deposits()->whereIn('status', DepositStatus::open())->get() as $deposit) {
                 $this->deposits->release($deposit, $by, 'Booking cancelled');
             }
-            $reservation->deposits()->where('status', DepositStatus::Scheduled)->update(['status' => DepositStatus::Released, 'settle_reason' => 'Booking cancelled']);
+            $reservation->deposits()->where('status', DepositStatus::Scheduled)->update(['status' => DepositStatus::Released, 'settle_reason' => 'Booking cancelled', 'settled_at' => now(), 'settled_by' => $by?->id]);
 
             $reservation->update(['status' => $status, 'cancelled_at' => now(), 'cancel_reason' => $cancelReason !== null ? mb_substr($cancelReason, 0, 255) : null]);
             activity()->performedOn($reservation)->causedBy($by)->log($log);

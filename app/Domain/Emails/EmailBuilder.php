@@ -92,6 +92,7 @@ final class EmailBuilder
             ),
             EmailKind::DepositHoldPlaced => $this->holdPlaced($r, $no, $manage, $ctx['deposit'] ?? null),
             EmailKind::TripComplete => $this->tripComplete($r, $f, $first, $manage, $ctx['deposit'] ?? null),
+            EmailKind::ReviewRequest => $this->reviewRequest($r, $first),
             EmailKind::AdditionalCharges => $this->charges($r, $f, $manage),
             EmailKind::RefundIssued => $this->refund($r, $no, $manage, $ctx['refund'] ?? null),
             EmailKind::PayLink => new EmailMessage(
@@ -121,6 +122,20 @@ final class EmailBuilder
                     ['Paid', Money::format($f->paid()).' · '.$f->cardLine()], ['Drivers', (string) $r->drivers()->count()]],
                 buttonLabel: 'Open booking', buttonUrl: $admin, pill: 'New', tone: 'brand',
             ),
+            EmailKind::DocumentExpired => new EmailMessage(
+                subject: 'Action needed: a new '.$this->documents($ctx).' for '.$no,
+                eyebrow: 'Document expired', heading: 'Please send a valid '.$this->documents($ctx),
+                intro: $this->expiryLines($ctx, 'Your').' Upload a photo of the new card and its end date before pickup. The car cannot leave until our team has checked it.',
+                rows: [['Driver', $this->driver($ctx)->name ?? ''], ['Needed', ucfirst($this->documents($ctx))], ['Booking', $no], ['Pick up', LocalTime::format($r->pickup_at, 'D, M j · g:i A')]],
+                buttonLabel: 'Upload the new card', buttonUrl: $manage, note: 'We never put license images in emails.', pill: 'Action needed', tone: 'warn',
+            ),
+            EmailKind::StaffDocumentExpired => new EmailMessage(
+                subject: 'Document expired: '.($this->driver($ctx)->name ?? '').' ('.$no.')',
+                eyebrow: 'Nightly document check', heading: ($this->driver($ctx)->name ?? 'A driver').' needs a new '.$this->documents($ctx),
+                intro: $this->expiryLines($ctx, 'The').' The driver is set to "Expired" and the renter was emailed a link to send a new one.',
+                rows: [['Booking', $no], ['Driver', $this->driver($ctx)->name ?? ''], ['Pick up', LocalTime::format($r->pickup_at, 'D, M j · g:i A')]],
+                buttonLabel: 'Open the booking', buttonUrl: $admin, note: 'Pickup stays blocked until a new document is approved.', pill: 'To review', tone: 'warn',
+            ),
             EmailKind::StaffLicenseToReview => new EmailMessage(
                 subject: (isset($ctx['overdue']) ? 'Waiting over '.$ctx['overdue'].' hours · ' : '').'License to review: '.($this->driver($ctx)->name ?? '').' ('.$no.')',
                 eyebrow: 'License to review', heading: 'Review '.($this->driver($ctx)->name ?? 'a driver'),
@@ -147,6 +162,25 @@ final class EmailBuilder
                 buttonLabel: 'Open booking', buttonUrl: $admin, note: 'The agreement and inspection PDFs are in the booking’s Documents tab.', pill: 'Dispute', tone: 'danger',
             ),
         };
+    }
+
+    /** @param array<string, mixed> $ctx */
+    /** @param array<string, mixed> $ctx "license", "insurance" or "license and insurance" */
+    private function documents(array $ctx): string
+    {
+        return implode(' and ', (array) ($ctx['documents'] ?? ['license']));
+    }
+
+    /** @param array<string, mixed> $ctx "Your license ends on Jun 12, 2027, before your trip ends." per document */
+    private function expiryLines(array $ctx, string $whose): string
+    {
+        $d = $this->driver($ctx);
+
+        return collect((array) ($ctx['documents'] ?? []))->map(function (string $doc) use ($d, $whose) {
+            $date = $doc === 'license' ? $d?->license_expires : $d?->insurance_expires;
+
+            return $whose.' '.$doc.($date ? ' ends on '.$date->format('M j, Y').', before your trip ends.' : ' has no end date on file.');
+        })->join(' ');
     }
 
     /** @param array<string, mixed> $ctx */
@@ -222,20 +256,29 @@ final class EmailBuilder
                 ['Hold released', (string) Money::format(max(0, (int) $d?->amount_cents - $kept))], ['Kept for charges', (string) Money::format($kept)]],
             buttonLabel: 'View release notice', buttonUrl: $manage, note: 'When the hold drops off depends on your bank.', pill: 'Complete', tone: 'ok',
             documents: $d !== null ? [['kind' => DocumentKind::DepositRelease, 'source' => $d]] : [],
-            // Review request (SEO part 5): only once the owner adds the Google review link in Business details.
-            secondaryLabel: $this->reviewUrl() ? 'Leave us a Google review' : null,
-            secondaryUrl: $this->reviewUrl(),
         );
     }
 
-    private function reviewUrl(): ?string
+    /** C16 (SEO phase 2): a short ask for a Google review, sent only after a good return (BookingNotifier). */
+    private function reviewRequest(Reservation $r, string $first): EmailMessage
+    {
+        return new EmailMessage(
+            subject: 'How was your trip, '.$first.'?',
+            eyebrow: 'Thank you', heading: 'Enjoyed the car?',
+            intro: 'Thanks for renting with '.app(BusinessIdentity::class)->name().'. If the trip went well, a short Google review helps other visitors find us. It takes about a minute.',
+            rows: [['Booking', '#'.$r->number]],
+            buttonLabel: 'Leave a Google review', buttonUrl: (string) $this->reviewUrl(), note: 'Something not right? Just reply to this email and we will make it right.', pill: 'Review', tone: 'ok',
+        );
+    }
+
+    public function reviewUrl(): ?string
     {
         $url = app(SiteFacts::class)->text('business.google_review_url');
         if ($url === null || ! filter_var($url, FILTER_VALIDATE_URL)) {
             return null;
         }
 
-        return $url.(str_contains($url, '?') ? '&' : '?').'utm_source=email&utm_medium=email&utm_campaign=trip_complete';
+        return $url.(str_contains($url, '?') ? '&' : '?').'utm_source=email&utm_medium=email&utm_campaign=review_request';
     }
 
     private function charges(Reservation $r, DocumentFacts $f, string $manage): EmailMessage

@@ -4,10 +4,15 @@ namespace App\Livewire\Booking;
 
 use App\Domain\Delivery\DeliveryFeeCalculator;
 use App\Domain\Delivery\Place;
+use App\Domain\Drivers\DriverChecks;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
 use App\Domain\Drivers\MinimumAge;
-use App\Domain\Fleet\WebpImageStore;
+use App\Domain\Input\Emails;
+use App\Domain\Input\LicenseNumber;
+use App\Domain\Input\Names;
+use App\Domain\Input\Phone;
+use App\Domain\Input\PostalCode;
 use App\Domain\Payments\Checkout;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\PaymentRecorder;
@@ -39,7 +44,6 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Validation\Validator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Url;
@@ -119,11 +123,20 @@ class BookingFlow extends Component
 
     public int $additionalDrivers = 0;
 
-    /** @var array{name: string, email: string, phone: string, dob: string, address: string, insurer: string, policy: string} */
-    public array $renter = ['name' => '', 'email' => '', 'phone' => '', 'dob' => '', 'address' => '', 'insurer' => '', 'policy' => ''];
+    /** @var array{name: string, email: string, phone: string, dob: string, address: string, city: string, homeState: string, zip: string, insurer: string, policy: string, insured: string, insuranceExpires: string} */
+    public array $renter = ['name' => '', 'email' => '', 'phone' => '', 'dob' => '', 'address' => '', 'city' => '', 'homeState' => '', 'zip' => '', 'insurer' => '', 'policy' => '', 'insured' => '', 'insuranceExpires' => ''];
 
-    /** @var array{number: string, state: string, issued: string, expires: string} */
-    public array $license = ['number' => '', 'state' => '', 'issued' => '', 'expires' => ''];
+    /** @var array{name: string, number: string, state: string, issued: string, expires: string} */
+    public array $license = ['name' => '', 'number' => '', 'state' => '', 'issued' => '', 'expires' => ''];
+
+    /** Booking step 4 fields → DriverChecks' names (fix/input-validation). */
+    public const DRIVER_FIELDS = [
+        'name' => 'renter.name', 'email' => 'renter.email', 'phone' => 'renter.phone',
+        'dob' => 'renter.dob', 'address' => 'renter.address', 'city' => 'renter.city', 'homeState' => 'renter.homeState', 'zip' => 'renter.zip',
+        'insurer' => 'renter.insurer', 'policy' => 'renter.policy', 'insured' => 'renter.insured', 'insuranceExpires' => 'renter.insuranceExpires',
+        'licenseName' => 'license.name', 'number' => 'license.number', 'state' => 'license.state', 'issued' => 'license.issued', 'expires' => 'license.expires',
+        'front' => 'licensePhoto', 'card' => 'insurancePhoto',
+    ];
 
     public bool $consent = false;
 
@@ -193,6 +206,24 @@ class BookingFlow extends Component
 
     public function updated(string $name): void
     {
+        // A whole form set at once (tests, older saved state): keep every key the step reads.
+        if ($name === 'renter' || $name === 'license') {
+            $this->{$name} += (new \ReflectionProperty(self::class, $name))->getDefaultValue();
+        }
+        // Step 4: the license and policy names start as the renter's name (most people need not type them).
+        if ($name === 'renter.name') {
+            foreach (['license.name', 'renter.insured'] as $key) {
+                if (trim((string) data_get($this, $key)) === '') {
+                    data_set($this, $key, $this->renter['name']);
+                }
+            }
+        }
+        // Step 4: check a field as soon as the renter leaves it (wire:model.blur), with the same rules as Next.
+        if ($this->step === 'drivers' && in_array($name, self::DRIVER_FIELDS, true) && ! str_ends_with($name, 'Photo') && filled(data_get($this, $name))) {
+            [$rules, $messages, $names] = $this->driverRules();
+            $this->resetErrorBag($name);
+            $this->validateOnly($name, $rules, $messages, $names);
+        }
         if (in_array($name, ['pickupAt', 'returnAt', 'pickupPlace', 'returnPlace', 'zip', 'spot'], true)) {
             unset($this->results, $this->tripErrors);
             if ($this->chosen !== null && $this->step !== 'vehicle') {
@@ -323,16 +354,20 @@ class BookingFlow extends Component
             return [];
         }
         $zip = trim($this->zip);
-        if (preg_match('/^\d{5}$/', $zip) !== 1) {
+        if (! PostalCode::valid($zip)) {
             return ['zip' => ['Enter the 5-digit ZIP code where we bring the car.']];
         }
         try {
-            app(DeliveryFeeCalculator::class)->zoneFor($zip);
+            app(DeliveryFeeCalculator::class)->zoneFor(substr($zip, 0, 5));
         } catch (ValidationException $e) {
             return ['zip' => [(string) collect($e->errors())->flatten()->first()]];
         }
 
-        return trim($this->spot) === '' ? ['spot' => ['Enter the street address or hotel where we bring the car.']] : [];
+        return match (true) {
+            trim($this->spot) === '' => ['spot' => ['Enter the street address or hotel where we bring the car.']],
+            mb_strlen(trim($this->spot)) > 160 => ['spot' => ['Keep the address under 160 characters.']],
+            default => [],
+        };
     }
 
     public function select(string $slug): void
@@ -421,58 +456,94 @@ class BookingFlow extends Component
         $this->syncHold();
     }
 
+    /** @return array{0: array<string, mixed>, 1: array<string, string>, 2: array<string, string>} */
+    private function driverRules(): array
+    {
+        [$rules, $messages, $names] = app(DriverChecks::class)->rules(
+            self::DRIVER_FIELDS, LocalTime::toUtc($this->pickupAt), LocalTime::toUtc($this->returnAt),
+            ['front' => $this->hasPhoto('license'), 'card' => $this->hasPhoto('insurance')],
+        );
+
+        // The renter's own step keeps its original wording ("your …", "legal name", "mobile phone").
+        return [
+            $rules + ['consent' => ['accepted']],
+            ['licensePhoto.required' => 'Add a photo of your driver’s license.', 'insurancePhoto.required' => 'Add a photo of your insurance card.',
+                'consent.accepted' => 'Please agree so our team can check your license.'] + $messages,
+            ['renter.phone' => 'mobile phone'] + $names,
+        ];
+    }
+
     private function validateDrivers(): void
     {
-        $pickup = CarbonImmutable::instance(LocalTime::toUtc($this->pickupAt));
-        $return = LocalTime::fromUtc(LocalTime::toUtc($this->returnAt))->toDateString();
+        $this->cleanDriverInput();
+        [$rules, $messages, $names] = $this->driverRules();
+        $driver = $this->driver();
+        $stored = ['front' => $driver?->image('license')?->content_hash, 'card' => $driver?->image('insurance')?->content_hash];
+        try {
+            $this->withValidator(app(DriverChecks::class)->after(self::DRIVER_FIELDS, $this->all(), LocalTime::toUtc($this->pickupAt), storedHashes: $stored))
+                ->validate($rules, $messages, $names);
+        } catch (ValidationException $e) {
+            $this->dispatch('drc-invalid');   // the page scrolls to the first message (resources/js/site/field-checks.js)
 
-        // Only real photos the server can read (WebpImageStore::TYPES); re-encoded as WebP when saved.
-        $isPhoto = function (string $attribute, mixed $file, \Closure $fail): void {
-            $path = $file instanceof TemporaryUploadedFile ? (string) $file->getRealPath() : '';
-            if (! WebpImageStore::isAcceptedImage($path)) {
-                $fail(WebpImageStore::MESSAGE);
-            }
+            throw $e;
+        }
+    }
+
+    /** Trims and tidies what was typed before checking it: the renter sees the cleaned value. */
+    private function cleanDriverInput(): void
+    {
+        foreach (['name', 'insured'] as $k) {
+            $this->renter[$k] = Names::clean($this->renter[$k]);
+        }
+        $this->license['name'] = Names::clean($this->license['name']);
+        $this->renter['email'] = Emails::normalise($this->renter['email']);
+        $this->license['number'] = LicenseNumber::normalise($this->license['number']);
+        foreach (['address', 'city', 'zip', 'insurer', 'policy', 'phone'] as $k) {
+            $this->renter[$k] = trim((string) preg_replace('/\s+/', ' ', $this->renter[$k]));
+        }
+    }
+
+    /**
+     * Warnings shown next to the fields; they never block, and are saved as flags for staff.
+     *
+     * @return array<string, string>
+     */
+    #[Computed]
+    public function driverWarnings(): array
+    {
+        return app(DriverChecks::class)->warnings($this->renter['name'], $this->license['name'], $this->renter['insured']);
+    }
+
+    /** "Drivers under 25: …" from rule 2, once the date of birth shows a young driver (old enough to rent). */
+    #[Computed]
+    public function youngDriverNotice(): ?string
+    {
+        $checks = app(DriverChecks::class);
+        $young = $checks->youngDriverAge();
+        $dob = $this->normaliseDate($this->renter['dob']);
+        if ($young === null || $dob === null) {
+            return null;
+        }
+        $age = MinimumAge::ageOn($dob, LocalTime::toUtc($this->pickupAt));
+        if ($age < $checks->minimumAge() || $age >= $young) {
+            return null;
+        }
+        $fee = $this->policy('drivers.under_25_fee_cents');
+
+        return "Drivers under {$young}: ".match ($this->policy('drivers.under_25_rule')) {
+            'surcharge' => is_int($fee) ? 'a young-driver fee of '.Money::format($fee).' per day is added to the price.' : 'a young-driver fee is added to the price.',
+            'limit_classes' => 'only some vehicle classes can be rented.',
+            default => 'the same rental rules apply as for every driver.',
         };
+    }
 
-        $this->withValidator(function (Validator $v) use ($pickup) {
-            $v->after(function (Validator $v) use ($pickup) {
-                if ($v->errors()->has('renter.dob')) {
-                    return;
-                }
-                $message = app(MinimumAge::class)->check(CarbonImmutable::parse($this->renter['dob']), $pickup);
-                if ($message !== null) {
-                    $v->errors()->add('renter.dob', $message);
-                }
-            });
-        })->validate([
-            'renter.name' => ['required', 'string', 'max:120'],
-            'renter.email' => ['required', 'email', 'max:160'],
-            'renter.phone' => ['required', 'string', 'regex:/^[0-9 ()+.\-]{10,20}$/'],
-            'renter.dob' => ['required', 'date', 'before:today'],
-            'renter.address' => ['required', 'string', 'max:200'],
-            'renter.insurer' => ['nullable', 'string', 'max:120'],
-            'renter.policy' => ['nullable', 'string', 'max:60'],
-            'license.number' => ['required', 'string', 'max:30'],
-            'license.state' => ['required', 'string', 'max:60'],
-            'license.issued' => ['nullable', 'date', 'before_or_equal:today'],
-            'license.expires' => ['required', 'date', 'after:'.$return],
-            'consent' => ['accepted'],
-            'licensePhoto' => [$this->hasPhoto('license') ? 'nullable' : 'required', 'file', 'max:15360', $isPhoto],
-            'insurancePhoto' => [$this->policy('drivers.insurance_card_required') === false || $this->hasPhoto('insurance') ? 'nullable' : 'required', 'file', 'max:15360', $isPhoto],
-        ], [
-            'licensePhoto.required' => 'Add a photo of your driver’s license.',
-            'insurancePhoto.required' => 'Add a photo of your insurance card.',
-            'licensePhoto.max' => 'That photo is over 15 MB. Try a smaller one.',
-            'insurancePhoto.max' => 'That photo is over 15 MB. Try a smaller one.',
-            'renter.phone.regex' => 'Enter a phone number with area code.',
-            'renter.dob.before' => 'Enter your date of birth.',
-            'license.expires.after' => 'The license must be valid until after the return.',
-            'consent.accepted' => 'Please agree so our team can check your license.',
-        ], [
-            'renter.name' => 'legal name', 'renter.email' => 'email', 'renter.phone' => 'mobile phone',
-            'renter.dob' => 'date of birth', 'renter.address' => 'home address',
-            'license.number' => 'license number', 'license.state' => 'state or country', 'license.expires' => 'expiry date',
-        ]);
+    private function normaliseDate(string $value): ?CarbonImmutable
+    {
+        try {
+            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) ? CarbonImmutable::parse($value) : null;
+        } catch (\Throwable) {
+            return null;
+        }
     }
 
     public function driver(): ?Driver
@@ -489,17 +560,24 @@ class BookingFlow extends Component
     private function saveDriver(): void
     {
         $values = [
-            'name' => trim($this->renter['name']),
-            'email' => strtolower(trim($this->renter['email'])),
-            'phone' => trim($this->renter['phone']),
+            'name' => $this->renter['name'],
+            'email' => $this->renter['email'],
+            'phone' => Phone::toE164($this->renter['phone']),
             'dob' => CarbonImmutable::parse($this->renter['dob'])->toDateString(),
-            'address' => trim($this->renter['address']),
-            'insurer' => trim($this->renter['insurer']) ?: null,
-            'policy_number' => trim($this->renter['policy']) ?: null,
-            'license_number' => trim($this->license['number']),
+            'address' => $this->renter['address'],
+            'address_city' => $this->renter['city'],
+            'address_state' => $this->renter['homeState'],
+            'address_zip' => $this->renter['zip'] !== '' ? strtoupper($this->renter['zip']) : null,
+            'insurer' => $this->renter['insurer'],
+            'policy_number' => $this->renter['policy'],
+            'insured_name' => $this->renter['insured'] ?: $this->renter['name'],
+            'insurance_expires' => $this->renter['insuranceExpires'],
+            'license_name' => $this->license['name'] ?: $this->renter['name'],
+            'license_number' => $this->license['number'],
             'license_state' => $this->license['state'],
             'license_issued' => $this->normalise($this->license['issued']),
             'license_expires' => $this->license['expires'],
+            'review_flags' => array_keys($this->driverWarnings()) ?: null,
         ];
         $driver = $this->driver();
         if ($driver === null) {
@@ -547,7 +625,7 @@ class BookingFlow extends Component
             return;
         }
         try {
-            $intent = app(Checkout::class)->start($this->hold(), new Renter($this->renter['name'], $this->renter['email'], $this->renter['phone'] ?: null));
+            $intent = app(Checkout::class)->start($this->hold(), new Renter($this->renter['name'], $this->renter['email'], Phone::toE164($this->renter['phone'])));
         } catch (ValidationException $e) {
             $this->addError('pay', collect($e->errors())->flatten()->first());
 

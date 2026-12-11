@@ -38,7 +38,7 @@ function waitingDriver(string $name, string $pickup, string $number): Driver
     $driver = Driver::create([
         'customer_id' => $customer->id, 'name' => $name, 'email' => $customer->email, 'dob' => '1992-05-01',
         'address' => '200 Sample Ave, Tampa, FL', 'license_number' => 'S000-000-00-0000', 'license_state' => 'Florida, USA',
-        'license_issued' => '2022-03-02', 'license_expires' => '2030-03-02', 'insurer' => 'Example Mutual', 'policy_number' => 'EM-0000',
+        'license_issued' => '2022-03-02', 'license_expires' => '2030-03-02', 'insurer' => 'Example Mutual', 'policy_number' => 'EM-0000', 'insurance_expires' => '2030-03-02',
         'status' => DriverStatus::Pending, 'submitted_at' => now()->subHour(),
     ]);
     $reservation->drivers()->attach($driver, ['role' => 'main']);

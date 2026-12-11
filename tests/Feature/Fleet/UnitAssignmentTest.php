@@ -2,9 +2,11 @@
 
 use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Fleet\VehicleStatus;
+use App\Filament\Pages\ReservationWorkspace;
 use App\Models\Vehicle;
 use App\Models\VehicleClass;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 
 beforeEach(function () {
     paymentsWorld($this);
@@ -30,4 +32,22 @@ it('refuses a car that is taken then, another class, or one in the shop', functi
 
     $this->units[1]->update(['status' => VehicleStatus::Maintenance]);
     expect(fn () => $assign->assign($this->b, $this->units[1], manager()))->toThrow(ValidationException::class, 'maintenance');
+});
+
+// Owner, Dec 10: assign a car right on the booking's Vehicle tab, when it is not booked elsewhere for those dates.
+it('lists only the cars free for the booking\'s dates on the Vehicle tab, and assigns one', function () {
+    app(UnitAssignment::class)->assign($this->a, $this->units[0], manager());
+    Vehicle::factory()->for($this->mustang, 'vehicleClass')->create(['status' => VehicleStatus::Maintenance]);
+
+    expect(app(UnitAssignment::class)->freeCars($this->b)->pluck('id')->all())->toBe([$this->units[1]->id]);
+
+    $this->actingAs(manager());
+    Livewire::test(ReservationWorkspace::class, ['number' => $this->b->number])
+        ->set('tab', 'vehicle')
+        ->assertSee('Assign a car')->assertSee($this->units[1]->fresh()->label())
+        ->set('assignVehicleId', $this->units[0]->id)->call('assignVehicle')
+        ->assertNotified()
+        ->set('assignVehicleId', $this->units[1]->id)->call('assignVehicle');
+
+    expect($this->b->fresh()->vehicle_id)->toBe($this->units[1]->id);
 });

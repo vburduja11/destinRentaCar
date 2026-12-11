@@ -35,6 +35,8 @@
         <env name="DB_DATABASE" value="testing"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <env name="AGENCY_REPORT_TO" value="" force="true"/>
+        <env name="AGENCY_FEED_TOKEN" value="" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="DRC_EMAIL_PDFS" value="false"/>
         <env name="SESSION_DRIVER" value="array"/>

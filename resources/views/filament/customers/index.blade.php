@@ -27,7 +27,7 @@
                         <tr wire:key="c-{{ $c->id }}" class="relative border-t border-border hover:bg-subtle/60">
                             <td class="{{ $td }}"><a href="{{ CustomerProfile::getUrl(['customer' => $c->id]) }}" class="font-medium after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-gold">{{ $c->name }}</a>@if ($c->blocked_at) <x-status-badge tone="error" label="Blocked" class="ml-2" />@endif</td>
                             <td class="{{ $td }} text-ink-secondary">{{ $c->email }}</td>
-                            <td class="{{ $td }} text-ink-secondary">{{ $c->phone ?? '—' }}</td>
+                            <td class="{{ $td }} text-ink-secondary">{{ $c->phone ? $c->phoneDisplay() : '—' }}</td>
                             <td class="{{ $td }} tabular-nums">{{ $c->reservations_count }}</td>
                             <td class="{{ $td }} text-ink-secondary">{{ $c->reservations_max_pickup_at ? LocalTime::format(\Illuminate\Support\Carbon::parse($c->reservations_max_pickup_at), 'M j, Y') : '—' }}</td>
                         </tr>

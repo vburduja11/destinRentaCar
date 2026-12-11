@@ -38,7 +38,7 @@
         {{-- 01 Header: plain text, one "from" price. --}}
         <section class="flex max-w-[880px] flex-col px-1 pt-4 lg:px-10 lg:pt-10" aria-labelledby="car-title">
             <p class="inline-flex w-fit items-center gap-2 rounded-full bg-brand-soft px-3.5 py-2 text-label-s font-medium text-gulf-deep lg:text-label-m"><x-site-car class="size-4" aria-hidden="true" />Destin · Miramar Beach · 30A</p>
-            <h1 id="car-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]">{{ $label }} in <span class="text-gulf-deep">Destin, FL</span></h1>
+            <h1 id="car-title" class="mt-4 text-[36px] font-semibold leading-[40px] tracking-[-0.03em] text-ink text-balance lg:mt-5 lg:text-[56px] lg:leading-[60px]"><x-site::seo-h1>{{ $label }} in <span class="text-gulf-deep">Destin, FL</span></x-site::seo-h1></h1>
             <p class="mt-4 max-w-[640px] text-body-m text-ink-secondary lg:text-body-l">Our {{ $classes->count() > 1 ? $plural.' are the '.$names : $noun.' is the '.$names }}, or a similar model. Pick it up at our Miramar Beach office{{ $airportCodes ? ', or we bring it to '.$airportCodes : '' }}.</p>
             @if ($from)
                 <p data-from-price class="mt-5 flex items-baseline gap-1.5 text-ink"><span class="text-body-m text-ink-secondary">From</span><span class="text-[32px] font-semibold leading-none tracking-[-0.02em]">{{ $from }}</span><span class="text-body-m text-ink-secondary">a day</span></p>
@@ -53,11 +53,13 @@
     </div>
 
     <div class="mx-auto flex max-w-[1440px] flex-col gap-16 px-5 pb-20 pt-14 lg:gap-24 lg:px-20 lg:pt-20">
+        {{-- Direct answer and facts (SEO phase 2): what Google and AI assistants quote. --}}
+        <x-site::quick-answer :updated="$updated ?? null" class="!mt-0" />
         {{-- 02 The cars, with photos and no per-car prices. --}}
         <section aria-labelledby="cars-title" class="flex flex-col gap-8" x-reveal>
             <div class="flex flex-col gap-3">
                 <p class="{{ $eyebrow }}">Or similar</p>
-                <h2 id="cars-title" class="{{ $h2 }}">The {{ $plural }} you can rent</h2>
+                <h2 id="cars-title" class="{{ $h2 }}">Which {{ $plural }} can I rent?</h2>
             </div>
             <ul @class(['grid gap-4 lg:gap-5', 'sm:grid-cols-2' => $classes->count() > 1, 'max-w-[720px]' => $classes->count() === 1])>
                 @foreach ($classes as $car)
@@ -77,19 +79,11 @@
             </ul>
         </section>
 
-        {{-- 03 Quick answer (what Google and AI assistants quote) and where we meet you. --}}
+        {{-- 03 Where we meet you. --}}
         <section aria-labelledby="places-title" class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-14" x-reveal>
             <div class="flex flex-col gap-3">
                 <p class="{{ $eyebrow }}">Pickup and return</p>
-                <h2 id="places-title" class="{{ $h2 }}">Where you pick it up</h2>
-                <div class="[&_[data-quick-answer]]:mt-2">
-                    <x-site::quick-answer>
-                        The {{ $names }} {{ $classes->count() > 1 ? 'rent' : 'rents' }}{{ $from ? ' from '.$from.' a day' : '' }} at {{ $business->name() }}.
-                        Pick it up at our office at {{ $facts->address() }}{{ $airportCodes ? ", or have it delivered to {$airportCodes} ".\Illuminate\Support\Str::plural('airport', $airports->count()) : '' }}.
-                        To book, choose your dates at {{ $bookUrl }}.
-                    </x-site::quick-answer>
-                    <x-site::last-updated :updated="$updated" />
-                </div>
+                <h2 id="places-title" class="{{ $h2 }}">Where do I pick it up?</h2>
             </div>
             <ul class="grid grid-cols-2 content-start gap-3">
                 @foreach ($places as [$icon, $title, $sub, $href])
@@ -106,7 +100,7 @@
             <section aria-labelledby="faq-title" class="grid gap-8 lg:grid-cols-[minmax(0,380px)_1fr] lg:gap-16" x-reveal>
                 <div class="flex flex-col gap-3">
                     <p class="{{ $eyebrow }}">Questions</p>
-                    <h2 id="faq-title" class="{{ $h2 }}">{{ $label }} questions</h2>
+                    <h2 id="faq-title" class="{{ $h2 }}">What else should I know before renting a {{ $noun }}?</h2>
                     <a href="{{ route('faq') }}" class="mt-2 inline-flex items-center gap-1.5 text-label-m font-medium text-gulf-deep hover:underline">All questions<x-site-arrow-right class="size-4" aria-hidden="true" /></a>
                 </div>
                 <x-site::faq-list :faqs="$questions" prefix="car" />
@@ -116,7 +110,7 @@
         {{-- 05 Other types. --}}
         @if ($others->isNotEmpty())
             <section aria-labelledby="others-title" class="flex flex-col gap-6" x-reveal>
-                <h2 id="others-title" class="text-h3 font-semibold text-ink">Other cars we rent</h2>
+                <h2 id="others-title" class="text-h3 font-semibold text-ink">What other cars can I rent?</h2>
                 <ul class="flex flex-wrap gap-2.5">
                     @foreach ($others as $other)
                         <li><a href="{{ route('cars.show', $other) }}" class="drc-press inline-flex items-center gap-2 rounded-full border border-border bg-surface px-4 py-2.5 text-label-m font-medium text-ink transition-colors duration-quick ease-standard hover:border-gulf"><x-site-car class="size-4 text-gulf-deep" aria-hidden="true" />{{ str_replace(' Rental', '', \App\Domain\Site\Seo\LandingPages::CARS[$other]['label']) }}<x-site-arrow-right class="size-4" aria-hidden="true" /></a></li>

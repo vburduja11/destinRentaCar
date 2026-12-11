@@ -15,8 +15,7 @@
             <div class="relative flex flex-col gap-4 overflow-hidden rounded-[28px] bg-gulf-800 p-6 lg:items-center lg:gap-5 lg:rounded-[32px] lg:px-20 lg:py-[72px] lg:text-center">
                 <div class="drc-glow pointer-events-none absolute -right-40 -top-56 size-[560px] rounded-full bg-[radial-gradient(closest-side,#00d1a84d,#00d1a800)]" aria-hidden="true"></div>
                 <p class="drc-step-in relative text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf">Help center</p>
-                <h1 id="faq-title" class="drc-step-in relative max-w-[760px] text-[44px] font-semibold leading-[46px] tracking-[-0.04em] text-white text-balance [animation-delay:80ms] lg:text-[64px] lg:leading-[64px]">Questions? We have <span class="text-gulf">answers.</span></h1>
-                <x-site::last-updated class="relative !mt-0 !text-on-deep-soft" />
+                <h1 id="faq-title" class="drc-step-in relative max-w-[760px] text-[44px] font-semibold leading-[46px] tracking-[-0.04em] text-white text-balance [animation-delay:80ms] lg:text-[64px] lg:leading-[64px]"><x-site::seo-h1>Questions? We have <span class="text-gulf">answers.</span></x-site::seo-h1></h1>
                 <p class="drc-step-in relative hidden max-w-[560px] text-body-l text-on-deep-soft [animation-delay:160ms] lg:block">Everything about booking, drivers, pickup and the road. Still stuck? We pick up the phone.</p>
                 <div class="drc-step-in relative w-full [animation-delay:240ms] lg:max-w-[640px]" role="search">
                     <label for="faq-search" class="sr-only">Search questions</label>
@@ -28,6 +27,9 @@
                 </div>
             </div>
         </section>
+
+        {{-- Direct answer and facts (SEO phase 2) --}}
+        <div class="mx-auto max-w-[1440px] px-5 pt-6 lg:px-20 lg:pt-10"><x-site::quick-answer class="!mt-0" /></div>
 
         {{-- Mobile topic chips --}}
         <nav class="-mb-2 overflow-x-auto px-5 pb-2 pt-5 lg:hidden" aria-label="Topics">

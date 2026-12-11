@@ -20,7 +20,7 @@ final class Place
 
     public static function address(string $zip, ?string $address = null): self
     {
-        return new self(null, trim($zip), $address);
+        return new self(null, substr(trim($zip), 0, 5), $address); // ZIP+4 is priced by its 5-digit ZIP
     }
 
     /** Rule 15 "Places offered" code: office, vps, ecp, dts or custom. */

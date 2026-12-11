@@ -2,10 +2,10 @@
 
 namespace App\Livewire\Manage;
 
+use App\Domain\Drivers\DriverChecks;
 use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\LicenseImageStore;
-use App\Domain\Drivers\MinimumAge;
-use App\Domain\Fleet\WebpImageStore;
+use App\Domain\Drivers\MainDriverIntake;
 use App\Domain\Manage\BookingChanges;
 use App\Domain\Manage\BookingTrip;
 use App\Domain\Manage\ChangeQuote;
@@ -21,7 +21,7 @@ use App\Models\Driver;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
-use Illuminate\Validation\Validator;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -52,8 +52,14 @@ class AddDriverExtras extends Component
     /** @var array<int, int> addon id => how many more */
     public array $more = [];
 
-    /** @var array{name: string, dob: string, number: string, state: string, expires: string} */
-    public array $driver = ['name' => '', 'dob' => '', 'number' => '', 'state' => '', 'expires' => ''];
+    /** @var array{name: string, dob: string, licenseName: string, number: string, state: string, expires: string} */
+    public array $driver = ['name' => '', 'dob' => '', 'licenseName' => '', 'number' => '', 'state' => '', 'expires' => ''];
+
+    /** DriverChecks' names for this form (fix/input-validation). */
+    public const FIELDS = [
+        'name' => 'driver.name', 'dob' => 'driver.dob', 'licenseName' => 'driver.licenseName', 'number' => 'driver.number',
+        'state' => 'driver.state', 'expires' => 'driver.expires', 'front' => 'licensePhoto', 'card' => 'insurancePhoto',
+    ];
 
     public ?TemporaryUploadedFile $licensePhoto = null;
 
@@ -140,11 +146,13 @@ class AddDriverExtras extends Component
         if ($this->withDriver) {
             $driver = Driver::create([
                 'customer_id' => $r->customer_id,
-                'name' => trim($this->driver['name']),
+                'name' => $this->driver['name'],
                 'dob' => CarbonImmutable::parse($this->driver['dob'])->toDateString(),
-                'license_number' => trim($this->driver['number']),
+                'license_name' => $this->driver['licenseName'],
+                'license_number' => $this->driver['number'],
                 'license_state' => $this->driver['state'],
                 'license_expires' => $this->driver['expires'],
+                'review_flags' => array_keys($this->warnings()) ?: null,
                 'status' => DriverStatus::Draft,
             ]);
             foreach (['license' => 'licensePhoto', 'insurance' => 'insurancePhoto'] as $kind => $property) {
@@ -167,39 +175,43 @@ class AddDriverExtras extends Component
 
     private function validateDriver(CarbonImmutable $pickup, CarbonImmutable $return): void
     {
-        $isPhoto = function (string $attribute, mixed $file, \Closure $fail): void {
-            $path = $file instanceof TemporaryUploadedFile ? (string) $file->getRealPath() : '';
-            if (! WebpImageStore::isAcceptedImage($path)) {
-                $fail(WebpImageStore::MESSAGE);
-            }
-        };
-        $insuranceRequired = app(Policy::class)->get('drivers.insurance_card_required') !== false;
+        $this->driver = MainDriverIntake::clean($this->driver);
+        $checks = app(DriverChecks::class);
+        [$rules, $messages, $names] = $checks->rules(self::FIELDS, $pickup, $return);
+        try {
+            $this->withValidator($checks->after(self::FIELDS, $this->all(), $pickup, 'Driver'))->validate(
+                $rules + ['consent' => ['accepted']],
+                $messages + ['consent.accepted' => 'Please agree so our team can check the license.'],
+                $names,
+            );
+        } catch (ValidationException $e) {
+            $this->dispatch('drc-invalid');
 
-        $this->withValidator(function (Validator $v) use ($pickup) {
-            $v->after(function (Validator $v) use ($pickup) {
-                if (! $v->errors()->has('driver.dob') && ($message = app(MinimumAge::class)->check(CarbonImmutable::parse($this->driver['dob']), $pickup)) !== null) {
-                    $v->errors()->add('driver.dob', $message);
-                }
-            });
-        })->validate([
-            'driver.name' => ['required', 'string', 'max:120'],
-            'driver.dob' => ['required', 'date', 'before:today'],
-            'driver.number' => ['required', 'string', 'max:30'],
-            'driver.state' => ['required', 'string', 'max:60'],
-            'driver.expires' => ['required', 'date', 'after:'.$return->toDateString()],
-            'licensePhoto' => ['required', 'file', 'max:15360', $isPhoto],
-            'insurancePhoto' => [$insuranceRequired ? 'required' : 'nullable', 'file', 'max:15360', $isPhoto],
-            'consent' => ['accepted'],
-        ], [
-            'licensePhoto.required' => 'Add a photo of the driver’s license.',
-            'insurancePhoto.required' => 'Add a photo of the insurance card.',
-            'driver.dob.before' => 'Enter the date of birth.',
-            'driver.expires.after' => 'The license must be valid until after the return.',
-            'consent.accepted' => 'Please agree so our team can check the license.',
-        ], [
-            'driver.name' => 'legal name', 'driver.dob' => 'date of birth', 'driver.number' => 'license number',
-            'driver.state' => 'state or country', 'driver.expires' => 'expiry date',
-        ]);
+            throw $e;
+        }
+    }
+
+    /** Instant check of one driver field when the renter leaves it (same rules as Save). */
+    public function updated(string $name): void
+    {
+        if ($name === 'driver') {
+            $this->driver += ['licenseName' => ''];
+        }
+        if (str_starts_with($name, 'driver.') && filled(data_get($this, $name))) {
+            $r = $this->booking();
+            [$rules, $messages, $names] = app(DriverChecks::class)->rules(self::FIELDS, $r->pickup_at, $r->return_at);
+            $this->resetErrorBag($name);
+            $this->validateOnly($name, $rules, $messages, $names);
+        }
+        if ($name === 'driver.name' && trim($this->driver['licenseName']) === '') {
+            $this->driver['licenseName'] = $this->driver['name'];
+        }
+    }
+
+    /** @return array<string, string> the license in another name: a warning, and a flag for staff */
+    public function warnings(): array
+    {
+        return app(DriverChecks::class)->warnings($this->driver['name'], $this->driver['licenseName']);
     }
 
     public function render(BookingChanges $changes, Policy $policy): View
@@ -213,7 +225,7 @@ class AddDriverExtras extends Component
             'driverFee' => $policy->get('drivers.additional_driver_fee_cents'),
             'driverPer' => $policy->get('drivers.additional_driver_fee_per'),
             'addonPricing' => $policy->get('booking.addon_pricing'),
-            'insuranceRequired' => $policy->get('drivers.insurance_card_required') !== false,
+            'warnings' => $this->withDriver ? $this->warnings() : [],
             'slotFree' => $this->driverSlotFree(),
         ]);
     }

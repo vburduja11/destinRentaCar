@@ -2,6 +2,7 @@
 
 namespace App\Domain\Site\Seo;
 
+use App\Domain\Agency\NapCheck;
 use Closure;
 use DOMDocument;
 use DOMElement;
@@ -26,7 +27,7 @@ final class SeoHealth
 
     public function __construct(private readonly PublicPages $pages) {}
 
-    /** @return array{checked_at: string, pages: list<array{url: string, title: ?string, issues: list<string>}>} */
+    /** @return array{checked_at: string, pages: list<array{url: string, title: ?string, issues: list<string>}>, nap: list<array<string, mixed>>} */
     public function run(): array
     {
         $kernel = app(Kernel::class);
@@ -55,13 +56,13 @@ final class SeoHealth
         }
         unset($page);
 
-        $report = ['checked_at' => now()->toIso8601String(), 'pages' => $pages];
+        $report = ['checked_at' => now()->toIso8601String(), 'pages' => $pages, 'nap' => app(NapCheck::class)->run()];
         Storage::disk('local')->put(self::FILE, (string) json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
         return $report;
     }
 
-    /** @return array{checked_at: string, pages: list<array{url: string, title: ?string, issues: list<string>}>}|null */
+    /** @return array{checked_at: string, pages: list<array{url: string, title: ?string, issues: list<string>}>, nap?: list<array{source: string, url: string, name: bool, address: bool, phone: bool}>}|null */
     public function last(): ?array
     {
         $json = Storage::disk('local')->exists(self::FILE) ? Storage::disk('local')->get(self::FILE) : null;

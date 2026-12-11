@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Domain\Input\DnsMailDomains;
+use App\Domain\Input\FakeMailDomains;
+use App\Domain\Input\MailDomains;
 use App\Domain\Payments\FakePaymentGateway;
 use App\Domain\Payments\PaymentGateway;
 use App\Domain\Payments\StripePaymentGateway;
@@ -38,6 +41,11 @@ class AppServiceProvider extends ServiceProvider
                 (bool) config('services.stripe.extended_authorization'),
             );
         });
+
+        // fix/input-validation: the email "dns" check; a fake in tests so no test needs the network.
+        $this->app->singleton(MailDomains::class, fn ($app) => $app->runningUnitTests()
+            ? new FakeMailDomains
+            : new DnsMailDomains);
 
         // Admin icons exported from Figma (Admin sidebar 375:891): drc-dashboard, drc-settings, ...
         $this->callAfterResolving(IconFactory::class, function (IconFactory $icons): void {

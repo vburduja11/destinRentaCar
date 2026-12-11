@@ -52,7 +52,7 @@ it('explains what to do with a file that is not a photo it can read', function (
     file_put_contents($tmp, 'not an image');
 
     expect(fn () => app(LicenseImageStore::class)->store($this->driver, 'license', new UploadedFile($tmp, 'notes.txt', null, null, true)))
-        ->toThrow(ValidationException::class, 'Upload a photo');
+        ->toThrow(ValidationException::class, 'Upload a JPG, PNG, HEIC or PDF file.');
 });
 
 it('accepts the formats in one place', function () {

@@ -49,16 +49,16 @@
 .fi-sidebar-footer { display: none; }
 
 /* Brand (375:892). */
-.drc-brand { display: flex; align-items: center; gap: 10px; }
-.drc-brand-logo { display: flex; align-items: center; gap: 6.2px; padding: 7.09px; }
-.drc-brand-mark { width: 26.99px; height: 16.92px; }
-.drc-brand-wordmark { display: flex; flex-direction: column; gap: 0.89px; font-weight: 600; white-space: nowrap; }
-.drc-brand-name { font-size: 12.4px; line-height: 14.17px; letter-spacing: -0.43px; color: var(--color-ink); }
-.drc-brand-sub { font-size: 4.87px; line-height: 6.2px; letter-spacing: 1.56px; color: var(--color-gulf-deep); }
-.drc-admin-tag {
-    padding: 3px 8px; border-radius: 999px; background: var(--color-subtle);
-    font-size: 12px; line-height: 16px; font-weight: 500; color: var(--color-ink-secondary);
-}
+.drc-brand { display: flex; align-items: center; gap: 10px; padding: 2px 4px; }
+.drc-brand-mark { width: 46px; height: 29px; flex-shrink: 0; }
+.drc-brand-wordmark { display: flex; flex-direction: column; font-weight: 600; white-space: nowrap; }
+.drc-brand-name { font-size: 21px; line-height: 23px; letter-spacing: -0.035em; color: var(--color-ink); }
+.drc-brand-sub { font-size: 9px; line-height: 12px; letter-spacing: 0.32em; color: var(--color-gulf-deep); }
+/* Sign-in card: the full website size. */
+.fi-simple-header .drc-brand { gap: 14px; }
+.fi-simple-header .drc-brand-mark { width: 61px; height: 38px; }
+.fi-simple-header .drc-brand-name { font-size: 28px; line-height: 32px; }
+.fi-simple-header .drc-brand-sub { font-size: 11px; line-height: 14px; }
 
 /* Signed in (375:1101). */
 .drc-signed-in { position: relative; margin-top: 10px; }

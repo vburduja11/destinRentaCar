@@ -4,6 +4,7 @@
 //   node scripts/lighthouse-ci.mjs                    (APP_URL, default the :8010 server; LH_MIN=95)
 //   LH_OUT=qa-screenshots/lighthouse.json LH_PATHS=/,/faq node scripts/lighthouse-ci.mjs
 //   LH_GZIP=1  measure through a local gzip + cache-header proxy, like the production web server (php -S has neither)
+//   LH_BUDGET=lighthouse-budget.json  also fail when a mobile LCP, CLS or TBT (lab stand-in for INP) is over budget
 import lighthouse from 'lighthouse';
 import * as chromeLauncher from 'chrome-launcher';
 import { chromium } from 'playwright';
@@ -50,6 +51,8 @@ const min = (cat) => (cat === 'performance' ? MIN_PERF : MIN);
 const PATHS = (process.env.LH_PATHS || '/,/book,/cars/suv-rental,/locations/destin-fort-walton-beach-airport-vps').split(',');
 const OUT = path.resolve(process.env.LH_OUT || 'qa-screenshots/lighthouse.json');
 const CATS = ['performance', 'accessibility', 'best-practices', 'seo'];
+// Core Web Vitals budget (SEO phase 2): mobile only, the numbers Google ranks on.
+const BUDGET = process.env.LH_BUDGET ? JSON.parse(fs.readFileSync(path.resolve(process.env.LH_BUDGET), 'utf8')).mobile : null;
 
 const chrome = await chromeLauncher.launch({ chromePath: chromium.executablePath(), chromeFlags: ['--headless=new', '--no-sandbox'] });
 const rows = [];
@@ -62,15 +65,17 @@ for (const p of PATHS) {
         const { lhr } = await lighthouse(BASE + p, { port: chrome.port, onlyCategories: CATS, output: 'json', logLevel: 'error' }, config);
         const scores = Object.fromEntries(CATS.map((c) => [c, Math.round((lhr.categories[c]?.score ?? 0) * 100)]));
         const low = Object.entries(scores).filter(([c, s]) => s < min(c));
-        if (low.length) failed = true;
+        const vitals = { lcp: lhr.audits['largest-contentful-paint']?.numericValue ?? 0, cls: lhr.audits['cumulative-layout-shift']?.numericValue ?? 0, tbt: lhr.audits['total-blocking-time']?.numericValue ?? 0 };
+        const over = BUDGET && formFactor === 'mobile' ? Object.entries(BUDGET).filter(([k, max]) => vitals[k] > max).map(([k, max]) => `${k.toUpperCase()} ${k === 'cls' ? vitals[k].toFixed(3) : Math.round(vitals[k]) + 'ms'} > ${max}${k === 'cls' ? '' : 'ms'}`) : [];
+        if (low.length || over.length) failed = true;
         const audits = low.length ? Object.values(lhr.audits).filter((a) => a.score !== null && a.score < 0.9 && a.scoreDisplayMode !== 'informative').map((a) => a.id).slice(0, 8) : [];
-        rows.push({ path: p, formFactor, ...scores, lcp: lhr.audits['largest-contentful-paint']?.displayValue, cls: lhr.audits['cumulative-layout-shift']?.displayValue, weak: audits });
-        console.log(`${low.length ? '✗' : '✓'} ${formFactor.padEnd(7)} ${p.padEnd(48)} perf ${scores.performance} · a11y ${scores.accessibility} · bp ${scores['best-practices']} · seo ${scores.seo}${audits.length ? '  ← ' + audits.join(', ') : ''}`);
+        rows.push({ path: p, formFactor, ...scores, lcp: lhr.audits['largest-contentful-paint']?.displayValue, cls: lhr.audits['cumulative-layout-shift']?.displayValue, tbt: lhr.audits['total-blocking-time']?.displayValue, overBudget: over, weak: audits });
+        console.log(`${low.length || over.length ? '✗' : '✓'} ${formFactor.padEnd(7)} ${p.padEnd(48)} perf ${scores.performance} · a11y ${scores.accessibility} · bp ${scores['best-practices']} · seo ${scores.seo} · LCP ${Math.round(vitals.lcp)}ms CLS ${vitals.cls.toFixed(3)} TBT ${Math.round(vitals.tbt)}ms${over.length ? '  ← over budget: ' + over.join(', ') : ''}${audits.length ? '  ← ' + audits.join(', ') : ''}`);
     }
 }
 await chrome.kill();
 proxy?.close();
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 fs.writeFileSync(OUT, JSON.stringify({ base: ORIGIN, gzip: !!proxy, min: MIN, minPerformance: MIN_PERF, at: new Date().toISOString(), rows }, null, 2));
-console.log(failed ? 'Some scores are under the target.' : `Every score meets the target (${MIN}${MIN_PERF !== MIN ? `, performance ${MIN_PERF}` : ''}).`);
+console.log(failed ? 'Some scores are under the target or over the Core Web Vitals budget.' : `Every score meets the target (${MIN}${MIN_PERF !== MIN ? `, performance ${MIN_PERF}` : ''})${BUDGET ? ' and the Core Web Vitals budget' : ''}.`);
 process.exit(failed ? 1 : 0);

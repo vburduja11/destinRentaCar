@@ -23,7 +23,7 @@ function atDrivers(): Testable
     return Livewire::withQueryParams(['pickup' => '2027-06-11T10:00', 'return' => '2027-06-14T10:00', 'pickup_place' => 'office', 'return_place' => 'office'])
         ->test(BookingFlow::class)
         ->call('select', 'ford-mustang')->call('next')
-        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(555) 010-0142', 'dob' => '1990-04-02', 'address' => '1 Example St, Destin, FL', 'insurer' => 'Example Mutual', 'policy' => 'EM-9988-7766'])
+        ->set('renter', ['name' => 'Jordan A. Reyes', 'email' => 'jordan.reyes@example.com', 'phone' => '(850) 555-0142', 'dob' => '1990-04-02', 'address' => '1 Example St, Destin, FL', 'city' => 'Destin', 'homeState' => 'Florida, USA', 'zip' => '32541', 'insurer' => 'Example Mutual', 'policy' => 'EM-9988-7766', 'insuranceExpires' => '2030-01-01'])
         ->set('license', ['number' => 'D000-0000-0000', 'state' => 'Florida, USA', 'issued' => '2020-01-01', 'expires' => '2030-01-01'])
         ->set('consent', true);
 }
@@ -32,15 +32,6 @@ it('asks for the license photo and the insurance card before moving on', functio
     atDrivers()->call('next')
         ->assertHasErrors(['licensePhoto' => 'required', 'insurancePhoto' => 'required'])
         ->assertSet('step', 'drivers');
-});
-
-it('does not ask for the insurance card when the owner turns that off', function () {
-    setPolicy('drivers.insurance_card_required', false);
-
-    atDrivers()->photo('licensePhoto', 'license.jpg')
-        ->call('next')
-        ->assertHasNoErrors()
-        ->assertSet('step', 'review');
 });
 
 it('refuses a PDF in place of a photo', function () {

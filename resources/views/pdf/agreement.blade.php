@@ -1,6 +1,6 @@
 {{--
     Rental agreement (Figma 418:890 p1 details & charges, 419:913 p2 terms, 419:1047 p3 sign-off).
-    Every field of the client's paper form; ID numbers masked to the last 4. Florida notice on p1 and p3.
+    Every field of the client's paper form. DOB, license and policy numbers shown in full here only (owner, Dec 10); masked everywhere else. Florida notice on p1 and p3.
 --}}
 @php
     use App\Domain\Agreements\AgreementSigning;
@@ -29,7 +29,7 @@
 <style>
     .grid { border: 0.75pt solid #c7d6d3; margin-bottom: 9pt; }
     .grid td { border: 0.75pt solid #c7d6d3; padding: 2.5pt 6pt; line-height: 1.15; }
-    .grid .k { font-size: 5.5pt; font-weight: 600; letter-spacing: 0.5pt; text-transform: uppercase; color: #44555a; display: block; margin-bottom: 1pt; }
+    .grid .k { font-size: 6.2pt; font-weight: 600; letter-spacing: 0.5pt; text-transform: uppercase; color: #44555a; display: block; margin-bottom: 1pt; }
     .charges td { padding: 3.5pt 7pt; border-bottom: 0.75pt solid #dde8e6; }
     /* dompdf draws line-height about 1.4× the value given: 5.4pt here prints near 7.6pt, so the terms fit page 2. */
     .terms { font-size: 6.4pt; line-height: 5.4pt; color: #0f1a1c; }
@@ -50,17 +50,17 @@
 <td style="width: 62%; padding-right: 10pt">
     <div class="section">Renter</div>
     <table class="grid">
-        <tr><td colspan="3"><span class="k">Renter name</span>{{ $main?->name ?? $r->customer?->name }}</td><td><span class="k">Date of birth</span>{{ $main ? $main->maskedDob() : '—' }}</td></tr>
-        <tr><td colspan="4"><span class="k">Home address (as on driver's license)</span>{{ $main?->address ?: '—' }}</td></tr>
-        <tr><td colspan="2"><span class="k">Mobile phone</span>{{ $main?->phone ?? $r->customer?->phone }}</td><td colspan="2"><span class="k">Email</span>{{ $main?->email ?? $r->customer?->email }}</td></tr>
-        <tr><td><span class="k">Driver's license no.</span>{{ $main ? $main->maskedLicense() : '—' }}</td><td><span class="k">State</span>{{ $main?->license_state ?? '—' }}</td><td><span class="k">Issued</span>{{ $d($main?->license_issued) }}</td><td><span class="k">Expires</span>{{ $d($main?->license_expires) }}</td></tr>
-        <tr><td colspan="2"><span class="k">Insurance company</span>{{ $main?->insurer ?: '—' }}</td><td colspan="2"><span class="k">Policy no.</span>{{ $main?->maskedPolicy() ?? '—' }}</td></tr>
+        <tr><td colspan="3"><span class="k">Renter name</span>{{ $main?->name ?? $r->customer?->name }}</td><td><span class="k">Date of birth</span>{{ $main?->dob ? \Carbon\CarbonImmutable::parse($main->dob)->format('M j, Y') : '—' }}</td></tr>
+        <tr><td colspan="2"><span class="k">Home address (as on driver's license)</span>{{ $main?->address ?: '—' }}</td><td><span class="k">City</span>{{ $main?->address_city ?: '—' }}</td><td><span class="k">State / ZIP</span>{{ trim(($main?->address_state ? \App\Domain\Drivers\MainDriverIntake::stateCode($main->address_state) : '').' '.($main?->address_zip ?? '')) ?: '—' }}</td></tr>
+        <tr><td colspan="2"><span class="k">Mobile phone</span>{{ $main?->phone ? $main->phoneDisplay() : $r->customer?->phoneDisplay() }}</td><td colspan="2"><span class="k">Email</span>{{ $main?->email ?? $r->customer?->email }}</td></tr>
+        <tr><td><span class="k">Driver's license no.</span>{{ $main?->license_number ?: '—' }}</td><td><span class="k">State</span>{{ $main?->license_state ?? '—' }}</td><td><span class="k">Issued</span>{{ $d($main?->license_issued) }}</td><td><span class="k">Expires</span>{{ $d($main?->license_expires) }}</td></tr>
+        <tr><td colspan="2"><span class="k">Insurance company</span>{{ $main?->insurer ?: '—' }}</td><td colspan="2"><span class="k">Policy no.</span>{{ $main?->policy_number ?: '—' }}</td></tr>
     </table>
 
     <div class="section">Additional drivers</div>
     <table class="grid">
         @forelse ($extra as $x)
-            <tr><td><span class="k">Name</span>{{ $x->name }}</td><td><span class="k">Date of birth</span>{{ $x->maskedDob() }}</td><td><span class="k">License / state</span>{{ $x->maskedLicense() }} · {{ $x->license_state }}</td><td><span class="k">Expires</span>{{ $d($x->license_expires) }}</td></tr>
+            <tr><td><span class="k">Name</span>{{ $x->name }}</td><td><span class="k">Date of birth</span>{{ $x->dob ? \Carbon\CarbonImmutable::parse($x->dob)->format('M j, Y') : '—' }}</td><td><span class="k">License / state</span>{{ $x->license_number }} · {{ $x->license_state }}</td><td><span class="k">Expires</span>{{ $d($x->license_expires) }}</td></tr>
         @empty
             <tr><td><span class="k">Name</span>None</td><td><span class="k">Date of birth</span>—</td><td><span class="k">License / state</span>—</td><td><span class="k">Expires</span>—</td></tr>
         @endforelse

@@ -163,7 +163,7 @@ final class FaqCatalog
             return null;
         }
 
-        $insurance = $this->policy->get('drivers.insurance_card_required') ? ' and insurance card' : '';
+        $insurance = ' and insurance card';
 
         return new Faq(
             'How does airport pickup work?',
@@ -217,7 +217,7 @@ final class FaqCatalog
 
     private function bring(): Faq
     {
-        $insurance = $this->policy->get('drivers.insurance_card_required') ? ', your insurance card' : '';
+        $insurance = ', your insurance card';
 
         return new Faq(
             'What do I bring to pickup?',
@@ -249,9 +249,7 @@ final class FaqCatalog
 
     private function license(): Faq
     {
-        $insurance = $this->policy->get('drivers.insurance_card_required')
-            ? ' You also upload your insurance card.'
-            : '';
+        $insurance = ' You also upload your insurance card.';
 
         return new Faq(
             'What license do I need?',

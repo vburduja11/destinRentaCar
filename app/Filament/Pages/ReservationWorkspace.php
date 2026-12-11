@@ -13,6 +13,7 @@ use App\Domain\Drivers\DriverStatus;
 use App\Domain\Drivers\MainDriverIntake;
 use App\Domain\Emails\EmailKind;
 use App\Domain\Emails\Emails;
+use App\Domain\Fleet\UnitAssignment;
 use App\Domain\Inspections\InspectionKind;
 use App\Domain\Inspections\Inspections;
 use App\Domain\Inspections\PickupReadiness;
@@ -42,6 +43,7 @@ use App\Models\Payment;
 use App\Models\Refund;
 use App\Models\Reservation;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Support\LocalTime;
 use App\Support\Money;
 use Filament\Notifications\Notification;
@@ -177,6 +179,36 @@ class ReservationWorkspace extends Page
     }
 
     /** "Place deposit hold" from the not-ready list: the same hold as Payments & Deposits › Place deposit. */
+    /** Vehicle tab: the car chosen in "Assign a car" (owner, Dec 10). */
+    public ?int $assignVehicleId = null;
+
+    /** @return Collection<int, Vehicle> cars of the booked class free for these dates */
+    public function freeCars(): Collection
+    {
+        return app(UnitAssignment::class)->freeCars($this->booking())
+            ->reject(fn ($v) => $v->id === $this->booking()->vehicle_id)->values();
+    }
+
+    public function assignVehicle(UnitAssignment $assign): void
+    {
+        abort_unless($this->user()->can('reservations.edit'), 403);
+        $vehicle = Vehicle::query()->find($this->assignVehicleId);
+        if ($vehicle === null) {
+            $this->addError('assignVehicleId', 'Pick a car first.');
+
+            return;
+        }
+        try {
+            $assign->assign($this->booking(), $vehicle, $this->user());
+        } catch (ValidationException $e) {
+            Notification::make()->warning()->title('Car not assigned')->body((string) collect($e->errors())->flatten()->first())->send();
+
+            return;
+        }
+        $this->assignVehicleId = null;
+        Notification::make()->success()->title('Car assigned · '.$vehicle->label())->send();
+    }
+
     public function placeDeposit(Deposits $deposits): void
     {
         abort_unless($this->user()->can('payments.view'), 403);
@@ -322,12 +354,16 @@ class ReservationWorkspace extends Page
 
             return;
         }
-        [$rules, $messages, $names] = $intake->rules($r, 'intake', 'intakeLicense', 'intakeInsurance');
-        $this->withValidator($intake->ageCheck($r, 'intake', $this->intake))->validate($rules, $messages, $names);
+        $photos = ['front' => 'intakeLicense', 'card' => 'intakeInsurance'];
+        $this->intake = MainDriverIntake::clean($this->intake + MainDriverIntake::EMPTY);
+        [$rules, $messages, $names] = $intake->rules($r, 'intake', $photos);
+        $this->withValidator($intake->after($r, 'intake', $photos, $this->all()))->validate($rules, $messages, $names);
         /** @var TemporaryUploadedFile $license */
         $license = $this->intakeLicense;
+        /** @var TemporaryUploadedFile $card */
+        $card = $this->intakeInsurance;
         try {
-            $driver = $intake->submit($r, $this->intake, $license, $this->intakeInsurance, $this->user());
+            $driver = $intake->submit($r, $this->intake, $license, $card, $this->user());
         } catch (ValidationException $e) {
             $this->addError('intake', (string) collect($e->errors())->flatten()->first());
 

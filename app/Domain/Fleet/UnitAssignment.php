@@ -8,6 +8,7 @@ use App\Models\Reservation;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleClass;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -46,6 +47,20 @@ final class UnitAssignment
                 ? 'Similar car given: '.$vehicle->label().' for a '.$reservation->vehicleClass->displayName().' booking · price unchanged'
                 : 'Car assigned: '.$vehicle->label());
         });
+    }
+
+    /**
+     * Cars of the booked class that could take this booking: in service and not booked by anyone else for its dates.
+     *
+     * @return Collection<int, Vehicle>
+     */
+    public function freeCars(Reservation $reservation): Collection
+    {
+        return Vehicle::query()->where('vehicle_class_id', $reservation->vehicle_class_id)
+            ->whereNotIn('status', [VehicleStatus::Maintenance, VehicleStatus::OutOfService, VehicleStatus::Retired])
+            ->whereDoesntHave('reservations', fn ($q) => $q->holdingInventory()->whereKeyNot($reservation->id)
+                ->where('pickup_at', '<', $reservation->return_at)->where('return_at', '>', $reservation->pickup_at))
+            ->orderBy('id')->get();
     }
 
     /** A car of $other may stand in for $booked: the same kind of vehicle (VehicleCategory::kind). */

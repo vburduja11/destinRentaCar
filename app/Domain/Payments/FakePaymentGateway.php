@@ -266,11 +266,11 @@ final class FakePaymentGateway implements PaymentGateway
     }
 
     /** Test helper: the customer pays with Stripe's test Visa 4242. */
-    public function pay(string $id, string $brand = 'visa', string $last4 = '4242', string $funding = 'credit'): void
+    public function pay(string $id, string $brand = 'visa', string $last4 = '4242', string $funding = 'credit', ?string $holder = null): void
     {
         $intent = $this->retrievePaymentIntent($id);
         self::$intents[$id] = new PaymentIntentResult($id, $intent->amountCents, 'succeeded', $intent->clientSecret,
-            card: new CardDetails($brand, $last4, 12, 2030, $funding), paymentMethodId: 'pm_fake_'.Str::lower(Str::random(14)));
+            card: new CardDetails($brand, $last4, 12, 2030, $funding, $holder), paymentMethodId: 'pm_fake_'.Str::lower(Str::random(14)));
     }
 
     /** Test helper: the renter finishes 3-D Secure for a saved-card charge and it goes through. */

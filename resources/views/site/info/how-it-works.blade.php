@@ -7,7 +7,7 @@
     $steps = app(\App\Domain\Site\HowItWorks::class)->steps();
     $bring = [
         ['license', 'Valid driver’s license', 'The same one you uploaded. It must not expire before your return date.'],
-        ...($insuranceCard ? [['shield', 'Your insurance card', 'The card you uploaded when you booked.']] : []),
+        ['shield', 'Your insurance card', 'The card you uploaded when you booked.'],
         ['card', 'The card you paid with', 'Bring the same card you used to book.'],
         ['user', 'Every driver', 'Each driver shows a license and meets the minimum age.'],
     ];
@@ -23,10 +23,12 @@
         {{-- 01 Hero --}}
         <section class="mx-auto flex max-w-[1440px] flex-col gap-4 px-5 pb-6 pt-4 lg:items-center lg:gap-5 lg:px-20 lg:pb-14 lg:pt-20 lg:text-center" aria-labelledby="how-title">
             <p class="drc-step-in text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">How it works</p>
-            <h1 id="how-title" class="drc-step-in max-w-[880px] text-[44px] font-semibold leading-[46px] tracking-[-0.04em] text-ink text-balance [animation-delay:80ms] lg:text-[64px] lg:leading-[64px]">From booking to beach in <span class="text-gulf-deep">four</span> steps.</h1>
+            <h1 id="how-title" class="drc-step-in max-w-[880px] text-[44px] font-semibold leading-[46px] tracking-[-0.04em] text-ink text-balance [animation-delay:80ms] lg:text-[64px] lg:leading-[64px]"><x-site::seo-h1>From booking to beach in <span class="text-gulf-deep">four</span> steps.</x-site::seo-h1></h1>
             <p class="drc-step-in max-w-[640px] text-body-m text-ink-secondary [animation-delay:160ms] lg:text-body-l">Book online, do the paperwork before you arrive, and pick up at our office{{ $airports ? ' or straight from airport parking' : '' }}.</p>
-            <x-site::last-updated class="!mt-0" />
         </section>
+
+        {{-- Direct answer and facts (SEO phase 2) --}}
+        <div class="mx-auto max-w-[1440px] px-5 pb-6 lg:px-20 lg:pb-10"><x-site::quick-answer class="!mt-0" /></div>
 
         {{-- 02 Road: sticky, the car follows the step in view --}}
         <div class="sticky top-0 z-20 bg-bg/85 px-5 py-3 backdrop-blur supports-[backdrop-filter]:bg-bg/70 lg:px-20">
@@ -91,7 +93,7 @@
     <section class="mx-auto flex max-w-[1440px] flex-col gap-6 px-5 pt-14 lg:gap-8 lg:px-20 lg:pt-28" aria-labelledby="bring-title">
         <div class="flex flex-col gap-3" x-reveal>
             <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">Checklist</p>
-            <h2 id="bring-title" class="text-[30px] font-semibold leading-[36px] tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[46px]">What to bring to pickup</h2>
+            <h2 id="bring-title" class="text-[30px] font-semibold leading-[36px] tracking-[-0.03em] text-ink lg:text-[40px] lg:leading-[46px]">What do I bring to pickup?</h2>
         </div>
         <ul class="grid gap-3 lg:grid-cols-4 lg:gap-6" x-data="{ done: [] }">
             @foreach ($bring as $i => [$icon, $title, $text])
@@ -117,7 +119,7 @@
         <div class="flex flex-col gap-6 rounded-[28px] bg-gulf-800 p-6 lg:flex-row lg:gap-16 lg:rounded-[32px] lg:p-14" x-reveal>
             <div class="flex flex-col gap-4 lg:w-[420px] lg:shrink-0">
                 <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf">Payments</p>
-                <h2 id="pay-title" class="text-[30px] font-semibold leading-[36px] tracking-[-0.03em] text-white lg:text-[40px] lg:leading-[46px]">One payment. No surprises at the counter.</h2>
+                <h2 id="pay-title" class="text-[30px] font-semibold leading-[36px] tracking-[-0.03em] text-white lg:text-[40px] lg:leading-[46px]">When do I pay?</h2>
                 <p class="text-body-m text-on-deep-soft">Payments run through Stripe. Your card details never touch our servers.</p>
             </div>
             <ul class="grid flex-1 gap-3 sm:grid-cols-2 lg:gap-4">

@@ -3,6 +3,7 @@
 use App\Domain\Site\Seo\LandingPages;
 use App\Http\Controllers\Admin\InspectionPhotoController;
 use App\Http\Controllers\Admin\LicenseImageController;
+use App\Http\Controllers\AgencyFeedController;
 use App\Http\Controllers\BookPhoneController;
 use App\Http\Controllers\CustomerExportController;
 use App\Http\Controllers\Documents\EmailPreviewController;
@@ -16,11 +17,15 @@ use App\Http\Controllers\Payments\BookingController;
 use App\Http\Controllers\Payments\StripeWebhookController;
 use App\Http\Controllers\ReportCsvController;
 use App\Http\Controllers\SeoController;
+use App\Http\Controllers\Site\ContactController;
+use App\Http\Controllers\Site\ContentController;
 use App\Http\Controllers\Site\HomeController;
+use App\Http\Controllers\Site\IndexNowKeyController;
 use App\Http\Controllers\Site\InfoPagesController;
 use App\Http\Controllers\Site\LandingPagesController;
 use App\Http\Controllers\Site\LegalPagesController;
 use App\Http\Controllers\Site\ShareCardController;
+use App\Http\Controllers\Site\WebVitalsController;
 use App\Http\Middleware\EnsureManageAccess;
 use App\Livewire\Booking\BookingFlow;
 use App\Livewire\Booking\SignAgreement;
@@ -108,3 +113,16 @@ Route::middleware(EnsureManageAccess::class)->prefix('/my-booking/{number}')->gr
 Route::get('/legal/{page}', [LegalPagesController::class, 'show'])
     ->whereIn('page', ['terms', 'privacy', 'cancellation'])
     ->name('legal');
+
+// SEO phase 2: contact, guides, authors, IndexNow key file, real-user Web Vitals, then content pages last.
+Route::get('/contact', ContactController::class)->name('contact');
+Route::get('/guides', [ContentController::class, 'guides'])->name('guides.index');
+Route::get('/guides/{slug}', [ContentController::class, 'guide'])->where('slug', '[a-z0-9-]+')->name('guides.show');
+Route::get('/authors/{slug}', [ContentController::class, 'author'])->where('slug', '[a-z0-9-]+')->name('authors.show');
+Route::get('/indexnow-key.txt', IndexNowKeyController::class)->name('indexnow.key');
+Route::get('/agency-feed/seo.json', AgencyFeedController::class)->middleware('throttle:30,1')->name('agency.feed');
+Route::post('/_vitals', WebVitalsController::class)->middleware('throttle:60,1')->name('vitals');
+// One segment, never a reserved path: content pages written in Agency › Content (e.g. /about-us).
+Route::get('/{slug}', [ContentController::class, 'page'])
+    ->where('slug', '(?!(admin|livewire|filament|storage|build|images|up|book|booking|cars|locations|guides|authors|legal|my-booking|newsletter|contact|faq|delivery|how-it-works|en)$)[a-z0-9]+(?:-[a-z0-9]+)*')
+    ->name('content.show');

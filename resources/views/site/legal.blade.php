@@ -17,7 +17,7 @@
 @endphp
 <x-site::page :title="$title">
     <p class="text-eyebrow font-semibold uppercase tracking-[0.12em] text-gulf-deep">Legal</p>
-    <h1 class="mt-3 text-[40px] font-semibold leading-[44px] tracking-[-0.03em] text-ink lg:text-[56px] lg:leading-[60px]">{{ $title }}</h1>
+    <h1 class="mt-3 text-[40px] font-semibold leading-[44px] tracking-[-0.03em] text-ink lg:text-[56px] lg:leading-[60px]"><x-site::seo-h1>{{ $title }}</x-site::seo-h1></h1>
     <p class="mt-3 text-body-s text-ink-muted">{{ $business->name() }} · {{ $business->addressOneLine() }}</p>
 
     @switch($page)

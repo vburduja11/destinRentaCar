@@ -47,12 +47,14 @@ class SecurityHeaders
 
         return implode('; ', [
             "default-src 'self'",
-            "script-src 'self' 'unsafe-inline' 'unsafe-eval' ".$stripe.$dev,
+            // Google Analytics loads only after cookie consent (resources/js/site/analytics.js); the map on /contact
+            // loads only when the visitor presses "Show the map".
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' ".$stripe.' https://www.googletagmanager.com'.$dev,
             "style-src 'self' 'unsafe-inline'".$dev,
-            "img-src 'self' data: blob: https://*.stripe.com",
+            "img-src 'self' data: blob: https://*.stripe.com https://*.google-analytics.com https://*.googletagmanager.com",
             "font-src 'self' data:".$dev,
-            "connect-src 'self' https://api.stripe.com https://*.stripe.com".$dev,
-            "frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com",
+            "connect-src 'self' https://api.stripe.com https://*.stripe.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com".$dev,
+            "frame-src 'self' https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://www.google.com https://maps.google.com",
             "form-action 'self'",
             "frame-ancestors 'self'",
             "base-uri 'self'",

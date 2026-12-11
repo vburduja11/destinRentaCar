@@ -33,7 +33,7 @@
         <div class="grid gap-2 sm:grid-cols-[auto_1fr]">
             <label class="flex items-center gap-3 rounded-full bg-surface px-4 py-2.5 shadow-sm {{ isset($tripErrors['zip']) ? 'ring-[1.5px] ring-error' : '' }}">
                 <span class="text-label-s font-medium text-ink-secondary">ZIP code of your spot</span>
-                <input type="text" inputmode="numeric" maxlength="5" wire:model.live.debounce.500ms="zip" autocomplete="postal-code" class="w-24 rounded-lg bg-subtle px-3 py-1.5 text-label-m font-medium text-ink" placeholder="32550" @if (isset($tripErrors['zip'])) aria-invalid="true" aria-describedby="err-zip" @endif>
+                <input type="text" inputmode="numeric" maxlength="10" wire:model.live.debounce.500ms="zip" autocomplete="postal-code" class="w-24 rounded-lg bg-subtle px-3 py-1.5 text-label-m font-medium text-ink" placeholder="32550" @if (isset($tripErrors['zip'])) aria-invalid="true" aria-describedby="err-zip" @endif>
             </label>
             <label class="flex min-w-0 items-center gap-3 rounded-full bg-surface px-4 py-2.5 shadow-sm {{ isset($tripErrors['spot']) ? 'ring-[1.5px] ring-error' : '' }}">
                 <span class="shrink-0 text-label-s font-medium text-ink-secondary">Street address or hotel</span>

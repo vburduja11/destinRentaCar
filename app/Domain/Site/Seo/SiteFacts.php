@@ -108,6 +108,14 @@ final class SiteFacts
         return 'Office hours: '.$parts->join(', ').'.';
     }
 
+    /** @return list<array{0: string, 1: string}> [day, "8:00 AM–6:00 PM" or "Closed"] for the contact page. */
+    public function hoursTable(): array
+    {
+        return BusinessHour::query()->orderBy('weekday')->get()->map(fn (BusinessHour $h) => [self::DAYS[$h->weekday], $h->is_closed || ! $h->opens_at
+            ? 'Closed'
+            : date('g:i A', strtotime((string) $h->opens_at)).'–'.date('g:i A', strtotime((string) $h->closes_at))])->values()->all();
+    }
+
     /** One sentence per way to get the car: office, each airport, address delivery. */
     public function pickupOptions(): string
     {
@@ -244,7 +252,7 @@ final class SiteFacts
     public function license(): string
     {
         return 'Each driver uploads a photo of their license while booking, and our team checks it by hand before pickup.'
-            .($this->policy->get('drivers.insurance_card_required') ? ' You also upload your insurance card.' : '');
+            .' You also upload your insurance card.';
     }
 
     public function extraDrivers(): ?string

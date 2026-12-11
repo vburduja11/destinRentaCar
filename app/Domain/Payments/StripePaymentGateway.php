@@ -306,6 +306,7 @@ final class StripePaymentGateway implements PaymentGateway
                 (int) $method->card->exp_month,
                 (int) $method->card->exp_year,
                 $method->card->funding,
+                $method->billing_details->name ?? null,
             );
         }
 

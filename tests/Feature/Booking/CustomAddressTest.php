@@ -84,3 +84,20 @@ it('shows the ZIP problem on the ZIP field', function () {
         ->assertSeeHtml('aria-describedby="err-zip"')
         ->assertSee('Enter the 5-digit ZIP code where we bring the car.');
 });
+
+// fix/input-validation: ZIP is 5 digits or ZIP+4; anything else is refused before pricing.
+it('takes a ZIP+4 and refuses a ZIP that is not 5 digits', function (string $zip, bool $ok) {
+    $c = Livewire::withQueryParams($this->custom + ['zip' => $zip, 'address' => '1 Example Resort Way, Destin'])->test(BookingFlow::class);
+    $ok ? $c->assertDontSee('Enter the 5-digit ZIP code where we bring the car.')->call('select', 'ford-mustang')->assertSet('step', 'extras')
+        : $c->assertSee('Enter the 5-digit ZIP code where we bring the car.');
+})->with([
+    'ZIP+4' => ['32541-1234', true],
+    'four digits' => ['3254', false],
+    'letters' => ['3254A', false],
+    'bad +4' => ['32541-12', false],
+]);
+
+it('refuses a delivery address that is too long', function () {
+    Livewire::withQueryParams($this->custom + ['zip' => '32541', 'address' => str_repeat('A', 161)])->test(BookingFlow::class)
+        ->assertSee('Keep the address under 160 characters.');
+});
