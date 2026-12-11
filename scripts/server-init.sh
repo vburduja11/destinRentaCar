@@ -57,7 +57,8 @@ if remote_q "grep -q '^APP_KEY=base64:' '$DEPLOY_PATH/shared/.env'"; then
     say "APP_KEY is already set: left as it is (changing it would make encrypted data unreadable)."
 else
     say "Generating APP_KEY (php artisan key:generate --show) into shared/.env"
-    KEY="$(php artisan key:generate --show --no-ansi)"
+    # Same format as key:generate (32 random bytes, base64); works without vendor/ too.
+    KEY="$(php artisan key:generate --show --no-ansi 2>/dev/null || php -r 'echo "base64:".base64_encode(random_bytes(32));')"
     grep -Eq '^base64:[A-Za-z0-9+/=]{40,}$' <<<"$KEY" || fail "key:generate did not return a key."
     printf '%s\n' "$KEY" | remote "read -r k && sed -i \"s|^APP_KEY=.*|APP_KEY=\$k|\" '$DEPLOY_PATH/shared/.env'"
     unset KEY
