@@ -24,6 +24,9 @@ class PruneData extends Command
             'webhook events' => StripeEvent::query()->where('created_at', '<', $before('stripe_events'))->delete(),
             'email logs' => EmailLog::query()->where('created_at', '<', $before('email_logs'))->delete(),
             'activity entries' => DB::table('activity_log')->where('created_at', '<', $before('activity_log'))->delete(),
+            // SEO phase 2: Web Vitals samples after 90 days, page counts after 400 days.
+            'web vitals' => DB::table('web_vitals')->where('day', '<', now()->subDays(90)->toDateString())->delete(),
+            'page counts' => DB::table('page_views')->where('day', '<', now()->subDays(400)->toDateString())->delete(),
             // Never-booked holds only: a hold that became a booking, or has a payment, stays with it.
             'expired holds' => ReservationHold::query()->whereNull('converted_at')->where('expires_at', '<', $before('expired_holds'))
                 ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('payments')->whereColumn('payments.reservation_hold_id', 'reservation_holds.id'))

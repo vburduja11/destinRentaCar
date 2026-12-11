@@ -1,0 +1,4 @@
+{
+  "_comment": "Core Web Vitals budget for CI (SEO phase 2), mobile lab run. LCP in ms, CLS unitless, TBT in ms (lab stand-in for INP: Lighthouse cannot measure INP without real clicks). Real-visitor INP/LCP/CLS: the agency's weekly report.",
+  "mobile": { "lcp": 2000, "cls": 0.05, "tbt": 200 }
+}

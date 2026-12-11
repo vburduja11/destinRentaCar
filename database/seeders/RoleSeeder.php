@@ -32,6 +32,7 @@ class RoleSeeder extends Seeder
         'customers.privacy' => [StaffRole::Owner],                                            // Notion I8: export or anonymise on a data request
         'staff.manage' => [StaffRole::Owner],                                                 // Notion I4: Staff screen is Owner only
         'reports.view' => [StaffRole::Owner, StaffRole::Manager],                             // Figma A13: "Owner and Manager only"
+        'agency.manage' => [],                                                                // SEO phase 2: the Agency area (Agency only)
     ];
 
     public function run(): void
@@ -47,7 +48,10 @@ class RoleSeeder extends Seeder
         }
 
         foreach (StaffRole::cases() as $role) {
-            $granted = array_keys(array_filter(self::PERMISSIONS, fn (array $roles) => in_array($role, $roles, true)));
+            // Agency sits above the owner: every permission, plus the Agency area.
+            $granted = $role === StaffRole::Agency
+                ? array_keys(self::PERMISSIONS)
+                : array_keys(array_filter(self::PERMISSIONS, fn (array $roles) => in_array($role, $roles, true)));
             Role::findByName($role->value, 'web')->syncPermissions($granted);
         }
 

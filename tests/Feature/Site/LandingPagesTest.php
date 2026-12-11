@@ -92,7 +92,7 @@ it('only says what the data says: no convertible claim, the seat count from the 
 });
 
 it('writes the plural of SUV as SUVs, not SUVS', function () {
-    $this->get('/cars/suv-rental')->assertSee('The SUVs you can rent')->assertDontSee('SUVS');
+    $this->get('/cars/suv-rental')->assertSee('Which SUVs can I rent?')->assertDontSee('SUVS');
 });
 
 it('has a simple page for each airport and area: a photo hero, three steps, a map and no prices', function (string $slug, string $mustSay) {

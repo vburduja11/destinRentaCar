@@ -26,10 +26,10 @@
                 <span class="rounded-full bg-gulf px-2 py-[3px] text-caption font-medium text-ink">FL</span>
                 <span class="text-label-s font-medium text-ink">Destin · 30A · Miramar Beach</span>
             </p>
-            <h1 id="hero-title" class="drc-hero-item text-[96px] font-semibold leading-[92px] tracking-[-0.045em] text-ink" style="--i:0">
+            <h1 id="hero-title" class="drc-hero-item text-[96px] font-semibold leading-[92px] tracking-[-0.045em] text-ink" style="--i:0"><x-site::seo-h1>
                 Drive the<br>
                 <span class="bg-gradient-to-r from-[#008c74] to-[#006e8c] bg-clip-text text-transparent">Emerald<br>Coast.</span>
-            </h1>
+            </x-site::seo-h1></h1>
             <p class="drc-hero-item text-body-l text-ink-muted" style="--i:0">
                 Beach-ready cars, picked up free at our Miramar Beach office or delivered contactless to VPS, ECP or DTS airport. Book in a few minutes.
             </p>

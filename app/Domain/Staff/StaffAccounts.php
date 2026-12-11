@@ -17,6 +17,7 @@ final class StaffAccounts
     /** A new staff member sets their own password from the emailed link. */
     public function invite(string $name, string $email, ?string $phone, StaffRole $role, User $by): User
     {
+        $this->notAgency(null, $role);
         $user = User::create(['name' => $name, 'email' => mb_strtolower(trim($email)), 'phone' => $phone, 'password' => Str::password(40), 'is_active' => true]);
         $user->syncRoles([$role->value]);
         $this->sendPasswordLink($user);
@@ -27,6 +28,7 @@ final class StaffAccounts
 
     public function changeRole(User $user, StaffRole $role, User $by): void
     {
+        $this->notAgency($user, $role);
         if ($user->hasRole(StaffRole::Owner->value) && $role !== StaffRole::Owner) {
             $this->keepAnOwner($user);
         }
@@ -39,6 +41,7 @@ final class StaffAccounts
         if ($user->is($by)) {
             throw ValidationException::withMessages(['user' => 'You cannot deactivate your own account.']);
         }
+        $this->notAgency($user);
         if ($user->hasRole(StaffRole::Owner->value)) {
             $this->keepAnOwner($user);
         }
@@ -73,6 +76,14 @@ final class StaffAccounts
         $others = User::role(StaffRole::Owner->value)->where('is_active', true)->whereKeyNot($leaving->id)->count();
         if ($others === 0) {
             throw ValidationException::withMessages(['user' => 'Keep at least one active Owner.']);
+        }
+    }
+
+    /** The Agency role is given only by `php artisan agency:grant`; agency accounts are not managed here. */
+    private function notAgency(?User $user, ?StaffRole $role = null): void
+    {
+        if ($role === StaffRole::Agency || $user?->hasRole(StaffRole::Agency->value)) {
+            throw ValidationException::withMessages(['user' => 'Agency accounts are managed by the agency.']);
         }
     }
 }

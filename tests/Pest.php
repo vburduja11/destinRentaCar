@@ -32,9 +32,13 @@ use App\Models\Vehicle;
 use App\Models\VehicleClass;
 use App\Support\LocalTime;
 use Carbon\CarbonImmutable;
+use Database\Seeders\AirportHandoffSampleSeeder;
+use Database\Seeders\BusinessSampleSeeder;
 use Database\Seeders\FleetCatalogSeeder;
 use Database\Seeders\RoleSeeder;
+use Database\Seeders\SamplePricesSeeder;
 use Database\Seeders\SettingsSeeder;
+use Database\Seeders\ZipCodeSeeder;
 use Illuminate\Foundation\Testing\DatabaseTruncation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Testing\File;
@@ -88,9 +92,25 @@ function counterStaff(array $attributes = []): User
     return staff(StaffRole::CounterStaff, $attributes + ['name' => 'Casey Lin']);
 }
 
+function agency(array $attributes = []): User
+{
+    return staff(StaffRole::Agency, $attributes + ['name' => 'Agency Admin']);
+}
+
 function seedSettings(): void
 {
     (new SettingsSeeder)->run();
+}
+
+/** Settings plus the fleet, places, sample prices and business hours the public pages need. */
+function seedSite(): void
+{
+    seedSettings();
+    (new FleetCatalogSeeder)->run();
+    (new ZipCodeSeeder)->run();
+    (new SamplePricesSeeder)->run();
+    (new AirportHandoffSampleSeeder)->run();
+    (new BusinessSampleSeeder)->run();
 }
 
 /** A valid example value for any rule field (test helper, never shown to people). */

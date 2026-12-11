@@ -4,18 +4,18 @@ use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Spatie\Permission\Models\Role;
 
-it('creates the three staff roles', function () {
+it('creates the three staff roles and the Agency role above them (SEO phase 2)', function () {
     $this->seed(RoleSeeder::class);
 
     expect(Role::pluck('name')->sort()->values()->all())
-        ->toBe(['Counter staff', 'Manager', 'Owner']);
+        ->toBe(['Agency', 'Counter staff', 'Manager', 'Owner']);
 });
 
 it('is safe to run the role seeder twice', function () {
     $this->seed(RoleSeeder::class);
     $this->seed(RoleSeeder::class);
 
-    expect(Role::count())->toBe(3);
+    expect(Role::count())->toBe(4);
 });
 
 it('lets every staff role into the admin panel', function (string $role) {

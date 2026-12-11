@@ -4,7 +4,7 @@ use App\Domain\Deposits\Deposits;
 use App\Domain\Deposits\Refunds;
 use App\Domain\Drivers\DriverReview;
 use App\Domain\Drivers\DriverStatus;
-use App\Domain\Emails\EmailBuilder;
+use App\Domain\Emails\BookingNotifier;
 use App\Domain\Emails\EmailKind;
 use App\Domain\Emails\Emails;
 use App\Domain\Manage\PayLinks;
@@ -211,19 +211,44 @@ it('tells owners and managers about a dispute with the deadline (S05)', function
     expect(emailsSent(EmailKind::StaffDisputeOpened)->pluck('to.0.address')->all())->not->toContain('counter@example.com');
 });
 
-it('asks for a Google review in the trip complete email once the owner adds the review link', function () {
-    $r = managedBooking($this);
+it('asks for a Google review after a good return, only once the agency sets the review link (SEO phase 2)', function () {
     setPolicy('money.deposit_default_cents', 25000);
-    $deposit = app(Deposits::class)->place($r->fresh(), $this->manager);
-    $r->update(['status' => ReservationStatus::Returned]);
-    app(Deposits::class)->settle($deposit->fresh(), $this->manager);
-    expect(emailsSent(EmailKind::TripComplete)->first()->message->secondaryUrl)->toBeNull();
+    $returnAndSettle = function () {
+        $r = managedBooking($this);
+        $deposit = app(Deposits::class)->place($r->fresh(), $this->manager);
+        $r->update(['status' => ReservationStatus::Returned]);
+        app(Deposits::class)->settle($deposit->fresh(), $this->manager);
+
+        return $r;
+    };
+
+    $returnAndSettle();
+    expect(emailsSent(EmailKind::ReviewRequest))->toHaveCount(0)
+        ->and(emailsSent(EmailKind::TripComplete)->first()->message->secondaryUrl)->toBeNull();
 
     setPolicy('business.google_review_url', 'https://g.page/r/destin-review/review');
-    $message = app(EmailBuilder::class)->build(EmailKind::TripComplete, $r->fresh());
-    $html = view('mail.booking', ['m' => $message, 'staff' => false, 'business' => app(BusinessIdentity::class)])->render();
+    $r = $returnAndSettle();
+    $sent = emailsSent(EmailKind::ReviewRequest);
+    $html = view('mail.booking', ['m' => $sent->first()->message, 'staff' => false, 'business' => app(BusinessIdentity::class)])->render();
 
-    expect($message->secondaryLabel)->toBe('Leave us a Google review')
-        ->and($message->secondaryUrl)->toBe('https://g.page/r/destin-review/review?utm_source=email&utm_medium=email&utm_campaign=trip_complete')
-        ->and($html)->toContain('href="https://g.page/r/destin-review/review?utm_source=email&amp;utm_medium=email&amp;utm_campaign=trip_complete"');
+    expect($sent)->toHaveCount(1)
+        ->and($sent->first()->message->buttonUrl)->toBe('https://g.page/r/destin-review/review?utm_source=email&utm_medium=email&utm_campaign=review_request')
+        ->and($html)->toContain('Leave a Google review');
+
+    // Settling again never asks twice.
+    app(BookingNotifier::class)->depositSettled($r->deposits()->first());
+    expect(emailsSent(EmailKind::ReviewRequest))->toHaveCount(1);
+});
+
+it('does not ask for a review when the return had charges', function () {
+    setPolicy('money.deposit_default_cents', 25000);
+    setPolicy('business.google_review_url', 'https://g.page/r/destin-review/review');
+    $r = managedBooking($this);
+    $deposit = app(Deposits::class)->place($r->fresh(), $this->manager);
+    $r->update(['status' => ReservationStatus::Returned]);
+    $deposit->forceFill(['kept_cents' => 5000])->save();
+    app(BookingNotifier::class)->depositSettled($deposit->fresh());
+
+    expect(emailsSent(EmailKind::TripComplete))->toHaveCount(1)
+        ->and(emailsSent(EmailKind::ReviewRequest))->toHaveCount(0);
 });

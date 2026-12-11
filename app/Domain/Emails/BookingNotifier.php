@@ -98,10 +98,16 @@ final class BookingNotifier
             return;
         }
         $this->later(function () use ($r, $d) {
+            $charged = $r->lines()->where('stage', 'return')->exists() || (int) $r->deposits()->sum('kept_cents') > 0;
             if ($r->lines()->where('stage', 'return')->exists()) {
                 $this->emails->send(EmailKind::AdditionalCharges, $r, once: 'charges');
             }
             $this->emails->send(EmailKind::TripComplete, $r, ['deposit' => $d->fresh()], once: 'complete');
+            // SEO phase 2: a good return (no return charges, nothing kept from the hold) gets a review request,
+            // only once the agency has set the Google review link.
+            if (! $charged && app(EmailBuilder::class)->reviewUrl() !== null) {
+                $this->emails->send(EmailKind::ReviewRequest, $r, once: 'review');
+            }
         });
     }
 

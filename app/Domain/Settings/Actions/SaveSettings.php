@@ -23,9 +23,9 @@ final class SaveSettings
      * @param  array<string, mixed>  $values
      * @param  list<RuleField>|null  $fields  default: business details
      */
-    public function handle(User $user, array $values, ?array $fields = null): void
+    public function handle(User $user, array $values, ?array $fields = null, string $permission = 'settings.edit'): void
     {
-        Gate::forUser($user)->authorize('settings.edit');
+        Gate::forUser($user)->authorize($permission);
 
         $fields ??= PolicyCatalog::businessFields();
         SettingsValidator::validate($fields, $values);

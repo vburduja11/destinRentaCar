@@ -1,9 +1,9 @@
 @php
     // Indexable pages take their title, description and share card from PublicPages; everything else is noindex.
     // rescue(): error pages (500, 503) must still render when the database is down.
-    $seo = rescue(fn () => app(\App\Domain\Site\Seo\PublicPages::class)->forRequest(request()), null, report: false);
+    $seo = app(\App\Domain\Site\Seo\CurrentPage::class)->page();
     $pageTitle = $seo?->title ?? ($title ?? 'Destin Rent A Car · Car rental in Miramar Beach and Destin, FL');
-    // Optional IDs from Business details › Search and reviews; empty = nothing added.
+    // Optional IDs from Agency › Search settings; empty = nothing added.
     $searchIds = rescue(fn () => ['ga4' => app(\App\Domain\Site\Seo\SiteFacts::class)->text('seo.ga4_id'), 'google' => app(\App\Domain\Site\Seo\SiteFacts::class)->text('seo.google_verification'), 'bing' => app(\App\Domain\Site\Seo\SiteFacts::class)->text('seo.bing_verification')], [], report: false);
     $pageDescription = $seo?->description ?? ($description ?? 'Beach-ready cars in Miramar Beach and Destin, Florida. Free pickup at our office or contactless airport delivery.');
 @endphp
@@ -27,6 +27,7 @@
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-label-m focus:text-white">Skip to content</a>
     {{ $slot }}
     @if (! empty($searchIds['ga4']))@include('site.partials.cookie-consent')@endif
+    @if ($seo && ! $seo->noindex)<script type="module" src="{{ Vite::asset('resources/js/vitals.js') }}" defer></script>@endif
     @livewireScriptConfig
 </body>
 </html>
