@@ -1,5 +1,5 @@
 # Destin Rent A Car — local commands. Same as the composer scripts.
-.PHONY: up down fresh test browser test-all test-stripe lint fix serve dev stripe e2e audit e2e-booking demo demo-clips demo-approve click-audit lighthouse share-images seo-health prod-check
+.PHONY: deploy deploy-check rollback server-init server-init-seed prod-check-here db-dump up down fresh test browser test-all test-stripe lint fix serve dev stripe e2e audit e2e-booking demo demo-clips demo-approve click-audit lighthouse share-images seo-health prod-check
 
 up:        ## Start MySQL + Mailpit (Docker)
 	docker compose up -d --wait
@@ -45,5 +45,19 @@ share-images: ## Re-make the 1200x630 share cards in public/images/og (needs the
 	node scripts/share-images.mjs
 seo-health: ## Check every public page's title, description, structured data, images and links
 	php artisan seo:health
-prod-check: ## Check this environment against docs/DEPLOY.md (HTTPS, debug, uploads, queue, cron, Stripe live keys, backups) and print pass or fail
+prod-check: ## Check the LIVE server over SSH (.deploy.env): PHP + extensions, debug, HTTPS, cron, queue, test email, storage, Stripe, backups, sitemap, robots. MAIL=you@example.com
+	scripts/prod-check.sh $(MAIL)
+prod-check-here: ## The same checks on this machine (no SSH), e.g. on the server itself
 	php artisan prod:check
+deploy:    ## Deploy main to ChemiCloud over SSH (.deploy.env): lint + tests, build, upload, migrate, switch, health check
+	scripts/deploy.sh
+deploy-check: ## Deploy preflight only: git, SSH, server folders and .env. Changes nothing
+	scripts/deploy.sh --check
+rollback:  ## Switch the live site back to the previous release (code only, not the database)
+	scripts/rollback.sh
+server-init: ## First-time server setup: folders, shared/.env, APP_KEY, cron line
+	scripts/server-init.sh
+server-init-seed: ## After the first deploy: settings-only seed, agency:grant
+	scripts/server-init.sh --seed
+db-dump:   ## Gzipped mysqldump to storage/app/backups/mysql (runs nightly from the scheduler)
+	php artisan db:dump

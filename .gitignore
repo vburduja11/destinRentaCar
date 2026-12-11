@@ -39,3 +39,6 @@ Thumbs.db
 /playwright-report
 /qa-screenshots
 /coverage/
+
+# Deploy settings (server, user, path): scripts/deploy.sh
+/.deploy.env

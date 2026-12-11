@@ -25,6 +25,7 @@ function readyForProduction(): void
     ]);
     Storage::fake('backups');
     Storage::disk('backups')->put(config('backup.backup.name').'/2026-12-10-02-00-00.zip', 'zip');
+    Storage::disk('backups')->put('mysql/destin-2026-12-10-021500.sql.gz', 'dump');
     Cache::put(ProductionCheck::SCHEDULE_HEARTBEAT, now()->timestamp);
     Cache::put(ProductionCheck::QUEUE_HEARTBEAT, now()->timestamp);
 }
